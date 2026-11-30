@@ -6,6 +6,6 @@
 /tests/
 
 /media/*
-!/media/studio.png
+!/media/screenshot.png
 
 /Github.*

@@ -4,7 +4,7 @@ Ube InstallMaster builds Windows installers from a script that you assemble by p
 
 It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script Editor of Wise Installation System 9: the same way of working, with a modern look.
 
-![The Studio script editor with the demo script open](media/studio.png)
+![The Studio script editor with the demo script open](media/screenshot.png)
 
 ## Status
 
