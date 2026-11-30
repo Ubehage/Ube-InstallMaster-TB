@@ -1,7 +1,10 @@
 Module ScriptConditions
     ' The comparisons used by If, ElseIf and While.
 
-    Public Const ComparisonChoices As String = "Equals|Not Equal|Equals (Ignore Case)|Not Equal (Ignore Case)|Contains|Does Not Contain|Greater Than|Greater Than or Equal|Less Than|Less Than or Equal"
+    Public Const ComparisonChoices As String = "Equals|Not Equal|Equals (Ignore Case)|Not Equal (Ignore Case)|Contains|Does Not Contain|Greater Than|Greater Than or Equal|Less Than|Less Than or Equal|Expression True"
+
+    ' The comparison that tests an expression instead of a variable.
+    Public Const ExpressionTrue As String = "Expression True"
 
     Public Function IsKnownComparison(ByVal comparison As String) As Boolean
         Return InStr(1, "|" & ComparisonChoices & "|", "|" & comparison & "|", vbTextCompare) > 0
@@ -66,7 +69,11 @@ Module ScriptConditions
     ' and no decimals for whole numbers.
     Public Function NumberToText(ByVal value As Double) As String
         If value = Fix(value) And Abs(value) < 1E+15 Then Return Format$(value, "0")
-        Return Trim$(Str$(value))
+        ' Str$ always writes a full stop, but leaves out a leading zero.
+        Dim text As String = Trim$(Str$(value))
+        If Left$(text, 1) = "." Then Return "0" & text
+        If Left$(text, 2) = "-." Then Return "-0" & Mid$(text, 2)
+        Return text
     End Function
 
     ' Negative, zero or positive, comparing as numbers when both sides are.

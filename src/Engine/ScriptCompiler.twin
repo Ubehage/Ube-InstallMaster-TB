@@ -2,13 +2,15 @@ Class ScriptCompiler
     ' Checks a script and prepares it for packaging.
     '
     ' Compile validates every line against the action catalog, and produces
-    ' the compiled script: a copy in which each Install File(s) source is
-    ' replaced by a reference to the packed file, such as "#1000".
+    ' the compiled script: a copy in which each Install File(s) line lists the
+    ' files packed for it in Packed fields, such as "Packed=#1000|docs\a.txt".
 
     Private mErrors As Collection
     Private mErrorLines As Collection
     Private mPayloadFiles As Collection
     Private mCompiled As InstallScript
+    Private mAdministratorReason As String
+    Private mProtectedVariables As Collection   ' variables that hold a protected location, by upper-case name
 
     Private Sub Class_Initialize()
         ClearResults
@@ -27,6 +29,22 @@ Class ScriptCompiler
     ' Full paths of the files to pack, in resource order.
     Public Property Get PayloadFiles() As Collection
         Return mPayloadFiles
+    End Property
+
+    ' Why the installer needs administrator rights, naming the first script
+    ' line that does, or "" when it does not need them. This is worked out
+    ' from the script text, because the rights must be asked for before the
+    ' first line runs: a line needs them when it writes to Program Files or
+    ' the Windows directories, to the machine-wide registry, or registers
+    ' for all users. Variables are followed back to the lines that set them.
+    ' A destination typed in by the end user cannot be foreseen; the
+    ' Require Administrator action covers what this misses.
+    Public Property Get AdministratorReason() As String
+        Return mAdministratorReason
+    End Property
+
+    Public Property Get NeedsAdministrator() As Boolean
+        Return Len(mAdministratorReason) > 0
     End Property
 
     Public Property Get CompiledScript() As InstallScript
@@ -51,6 +69,8 @@ Class ScriptCompiler
                 AddError line, "Unknown action '" & item.Action & "'."
             Else
                 CheckFields line, item, definition
+                CheckCondition line, item, definition
+                NoteAdministratorNeed line, item
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 Then PackSource line, item, scriptFolder
             End If
             mCompiled.Append item
@@ -58,17 +78,13 @@ Class ScriptCompiler
         Return mErrors.Count = 0
     End Function
 
-    ' Resolves a source path the way Compile does.
-    Public Function ResolveSource(ByVal source As String, ByVal scriptFolder As String) As String
-        If IsAbsolutePath(source) Then Return source
-        Return WithoutTrailingBackslash(scriptFolder) & "\" & source
-    End Function
-
     Private Sub ClearResults()
         Set mErrors = New Collection
         Set mErrorLines = New Collection
         Set mPayloadFiles = New Collection
         Set mCompiled = New InstallScript
+        mAdministratorReason = ""
+        Set mProtectedVariables = New Collection
     End Sub
 
     Private Sub CheckFields(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
@@ -98,27 +114,120 @@ Class ScriptCompiler
         Next
     End Sub
 
+    Private Sub NoteAdministratorNeed(ByVal line As Long, ByVal item As ScriptItem)
+        Dim action As String = LCase$(item.Action)
+
+        ' A variable given a protected location makes every later use of
+        ' that variable protected too.
+        Dim source As String
+        Select Case action
+            Case "set variable": source = ItemValue(item, "Value")
+            Case "browse for directory", "prompt for text": source = ItemValue(item, "Default")
+        End Select
+        If Len(source) > 0 AndAlso NamesProtectedLocation(source) Then
+            On Error Resume Next    ' the name may be listed already
+            mProtectedVariables.Add True, UCase$(ItemValue(item, "Variable"))
+            On Error GoTo 0
+        End If
+
+        If Len(mAdministratorReason) > 0 Then Exit Sub
+        Dim why As String
+        Select Case action
+            Case "require administrator"
+                why = "asks for them"
+            Case "edit registry"
+                If InStr(1, "|HKEY_LOCAL_MACHINE|HKEY_CLASSES_ROOT|", "|" & ItemValue(item, "Root") & "|", vbTextCompare) > 0 Then why = "changes " & ItemValue(item, "Root")
+            Case "register uninstall"
+                If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then
+                    why = "registers the program for all users"
+                Else
+                    why = ProtectedWrite(item, "Uninstaller")
+                End If
+            Case "install file(s)", "copy local file(s)"
+                why = ProtectedWrite(item, "Destination")
+            Case "create directory", "delete file(s)", "rename file/directory"
+                why = ProtectedWrite(item, "Path")
+            Case "edit ini file", "open/close install.log"
+                why = ProtectedWrite(item, "File")
+            Case "create shortcut"
+                why = ProtectedWrite(item, "Shortcut")
+        End Select
+        If Len(why) > 0 Then mAdministratorReason = "line " & line & " (" & item.Action & ") " & why
+    End Sub
+
+    Private Function ProtectedWrite(ByVal item As ScriptItem, ByVal key As String) As String
+        If NamesProtectedLocation(ItemValue(item, key)) Then Return "writes to " & ItemValue(item, key)
+        Return ""
+    End Function
+
+    ' True when the text refers to a location only administrators can write to.
+    Private Function NamesProtectedLocation(ByVal text As String) As Boolean
+        Dim name As Variant
+        For Each name In Array("PROGRAM_FILES", "COMMON", "WIN", "SYS", "SYS32")
+            If InStr(1, text, "%" & CStr(name) & "%", vbTextCompare) > 0 Then Return True
+        Next
+
+        ' Any variable that was given such a location.
+        Dim start As Long = InStr(text, "%")
+        Dim finish As Long
+        Dim known As Boolean
+        Do While start > 0
+            finish = InStr(start + 1, text, "%")
+            If finish = 0 Then Exit Do
+            known = False
+            On Error Resume Next
+            known = mProtectedVariables(UCase$(Mid$(text, start + 1, finish - start - 1)))
+            On Error GoTo 0
+            If known Then Return True
+            start = finish
+        Loop
+        Return False
+    End Function
+
+    ' If, ElseIf and While need a variable to compare, or an expression to test.
+    Private Sub CheckCondition(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
+        If definition.FindField("Comparison") Is Nothing Then Exit Sub
+        If StrComp(ItemValue(item, "Comparison"), ExpressionTrue, vbTextCompare) = 0 Then
+            If Len(Trim$(ItemValue(item, "Value"))) = 0 Then AddError line, definition.Name & ": an expression is required."
+        ElseIf Len(ItemValue(item, "Variable")) = 0 Then
+            AddError line, definition.Name & ": 'Variable' is required."
+        End If
+    End Sub
+
+    ' Lists the files of one Install File(s) line in its Packed fields and
+    ' adds them to the payload.
     Private Sub PackSource(ByVal line As Long, ByVal item As ScriptItem, ByVal scriptFolder As String)
         Dim source As String = Trim$(item.GetField("Source"))
         If Len(source) = 0 Then Exit Sub        ' already reported as required
-        Dim fullPath As String = ResolveSource(source, scriptFolder)
-        If Not FileExists(fullPath) Then
-            AddError line, "Install File(s): the source file '" & source & "' does not exist."
+        Dim files As Collection = ExpandSource(scriptFolder, source, ItemFlag(item, "Include Subdirectories"))
+        If files.Count = 0 Then
+            AddError line, "Install File(s): no file matches '" & source & "'."
             Exit Sub
         End If
 
-        ' A file installed by several lines is packed once.
-        Dim index As Long
-        Dim position As Long
-        For index = 1 To mPayloadFiles.Count
-            If StrComp(CStr(mPayloadFiles(index)), fullPath, vbTextCompare) = 0 Then position = index
+        item.RemoveField PackedField
+        Dim entry As Variant
+        Dim fullPath As String
+        For Each entry In files
+            fullPath = EntryToken(CStr(entry))
+            If Not FileExists(fullPath) Then
+                AddError line, "Install File(s): the source file '" & source & "' does not exist."
+                Exit Sub
+            End If
+            item.AddField PackedField, "#" & (FirstPayloadId + PayloadPosition(fullPath) - 1) & EntrySeparator & EntryRelativePath(CStr(entry))
         Next
-        If position = 0 Then
-            mPayloadFiles.Add fullPath
-            position = mPayloadFiles.Count
-        End If
-        item.SetField "Source", "#" & (FirstPayloadId + position - 1)
     End Sub
+
+    ' The place of a file in the payload, adding it when it is new. A file
+    ' installed by several lines is packed once.
+    Private Function PayloadPosition(ByVal fullPath As String) As Long
+        Dim index As Long
+        For index = 1 To mPayloadFiles.Count
+            If StrComp(CStr(mPayloadFiles(index)), fullPath, vbTextCompare) = 0 Then Return index
+        Next
+        mPayloadFiles.Add fullPath
+        Return mPayloadFiles.Count
+    End Function
 
     Private Sub AddError(ByVal line As Long, ByVal message As String)
         mErrors.Add "Line " & line & ": " & message

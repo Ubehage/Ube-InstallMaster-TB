@@ -34,8 +34,9 @@ Module ActionsSystem
         Dim valueName As String = runner.Arg(item, "Value Name")
         Select Case LCase$(ItemValue(item, "Operation"))
             Case "set value"
-                WriteRegistryValue root, key, valueName, runner.Arg(item, "Data"), ItemValue(item, "Type")
+                SetLoggedRegistryValue runner, root, key, valueName, runner.Arg(item, "Data"), ItemValue(item, "Type")
             Case "create key"
+                If Not RegistryKeyExists(root, key) Then runner.Log.RecordRegistryKey root, key
                 CreateRegistryKey root, key
             Case "delete value"
                 DeleteRegistryValue root, key, valueName
@@ -46,10 +47,80 @@ Module ActionsSystem
         End Select
     End Sub
 
+    ' Writes a registry value and records it, and the key when writing the
+    ' value creates it.
+    Private Sub SetLoggedRegistryValue(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
+        Dim keyIsNew As Boolean = Not RegistryKeyExists(root, key)
+        WriteRegistryValue root, key, valueName, data, typeName
+        If keyIsNew Then runner.Log.RecordRegistryKey root, key
+        runner.Log.RecordRegistryValue root, key, valueName
+    End Sub
+
+    Public Sub DoInstallLog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Select Case LCase$(ItemValue(item, "Operation"))
+            Case "open log"
+                Dim path As String = runner.Arg(item, "File")
+                If Len(path) = 0 Then Err.Raise vbObjectError + 1072, "Open/Close Install.log", "A log file is required to open a log."
+                ' The log's own directory is created first, unrecorded: the
+                ' log cannot record anything before it exists.
+                Dim logFolderIsNew As Boolean = Not DirectoryExists(ParentPath(path))
+                EnsureDirectory ParentPath(path)
+                runner.Log.OpenLog path
+                If runner.NeedsAdministrator Then runner.Log.RecordAdministrator
+                If logFolderIsNew Then runner.Log.RecordDirectory ParentPath(path)
+            Case "stop writing"
+                runner.Log.StopWriting
+            Case "resume writing"
+                runner.Log.ResumeWriting
+            Case Else
+                Err.Raise vbObjectError + 1073, "Open/Close Install.log", "Unknown operation '" & ItemValue(item, "Operation") & "'."
+        End Select
+    End Sub
+
+    ' A compiled installer has asked for the rights before its first line
+    ' ran, because the compiler saw this action. Reaching it without them
+    ' means the script is being run from Studio or the console runner.
+    Public Sub DoRequireAdministrator(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        If Not IsElevated() Then
+            Err.Raise vbObjectError + 1075, "Require Administrator", "This script needs administrator rights. A compiled installer asks for them when it starts. To run it here, start this program as administrator."
+        End If
+    End Sub
+
+    Public Sub DoAddTextToLog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        runner.Log.RecordText runner.Arg(item, "Text")
+    End Sub
+
+    ' Places the uninstaller and lists the program in Windows' installed
+    ' apps. Everything it writes is recorded, so uninstall removes it too.
+    Public Sub DoRegisterUninstall(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        If Not runner.Log.IsOpen Then Err.Raise vbObjectError + 1074, "Register Uninstall", "No install log is open. Use Open/Close Install.log before this line, because uninstall works from the log."
+        Dim title As String = runner.Arg(item, "Title")
+        Dim uninstaller As String = runner.Arg(item, "Uninstaller")
+        Dim root As String = "HKEY_CURRENT_USER"
+        If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then root = "HKEY_LOCAL_MACHINE"
+        Dim key As String = "Software\Microsoft\Windows\CurrentVersion\Uninstall\" & runner.Arg(item, "Registry Name")
+
+        PrepareDestination runner, uninstaller, "Always"
+        runner.Payload.WriteUninstaller uninstaller
+        runner.Log.RecordFile uninstaller
+
+        Dim uninstallCommand As String = """" & uninstaller & """ /U """ & runner.Log.Path & """"
+        SetLoggedRegistryValue runner, root, key, "DisplayName", title, "String"
+        SetLoggedRegistryValue runner, root, key, "UninstallString", uninstallCommand, "String"
+        SetLoggedRegistryValue runner, root, key, "QuietUninstallString", uninstallCommand & " /S", "String"
+        SetLoggedRegistryValue runner, root, key, "DisplayIcon", uninstaller, "String"
+        SetLoggedRegistryValue runner, root, key, "InstallLocation", ParentPath(uninstaller), "String"
+        If Len(runner.Arg(item, "Publisher")) > 0 Then SetLoggedRegistryValue runner, root, key, "Publisher", runner.Arg(item, "Publisher"), "String"
+        If Len(runner.Arg(item, "Version")) > 0 Then SetLoggedRegistryValue runner, root, key, "DisplayVersion", runner.Arg(item, "Version"), "String"
+        SetLoggedRegistryValue runner, root, key, "NoModify", "1", "DWORD"
+        SetLoggedRegistryValue runner, root, key, "NoRepair", "1", "DWORD"
+        runner.Log.RecordTitle title
+    End Sub
+
     Public Sub DoCreateShortcut(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim path As String = runner.Arg(item, "Shortcut")
         If StrComp(Right$(path, 4), ".lnk", vbTextCompare) <> 0 Then path = path & ".lnk"
-        EnsureDirectory ParentPath(path)
+        MakeDirectory runner, ParentPath(path)
 
         Dim shell As Object = CreateObject("WScript.Shell")
         Dim shortcut As Object = shell.CreateShortcut(path)
@@ -61,6 +132,7 @@ Module ActionsSystem
         Dim icon As String = runner.Arg(item, "Icon")
         If Len(icon) > 0 Then shortcut.IconLocation = icon & "," & CLng(ToNumber(runner.Arg(item, "Icon Index")))
         shortcut.Save
+        runner.Log.RecordFile path
     End Sub
 
     Public Sub DoExecuteProgram(ByVal runner As ScriptRunner, ByVal item As ScriptItem)

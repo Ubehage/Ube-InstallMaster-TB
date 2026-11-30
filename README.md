@@ -10,7 +10,6 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is an early preview. The core works from end to end: you can write a script in Studio, compile it, and run the resulting installer. It is not ready for shipping real products yet.
 
-- There is no uninstall support.
 - Custom dialogs and wizard pages are not built. An installer can show message boxes, a text prompt, a folder browser, and a progress line.
 - It has only been run on the development machine, not on clean Windows installations.
 - The script format and the actions may still change.
@@ -33,6 +32,10 @@ End
 
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently.
 
+**Administrator rights** are asked for only when the script needs them. Compile sees whether the script writes to Program Files, the Windows folders, or the machine-wide registry, and only then does the installer show the Windows consent prompt when it starts.
+
+**Uninstall** works from a log. A script that opens an install log has everything it creates recorded, and one more action lists the program in Windows with an uninstaller that undoes those records. A file the user changed after installing is kept.
+
 ### Variables
 
 A script keeps its values in variables.
@@ -46,10 +49,11 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 
 | Group | Actions |
 | --- | --- |
-| Flow | If, ElseIf, Else, End, While, Exit Installation, Pause, Remark |
-| Variables | Set Variable, Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists |
-| Files | Install File(s), Copy Local File(s), Create Directory, Delete File(s), Rename File/Directory, Edit INI File |
-| System | Edit Registry, Create Shortcut, Execute Program |
+| Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Exit Installation, Pause, Remark |
+| Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists |
+| Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees; Create Directory, Delete File(s), Rename File/Directory, Edit INI File |
+| System | Edit Registry, Create Shortcut, Execute Program, Require Administrator |
+| Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
 | User interface | Display Message, Prompt for Text, Browse for Directory, Display Progress Message |
 
 [docs/script-format.md](docs/script-format.md) describes every action and its fields, and the `.uis` script file, which is plain text.
@@ -61,7 +65,8 @@ Ready-to-run programs for 64-bit Windows 10 and 11 are in the [dist](dist/) fold
 1. Run `dist\UbeStudio.exe`.
 2. Open `samples\demo\demo.uis`.
 3. Press **Compile**. Studio writes `samples\demo\demo.exe`.
-4. Run `demo.exe`. It installs a readme file under your user profile, adds a Start menu shortcut, and writes one registry value under `HKEY_CURRENT_USER\Software\UbeDemo`. There is no uninstaller yet, so remove those by hand afterwards.
+4. Run `demo.exe`. It installs a readme file under your user profile, adds a Start menu shortcut, and lists itself as "Ube Demo" under Installed apps in Windows.
+5. Uninstall it from Installed apps. Everything the demo created is removed.
 
 ## Building from source
 
@@ -93,11 +98,7 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- Undo, clipboard, and multi-line selection in Studio.
 - A test mode and step-by-step debugging of scripts.
-- Wildcards and whole directory trees in the file actions.
-- Expressions in Set Variable and If.
-- An install log and uninstall.
 - Custom dialogs and wizard pages, with a dialog editor.
 - More actions: services, fonts, text file editing, system information, and others.
 

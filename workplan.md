@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `S-02`**, Studio editing (undo, clipboard, multi-select).
+**Next task: `S-03`**, Test mode and step-through Debug. It needs the owner's input first; see the last handoff entry.
 
 | Task | Status |
 | --- | --- |
@@ -14,11 +14,11 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | F-04 · Compile to a standalone `Setup.exe` | Done |
 | F-05 · Studio Script Editor, first version | Done |
 | S-01 · Script view: colours, line numbers, keyboard, icon toolbar | Done |
-| S-02 · Studio editing: undo, clipboard, multi-select | Ready |
-| S-03 · Studio Test mode and step-through Debug | Pending |
-| A-01 · Wildcards and directory trees in file actions | Pending |
-| A-02 · Expressions in Set Variable and If | Pending |
-| A-03 · Install log and uninstall | Pending |
+| S-02 · Studio editing: undo, clipboard, multi-select | Done |
+| S-03 · Studio Test mode and step-through Debug | Ready |
+| A-01 · Wildcards and directory trees in file actions | Done |
+| A-02 · Expressions in Set Variable and If | Done |
+| A-03 · Install log and uninstall | Done |
 | A-04 · Remaining everyday actions | Pending |
 | D-01 · Custom Dialog and Wizard Loop | Pending |
 | P-01 · Large payloads | Pending |
@@ -32,6 +32,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 .\tools\build.ps1            # builds .build\bin\UbeRunner.exe, UbeSetup.exe, UbeStudio.exe; prints compiler diagnostics
 .\tools\test.ps1             # runs tests\*.uis through the interpreter and compares with tests\*.expected
 .\tools\test-package.ps1     # builds a Setup.exe, runs it silently, checks the installed files
+.\tools\test-uninstall.ps1   # installs with a log and uninstalls, through the runner and as a packaged Setup
 .\tools\release.ps1          # all of the above, then copies the three programs to dist\ (committed)
 .\tools\export.ps1 -Project Studio   # after editing src\Studio.twinproj in the IDE: writes the changes back to src
 ```
@@ -163,4 +164,32 @@ The host interface changed: `ISetupHost.ShowMessage` takes the button set and re
 
 Verified: all three programs build with 0 errors and 0 warnings. `tools/test.ps1` passes 7 of 7, with a new `declined` test that answers No and Cancel, and `tools/test-package.ps1` 9 of 9. In Studio, the Display Message dialog shows the new fields, refuses `%ANSWER%` with an explanation, accepts `ANSWER`, and saves the fields in catalog order. Not verified: the real message boxes with Yes/No/Cancel buttons in an interactive Setup or Studio Run.
 
-Next: S-02. Undo is the first piece. Consider snapshotting the script text per edit before building anything finer; 2,000 lines serialize quickly.
+**2026-12-01 · S-02, A-01 and A-03 done.** The owner asked for as much as could be done without guidance.
+
+*S-02, Studio editing.* Undo and redo (whole-script snapshots, 200 deep), cut, copy and paste of lines as `.uis` text on the clipboard, and a selection that can span several lines (Shift with click or arrows). Delete, Duplicate, and Move act on the whole selection. Undo, Redo, Cut, Copy, and Paste are icon-only toolbar buttons. Verified by driving the toolbar and comparing saved files: cut and paste moved a line, two undos restored the original, redo re-applied a delete, copy and two pastes appended two copies. Not verified: selecting several lines, because posted messages cannot hold Shift down, and the Ctrl shortcuts.
+
+*A-01, patterns and trees.* `Install File(s)` and `Copy Local File(s)` accept `*` and `?` in the source file name, with `Include Subdirectories`. With a pattern the destination is a directory. The compiled script lists each packed file in a `Packed` field, so line numbers still match the source. `tests\tree.uis` covers it; `tools\test-package.ps1` installs a nested tree from a real Setup.exe (13 of 13).
+
+*A-03, install log and uninstall.* `Open/Close Install.log`, `Add Text to Install.log`, and `Register Uninstall`; `Setup.exe /U <log>`; `UbeRunner uninstall <log>`. See the Uninstall section of the design. `tools\test-uninstall.ps1` passes 90 of 90 through the runner and as a packaged Setup removed by its registered quiet uninstall command, including a changed file being kept and the uninstaller's temporary copy deleting itself. The demo installs and uninstalls with nothing left behind. A first run of the test found a real race, the copy deleting files before the uninstaller had ended, which is why the copy now waits for its parent process.
+
+Decisions made without the owner, to confirm or change: a file changed after installation is kept on uninstall (Wise deletes it); `Register Uninstall` is one high-level action where Wise scripts did it by hand; (the third, about administrator rights, was settled by the owner the same day; see the next entry).
+
+Not verified: uninstall started from the Installed apps page in Windows Settings, the interactive question and report, and anything on a second machine.
+
+*A-02, expressions (same day).* `ExpressionEvaluator` handles arithmetic, text joining, comparisons, `Not`/`And`/`Or`, brackets, and thirteen text functions. `Set Variable` gained `Operation=Evaluate Expression`; `If`, `ElseIf`, and `While` gained `Comparison=Expression True`. Variables in an expression are read by the evaluator, by name or as `%NAME%`, and are not expanded into the text first, so no value can break the expression. `tests\expressions.uis` covers every operator and function, conditions and a loop on expressions, and an error with its position; each result was checked by hand. The compiler requires a variable for an ordinary comparison and an expression for `Expression True`.
+
+State at the end of this session: all three programs build with 0 errors and 0 warnings; `tools\test.ps1` 9 of 9, `tools\test-package.ps1` 13 of 13, `tools\test-uninstall.ps1` 90 of 90. Nothing was committed or pushed, and `dist\` still holds the build released before this session.
+
+**2026-12-01 · Administrator rights.** The owner decided: ask only when needed, and never when the installer can run without them. `ScriptCompiler` works out the need from the script (design, "Administrator rights"), `WritePackage` stores it as resource 2, and Setup restarts itself elevated before the first line. The install log records it for the uninstaller. `Require Administrator` is the explicit action. Verified: `tests\elevation.uis` (reads do not count; a file written to a variable two steps away from `%PROGRAM_FILES%` is found at the right line), and `tools\test-package.ps1` 17 of 17, which reads the flag out of built installers. This change first broke `Register Uninstall` in packaged installers, removing a resource that was not there; the uninstall suite caught it and it is fixed (90 of 90).
+
+Not verified, and it cannot be from an unattended session: the consent prompt itself, an elevated install, a declined prompt, and an elevated uninstall. The tests never run a flagged installer, because that opens the prompt on the owner's desktop.
+
+Standing rule from the owner, 2026-12-01: at every milestone or completed plan step, update the README and push to GitHub. It is in CLAUDE.md.
+
+Where the owner's input is needed before going on:
+
+- *S-03, Test mode.* What should a test run do with actions that change the machine: skip and report them, or run in a throwaway directory? And should Debug be a separate window or part of the main one?
+- *D-01, custom dialogs.* The design needs the owner's review before code, as the task says.
+- *The decisions listed above* under S-02, A-01 and A-03.
+
+Next: S-03, after those answers.

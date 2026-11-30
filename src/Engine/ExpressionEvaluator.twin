@@ -1,0 +1,331 @@
+Class ExpressionEvaluator
+    ' Evaluates the expressions of Set Variable (Evaluate Expression) and of
+    ' If, ElseIf and While (Expression True).
+    '
+    '   COUNT + 1                     arithmetic: + - * /  and unary -
+    '   "Version " & MAJOR            & joins text
+    '   Len(NAME) > 8 And TYPE = "A"  comparisons: = <> < > <= >=, then Not, And, Or
+    '   UCase(Left(%MAINDIR%, 1))     functions, and brackets to group
+    '
+    ' A variable is written by name or as %NAME%; either way its value is
+    ' used as it is, whatever characters it contains. A variable that was
+    ' never set is empty. Text is written in double quotes, with "" for a
+    ' quote inside it. Every value is text; arithmetic needs text that is a
+    ' number. A comparison gives 1 or 0, and compares as numbers when both
+    ' sides are numbers, otherwise as text without regard to case.
+    '
+    ' Functions: Len, Left, Right, Mid, Instr, Before, After, Replace, UCase,
+    ' LCase, Trim, LTrim, RTrim. A $ after a function name is accepted, as in
+    ' Left$.
+
+    Private mText As String
+    Private mPosition As Long
+    Private mVariables As ScriptVariables
+
+    ' Returns the value of the expression. Raises an error that says what is
+    ' wrong and where when the expression cannot be evaluated.
+    Public Function Evaluate(ByVal expression As String, ByVal variables As ScriptVariables) As String
+        mText = expression
+        mPosition = 1
+        Set mVariables = variables
+        If Len(Trim$(expression)) = 0 Then Fail "The expression is empty"
+        Dim value As String = ParseOr()
+        SkipSpaces
+        If mPosition <= Len(mText) Then Fail "Unexpected '" & Mid$(mText, mPosition, 1) & "'"
+        Return value
+    End Function
+
+    ' Whether a value counts as true: anything but an empty text and zero.
+    Public Function IsTrue(ByVal value As String) As Boolean
+        If IsNumber(value) Then Return ToNumber(value) <> 0
+        Return Len(value) > 0
+    End Function
+
+    ' ------------------------------------------------------------ grammar, loosest binding first
+
+    Private Function ParseOr() As String
+        Dim value As String = ParseAnd()
+        Do While TakeWord("Or")
+            ' Both sides are always evaluated, so an error on the right is
+            ' reported whatever the left side is.
+            Dim otherSide As String = ParseAnd()
+            value = TruthText(IsTrue(value) Or IsTrue(otherSide))
+        Loop
+        Return value
+    End Function
+
+    Private Function ParseAnd() As String
+        Dim value As String = ParseNot()
+        Do While TakeWord("And")
+            Dim otherSide As String = ParseNot()
+            value = TruthText(IsTrue(value) And IsTrue(otherSide))
+        Loop
+        Return value
+    End Function
+
+    Private Function ParseNot() As String
+        If TakeWord("Not") Then Return TruthText(Not IsTrue(ParseNot()))
+        Return ParseComparison()
+    End Function
+
+    Private Function ParseComparison() As String
+        Dim leftValue As String = ParseJoin()
+        Dim comparison As String
+        If TakeSymbol("<>") Then
+            comparison = "<>"
+        ElseIf TakeSymbol("<=") Then
+            comparison = "<="
+        ElseIf TakeSymbol(">=") Then
+            comparison = ">="
+        ElseIf TakeSymbol("=") Then
+            comparison = "="
+        ElseIf TakeSymbol("<") Then
+            comparison = "<"
+        ElseIf TakeSymbol(">") Then
+            comparison = ">"
+        Else
+            Return leftValue
+        End If
+
+        Dim rightValue As String = ParseJoin()
+        Dim order As Long
+        If IsNumber(leftValue) And IsNumber(rightValue) Then
+            order = Sgn(ToNumber(leftValue) - ToNumber(rightValue))
+        Else
+            order = StrComp(leftValue, rightValue, vbTextCompare)
+        End If
+        Select Case comparison
+            Case "=": Return TruthText(order = 0)
+            Case "<>": Return TruthText(order <> 0)
+            Case "<": Return TruthText(order < 0)
+            Case ">": Return TruthText(order > 0)
+            Case "<=": Return TruthText(order <= 0)
+        End Select
+        Return TruthText(order >= 0)
+    End Function
+
+    Private Function ParseJoin() As String
+        Dim value As String = ParseSum()
+        Do While TakeSymbol("&")
+            value = value & ParseSum()
+        Loop
+        Return value
+    End Function
+
+    Private Function ParseSum() As String
+        Dim value As String = ParseProduct()
+        Do
+            If TakeSymbol("+") Then
+                value = NumberToText(NumberOf(value, "+") + NumberOf(ParseProduct(), "+"))
+            ElseIf TakeSymbol("-") Then
+                value = NumberToText(NumberOf(value, "-") - NumberOf(ParseProduct(), "-"))
+            Else
+                Return value
+            End If
+        Loop
+    End Function
+
+    Private Function ParseProduct() As String
+        Dim value As String = ParseUnary()
+        Do
+            If TakeSymbol("*") Then
+                value = NumberToText(NumberOf(value, "*") * NumberOf(ParseUnary(), "*"))
+            ElseIf TakeSymbol("/") Then
+                Dim divisor As Double = NumberOf(ParseUnary(), "/")
+                If divisor = 0 Then Fail "Division by zero"
+                value = NumberToText(NumberOf(value, "/") / divisor)
+            Else
+                Return value
+            End If
+        Loop
+    End Function
+
+    Private Function ParseUnary() As String
+        If TakeSymbol("-") Then Return NumberToText(-NumberOf(ParseUnary(), "-"))
+        Return ParsePrimary()
+    End Function
+
+    Private Function ParsePrimary() As String
+        SkipSpaces
+        If mPosition > Len(mText) Then Fail "The expression ends too soon"
+        Dim character As String = Mid$(mText, mPosition, 1)
+
+        If character = "(" Then
+            mPosition = mPosition + 1
+            Dim inner As String = ParseOr()
+            If Not TakeSymbol(")") Then Fail "A closing bracket is missing"
+            Return inner
+        End If
+        If character = """" Then Return ParseQuotedText()
+        If character = "%" Then Return ParsePercentVariable()
+        If character Like "[0-9.]" Then Return ParseNumber()
+        If character Like "[A-Za-z_]" Then
+            Dim name As String = ParseName()
+            If Mid$(mText, mPosition, 1) = "$" Then mPosition = mPosition + 1
+            If TakeSymbol("(") Then Return CallFunction(name, ParseArguments())
+            Return mVariables.GetValue(name)
+        End If
+        Fail "Unexpected '" & character & "'"
+    End Function
+
+    Private Function ParseQuotedText() As String
+        Dim value As String
+        Dim finish As Long
+        mPosition = mPosition + 1
+        Do
+            finish = InStr(mPosition, mText, """")
+            If finish = 0 Then Fail "A closing quote is missing"
+            value = value & Mid$(mText, mPosition, finish - mPosition)
+            mPosition = finish + 1
+            ' Two quotes in a row stand for one quote inside the text.
+            If Mid$(mText, mPosition, 1) <> """" Then Return value
+            value = value & """"
+            mPosition = mPosition + 1
+        Loop
+    End Function
+
+    Private Function ParsePercentVariable() As String
+        Dim finish As Long = InStr(mPosition + 1, mText, "%")
+        If finish = 0 Then Fail "A closing % is missing"
+        Dim name As String = Mid$(mText, mPosition + 1, finish - mPosition - 1)
+        If Not mVariables.IsValidName(name) Then Fail "'" & name & "' is not a variable name"
+        mPosition = finish + 1
+        Return mVariables.GetValue(name)
+    End Function
+
+    Private Function ParseNumber() As String
+        Dim start As Long = mPosition
+        Do While mPosition <= Len(mText) AndAlso Mid$(mText, mPosition, 1) Like "[0-9.]"
+            mPosition = mPosition + 1
+        Loop
+        Dim text As String = Mid$(mText, start, mPosition - start)
+        If Not IsNumber(text) Then Fail "'" & text & "' is not a number"
+        Return NumberToText(ToNumber(text))
+    End Function
+
+    Private Function ParseName() As String
+        Dim start As Long = mPosition
+        Do While mPosition <= Len(mText) AndAlso Mid$(mText, mPosition, 1) Like "[A-Za-z0-9_]"
+            mPosition = mPosition + 1
+        Loop
+        Return Mid$(mText, start, mPosition - start)
+    End Function
+
+    ' The arguments of a function call, after its opening bracket.
+    Private Function ParseArguments() As Collection
+        Dim arguments As New Collection
+        If TakeSymbol(")") Then Return arguments
+        Do
+            arguments.Add ParseOr()
+            If TakeSymbol(")") Then Return arguments
+            If Not TakeSymbol(",") Then Fail "A comma or a closing bracket is missing"
+        Loop
+    End Function
+
+    ' ------------------------------------------------------------ functions
+
+    Private Function CallFunction(ByVal name As String, ByVal arguments As Collection) As String
+        Select Case LCase$(name)
+            Case "len"
+                Return CStr(Len(Argument(name, arguments, 1, 1)))
+            Case "left"
+                Return Left$(Argument(name, arguments, 1, 2), CountArgument(name, arguments, 2))
+            Case "right"
+                Return Right$(Argument(name, arguments, 1, 2), CountArgument(name, arguments, 2))
+            Case "mid"
+                If arguments.Count = 2 Then Return Mid$(Argument(name, arguments, 1, 2), StartArgument(name, arguments, 2))
+                Return Mid$(Argument(name, arguments, 1, 3), StartArgument(name, arguments, 2), CountArgument(name, arguments, 3))
+            Case "instr"
+                Return CStr(InStr(1, Argument(name, arguments, 1, 2), CStr(arguments(2)), vbTextCompare))
+            Case "before", "after"
+                Return BeforeOrAfter(LCase$(name) = "before", Argument(name, arguments, 1, 2), CStr(arguments(2)))
+            Case "replace"
+                If Len(CStr(arguments(2))) = 0 Then Return Argument(name, arguments, 1, 3)
+                Return Replace(Argument(name, arguments, 1, 3), CStr(arguments(2)), CStr(arguments(3)), , , vbTextCompare)
+            Case "ucase"
+                Return UCase$(Argument(name, arguments, 1, 1))
+            Case "lcase"
+                Return LCase$(Argument(name, arguments, 1, 1))
+            Case "trim"
+                Return Trim$(Argument(name, arguments, 1, 1))
+            Case "ltrim"
+                Return LTrim$(Argument(name, arguments, 1, 1))
+            Case "rtrim"
+                Return RTrim$(Argument(name, arguments, 1, 1))
+        End Select
+        Fail "'" & name & "' is not a function"
+    End Function
+
+    ' The text before or after the first place 'find' occurs. Without a
+    ' match, Before gives the whole text and After gives nothing.
+    Private Function BeforeOrAfter(ByVal wantBefore As Boolean, ByVal text As String, ByVal find As String) As String
+        Dim position As Long
+        If Len(find) > 0 Then position = InStr(1, text, find, vbTextCompare)
+        If wantBefore Then
+            If position = 0 Then Return text
+            Return Left$(text, position - 1)
+        End If
+        If position = 0 Then Return ""
+        Return Mid$(text, position + Len(find))
+    End Function
+
+    ' Argument number 'index', after checking that the function was given
+    ' 'expected' arguments.
+    Private Function Argument(ByVal name As String, ByVal arguments As Collection, ByVal index As Long, ByVal expected As Long) As String
+        If arguments.Count <> expected Then Fail name & " takes " & CountOf(expected, "argument") & ", not " & arguments.Count
+        Return CStr(arguments(index))
+    End Function
+
+    ' An argument that is a number of characters.
+    Private Function CountArgument(ByVal name As String, ByVal arguments As Collection, ByVal index As Long) As Long
+        Dim value As String = CStr(arguments(index))
+        If Not IsNumber(value) OrElse ToNumber(value) < 0 Then Fail name & " needs a number that is not negative, not '" & value & "'"
+        Return CLng(ToNumber(value))
+    End Function
+
+    ' An argument that is a character position, counted from 1.
+    Private Function StartArgument(ByVal name As String, ByVal arguments As Collection, ByVal index As Long) As Long
+        Dim value As String = CStr(arguments(index))
+        If Not IsNumber(value) OrElse ToNumber(value) < 1 Then Fail name & " needs a position of 1 or more, not '" & value & "'"
+        Return CLng(ToNumber(value))
+    End Function
+
+    ' ------------------------------------------------------------ helpers
+
+    Private Function NumberOf(ByVal value As String, ByVal symbol As String) As Double
+        If Not IsNumber(value) Then Fail "'" & value & "' is not a number, so " & symbol & " cannot be used on it"
+        Return ToNumber(value)
+    End Function
+
+    Private Function TruthText(ByVal truth As Boolean) As String
+        If truth Then Return "1"
+        Return "0"
+    End Function
+
+    Private Sub SkipSpaces()
+        Do While mPosition <= Len(mText) AndAlso Mid$(mText, mPosition, 1) = " "
+            mPosition = mPosition + 1
+        Loop
+    End Sub
+
+    ' Moves past a symbol when it comes next.
+    Private Function TakeSymbol(ByVal symbol As String) As Boolean
+        SkipSpaces
+        If Mid$(mText, mPosition, Len(symbol)) <> symbol Then Return False
+        mPosition = mPosition + Len(symbol)
+        Return True
+    End Function
+
+    ' Moves past a word such as And when it comes next and is a whole word.
+    Private Function TakeWord(ByVal word As String) As Boolean
+        SkipSpaces
+        If StrComp(Mid$(mText, mPosition, Len(word)), word, vbTextCompare) <> 0 Then Return False
+        If Mid$(mText, mPosition + Len(word), 1) Like "[A-Za-z0-9_]" Then Return False
+        mPosition = mPosition + Len(word)
+        Return True
+    End Function
+
+    Private Sub Fail(ByVal message As String)
+        Err.Raise vbObjectError + 1120, "Expression", message & " at position " & mPosition & " of the expression: " & mText
+    End Sub
+End Class

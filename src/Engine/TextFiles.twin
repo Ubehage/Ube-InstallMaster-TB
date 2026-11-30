@@ -84,6 +84,18 @@ Module TextFiles
         WriteFileBytes path, bytes, byteCount
     End Sub
 
+    ' Adds text to the end of a file, creating the file when it is missing.
+    Public Sub AppendTextFile(ByVal path As String, ByVal text As String)
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = TextToUtf8(text, byteCount)
+        If byteCount = 0 Then Exit Sub
+        Dim fileNumber As Integer = FreeFile
+        Open path For Binary Access Write As #fileNumber
+        Put #fileNumber, LOF(fileNumber) + 1, bytes
+        Close #fileNumber
+    End Sub
+
     Public Function FileExists(ByVal path As String) As Boolean
         If Len(path) = 0 Then Return False
         On Error GoTo Missing

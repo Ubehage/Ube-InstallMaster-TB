@@ -1,13 +1,30 @@
 Class PackagePayload
     ' Supplies Install File(s) with the files packed into the running
-    ' executable. Used by Setup.
+    ' executable. Used by Setup. The compiler lists the files of each line in
+    ' its Packed fields; a token is "#" and the number of the packed file.
 
     Implements IPayloadSource
 
-    Private Sub IPayloadSource_ExtractTo(ByVal source As String, ByVal destination As String)
-        If Left$(source, 1) <> "#" Or Not IsNumber(Mid$(source, 2)) Then
-            Err.Raise vbObjectError + 1091, "Install File(s)", "'" & source & "' is not a packed file. Compile the script again."
+    Private Function IPayloadSource_FilesOf(ByVal item As ScriptItem) As Collection
+        Dim files As New Collection
+        Dim index As Long
+        For index = 0 To item.FieldCount - 1
+            If StrComp(item.FieldKey(index), PackedField, vbTextCompare) = 0 Then files.Add item.FieldValue(index)
+        Next
+        If files.Count = 0 Then
+            Err.Raise vbObjectError + 1091, "Install File(s)", "This line has no packed files. Compile the script again."
         End If
-        ExtractPayload CLng(ToNumber(Mid$(source, 2))), destination
+        Return files
+    End Function
+
+    Private Sub IPayloadSource_ExtractTo(ByVal token As String, ByVal destination As String)
+        If Left$(token, 1) <> "#" Or Not IsNumber(Mid$(token, 2)) Then
+            Err.Raise vbObjectError + 1091, "Install File(s)", "'" & token & "' is not a packed file. Compile the script again."
+        End If
+        ExtractPayload CLng(ToNumber(Mid$(token, 2))), destination
+    End Sub
+
+    Private Sub IPayloadSource_WriteUninstaller(ByVal destination As String)
+        WriteBareStub destination
     End Sub
 End Class

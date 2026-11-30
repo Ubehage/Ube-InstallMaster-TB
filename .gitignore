@@ -7,3 +7,5 @@
 
 /media/*
 !/media/studio.png
+
+/Github.*

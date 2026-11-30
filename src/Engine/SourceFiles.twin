@@ -1,0 +1,73 @@
+Module SourceFiles
+    ' Turns the Source of a file action into the list of files it means.
+    '
+    ' A source is either one file, or a pattern whose file name contains * or
+    ' ?. A pattern can also take in the files of all subdirectories. Each
+    ' file is listed as "full path|relative path", where the relative path is
+    ' the file's place below the pattern's directory: that is where it goes
+    ' below the destination directory. For a single file the relative path
+    ' is empty, because its destination already names the file.
+
+    Public Const EntrySeparator As String = "|"
+
+    Public Function HasWildcard(ByVal source As String) As Boolean
+        Dim name As String = FileNamePart(source)
+        Return InStr(name, "*") > 0 Or InStr(name, "?") > 0
+    End Function
+
+    ' baseFolder is where a relative source starts from; it is ignored for a
+    ' full path. A single file is listed whether or not it exists; a pattern
+    ' lists the files that exist now.
+    Public Function ExpandSource(ByVal baseFolder As String, ByVal source As String, ByVal includeSubdirectories As Boolean) As Collection
+        Dim files As New Collection
+        Dim fullSource As String = source
+        If Not IsAbsolutePath(source) Then fullSource = WithoutTrailingBackslash(baseFolder) & "\" & source
+
+        If HasWildcard(source) Then
+            AddMatches files, ParentPath(fullSource), "", FileNamePart(fullSource), includeSubdirectories
+        Else
+            files.Add fullSource & EntrySeparator
+        End If
+        Return files
+    End Function
+
+    Public Function EntryToken(ByVal entry As String) As String
+        Return Left$(entry, InStr(entry, EntrySeparator) - 1)
+    End Function
+
+    Public Function EntryRelativePath(ByVal entry As String) As String
+        Return Mid$(entry, InStr(entry, EntrySeparator) + 1)
+    End Function
+
+    ' Where one listed file is installed. For a single file the destination
+    ' is the file itself; for a pattern it is the directory to fill.
+    Public Function EntryDestination(ByVal destination As String, ByVal entry As String) As String
+        Dim relativePath As String = EntryRelativePath(entry)
+        If Len(relativePath) = 0 Then Return destination
+        Return WithoutTrailingBackslash(destination) & "\" & relativePath
+    End Function
+
+    Private Sub AddMatches(ByVal files As Collection, ByVal folder As String, ByVal relativeFolder As String, ByVal mask As String, ByVal includeSubdirectories As Boolean)
+        ' Dir$ keeps one search at a time, so finish listing this directory
+        ' before going into its subdirectories.
+        Dim name As String = Dir$(folder & "\" & mask, vbNormal Or vbReadOnly Or vbHidden)
+        Do While Len(name) > 0
+            files.Add folder & "\" & name & EntrySeparator & relativeFolder & name
+            name = Dir$()
+        Loop
+        If Not includeSubdirectories Then Exit Sub
+
+        Dim subdirectories As New Collection
+        name = Dir$(folder & "\*", vbDirectory Or vbHidden)
+        Do While Len(name) > 0
+            If name <> "." And name <> ".." Then
+                If DirectoryExists(folder & "\" & name) Then subdirectories.Add name
+            End If
+            name = Dir$()
+        Loop
+        Dim subdirectory As Variant
+        For Each subdirectory In subdirectories
+            AddMatches files, folder & "\" & CStr(subdirectory), relativeFolder & CStr(subdirectory) & "\", mask, True
+        Next
+    End Sub
+End Module

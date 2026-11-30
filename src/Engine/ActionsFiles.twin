@@ -3,24 +3,47 @@ Module ActionsFiles
 
     Private Declare PtrSafe Function WritePrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal value As LongPtr, ByVal fileName As LongPtr) As Long
 
+    ' Installs the packed files of this line. With a single source file the
+    ' destination names the installed file; with a pattern it names the
+    ' directory the matching files go into.
     Public Sub DoInstallFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim destination As String = runner.Arg(item, "Destination")
-        If Not PrepareDestination(destination, ItemValue(item, "Replace")) Then Exit Sub
-        ' The source is not expanded: it identifies a packed file, not a path
-        ' on the target machine.
-        runner.Payload.ExtractTo ItemValue(item, "Source"), destination
+        Dim replacePolicy As String = ItemValue(item, "Replace")
+        Dim entry As Variant
+        Dim target As String
+        ' The source is not expanded: it names files packed when the script
+        ' was compiled, not a path on the target machine.
+        For Each entry In runner.Payload.FilesOf(item)
+            target = EntryDestination(destination, CStr(entry))
+            If PrepareDestination(runner, target, replacePolicy) Then
+                runner.Payload.ExtractTo EntryToken(CStr(entry)), target
+                runner.Log.RecordFile target
+            End If
+        Next
     End Sub
 
+    ' Copies files that are already on the target machine. Source and
+    ' destination follow the same rule as Install File(s).
     Public Sub DoCopyLocalFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim source As String = runner.Arg(item, "Source")
         Dim destination As String = runner.Arg(item, "Destination")
-        If Not FileExists(source) Then Err.Raise vbObjectError + 1050, "Copy Local File(s)", "The file '" & source & "' does not exist."
-        If Not PrepareDestination(destination, ItemValue(item, "Replace")) Then Exit Sub
-        FileCopy source, destination
+        Dim replacePolicy As String = ItemValue(item, "Replace")
+        If Not IsAbsolutePath(source) Then Err.Raise vbObjectError + 1054, "Copy Local File(s)", "The source '" & source & "' is not a full path."
+        If Not HasWildcard(source) And Not FileExists(source) Then Err.Raise vbObjectError + 1050, "Copy Local File(s)", "The file '" & source & "' does not exist."
+
+        Dim entry As Variant
+        Dim target As String
+        For Each entry In ExpandSource("", source, ItemFlag(item, "Include Subdirectories"))
+            target = EntryDestination(destination, CStr(entry))
+            If PrepareDestination(runner, target, replacePolicy) Then
+                FileCopy EntryToken(CStr(entry)), target
+                runner.Log.RecordFile target
+            End If
+        Next
     End Sub
 
     Public Sub DoCreateDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        EnsureDirectory runner.Arg(item, "Path")
+        MakeDirectory runner, runner.Arg(item, "Path")
     End Sub
 
     Public Sub DoDeleteFiles(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
@@ -56,21 +79,34 @@ Module ActionsFiles
         Dim section As String = runner.Arg(item, "Section")
         Dim key As String = runner.Arg(item, "Key")
         Dim value As String = runner.Arg(item, "Value")
-        EnsureDirectory ParentPath(fileName)
+        MakeDirectory runner, ParentPath(fileName)
         If WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(fileName)) = 0 Then
             Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
         End If
+        runner.Log.RecordIniValue fileName, section, key
+    End Sub
+
+    ' Creates a directory and any missing parents, and records each one it
+    ' creates, so that uninstall can remove the ones it leaves empty.
+    Public Sub MakeDirectory(ByVal runner As ScriptRunner, ByVal path As String)
+        path = WithoutTrailingBackslash(path)
+        If Len(path) = 0 Then Exit Sub
+        If DirectoryExists(path) Then Exit Sub
+        Dim parent As String = ParentPath(path)
+        If Len(parent) > 0 And parent <> path And Right$(parent, 1) <> ":" Then MakeDirectory runner, parent
+        MkDir path
+        runner.Log.RecordDirectory path
     End Sub
 
     ' Makes the destination ready to be written. Returns False when an
     ' existing file must be kept.
-    Private Function PrepareDestination(ByVal destination As String, ByVal replacePolicy As String) As Boolean
+    Public Function PrepareDestination(ByVal runner As ScriptRunner, ByVal destination As String, ByVal replacePolicy As String) As Boolean
         If Not IsAbsolutePath(destination) Then Err.Raise vbObjectError + 1053, "Install File(s)", "The destination '" & destination & "' is not a full path."
         If FileExists(destination) Then
             If StrComp(replacePolicy, "Never", vbTextCompare) = 0 Then Return False
             DeleteOneFile destination
         Else
-            EnsureDirectory ParentPath(destination)
+            MakeDirectory runner, ParentPath(destination)
         End If
         Return True
     End Function

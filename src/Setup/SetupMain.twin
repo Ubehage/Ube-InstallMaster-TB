@@ -1,34 +1,51 @@
 Module SetupMain
-    ' Setup: runs the compiled script packed into this executable.
+    ' Setup: runs the compiled script packed into this executable, or removes
+    ' an installation.
     '
-    '   Setup.exe        runs the script and shows the screens it asks for
-    '   Setup.exe /S     silent: no screens; every question gets its default
+    '   Setup.exe              runs the script and shows the screens it asks for
+    '   Setup.exe /S           silent: no screens; every question gets its default
+    '   Setup.exe /U "<log>"   removes the installation recorded in an install log
+    '                          (add /S to remove it without asking)
     '
-    ' The process exit code is the script's exit code.
+    ' The process exit code is the script's exit code. For /U it is 0, because
+    ' the removal itself runs in a copy of this program; see UninstallFrom.
+    '
+    ' An installer whose script needs administrator rights, and an uninstaller
+    ' whose log says the installation needed them, start themselves again
+    ' through the Windows consent prompt. Others never ask.
+
+    Private Const Synchronize As Long = &H100000
+    Private Const ParentExitTimeout As Long = 30000
 
     Private Declare PtrSafe Sub ExitProcess Lib "kernel32" (ByVal exitCode As Long)
+    Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
+    Private Declare PtrSafe Function OpenProcess Lib "kernel32" (ByVal access As Long, ByVal inherit As Long, ByVal processId As Long) As LongPtr
+    Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" (ByVal handle As LongPtr, ByVal milliseconds As Long) As Long
+    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
 
     Public Sub Main()
         Dim exitCode As Long = 2
         On Error GoTo Failed
 
+        Dim logPath As String = SwitchValue("/U")
+        If Len(logPath) > 0 Then ExitProcess UninstallFrom(logPath)
+
         If Not HasPackage() Then
-            If Not IsSilent() Then
+            If Not HasSwitch("/S") Then
                 MsgBox "This Setup program contains no installation script." & vbCrLf & vbCrLf & _
                        "Build an installer with Ube InstallMaster Studio.", vbExclamation, "Setup"
             End If
             ExitProcess 2
         End If
 
+        If PackageNeedsAdministrator() And Not IsElevated() Then ExitProcess ElevatedRun("Setup")
+
         Dim script As New InstallScript
         script.Parse ReadPackageScript()
 
         Dim runner As New ScriptRunner
-        If IsSilent() Then
-            Set runner.Host = New SilentHost
-        Else
-            Set runner.Host = New DialogHost
-        End If
+        runner.NeedsAdministrator = PackageNeedsAdministrator()
+        Set runner.Host = NewHost()
         Set runner.Payload = New PackagePayload
         DefineStandardVariables runner.Variables
 
@@ -38,11 +55,78 @@ Module SetupMain
         Exit Sub
 
     Failed:
-        If Not IsSilent() Then MsgBox "Setup cannot start: " & Err.Description, vbCritical, "Setup"
+        If Not HasSwitch("/S") Then MsgBox "Setup cannot start: " & Err.Description, vbCritical, "Setup"
         ExitProcess exitCode
     End Sub
 
-    Private Function IsSilent() As Boolean
-        Return InStr(1, " " & Command$() & " ", " /S ", vbTextCompare) > 0
+    ' Windows cannot delete a program that is running, and the uninstaller is
+    ' one of the files to remove. So the uninstaller copies itself to the
+    ' temporary directory and starts the copy with /T and its own process
+    ' number. The copy waits for the uninstaller to end, does the removal,
+    ' and then has a command prompt delete it a moment after it ends.
+    Private Function UninstallFrom(ByVal logPath As String) As Long
+        Dim silentSwitch As String
+        If HasSwitch("/S") Then silentSwitch = " /S"
+
+        If Not HasSwitch("/T") Then
+            If InstallLogNeedsAdministrator(logPath) And Not IsElevated() Then Return ElevatedRun("Uninstall")
+            Dim copyPath As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeUninstall" & Hex$(CLng(Timer * 100)) & ".exe"
+            FileCopy ProgramPath(), copyPath
+            Shell """" & copyPath & """ /U """ & logPath & """" & silentSwitch & " /T " & GetCurrentProcessId(), vbNormalFocus
+            Return 0
+        End If
+
+        WaitForProcessToEnd CLng(Val(SwitchValue("/T")))
+
+        Dim exitCode As Long = RunUninstall(logPath, NewHost())
+        Shell Environ$("ComSpec") & " /c ping -n 3 127.0.0.1 >nul & del /f /q """ & ProgramPath() & """", vbHide
+        Return exitCode
+    End Function
+
+    ' A file of a running program cannot be deleted, so the uninstaller must
+    ' be gone before its file is removed. A process that has already ended
+    ' cannot be opened, which is just as good.
+    Private Sub WaitForProcessToEnd(ByVal processId As Long)
+        If processId = 0 Then Exit Sub
+        Dim process As LongPtr = OpenProcess(Synchronize, 0, processId)
+        If process = 0 Then Exit Sub
+        WaitForSingleObject process, ParentExitTimeout
+        CloseHandle process
+    End Sub
+
+    ' Runs this program again with administrator rights and returns its exit
+    ' code, or explains that it cannot go on without them.
+    Private Function ElevatedRun(ByVal title As String) As Long
+        Dim exitCode As Long = RunElevated()
+        If exitCode <> ElevationDeclined Then Return exitCode
+        If Not HasSwitch("/S") Then MsgBox "Administrator rights are needed, and were not given. Nothing was changed.", vbExclamation, title
+        Return 1
+    End Function
+
+    Private Function NewHost() As ISetupHost
+        If HasSwitch("/S") Then Return New SilentHost
+        Return New DialogHost
+    End Function
+
+    Private Function HasSwitch(ByVal name As String) As Boolean
+        Return InStr(1, " " & Command$() & " ", " " & name & " ", vbTextCompare) > 0
+    End Function
+
+    ' The value after a switch: /U "C:\a b\Install.log" or /U C:\a\Install.log.
+    ' "" when the switch is absent.
+    Private Function SwitchValue(ByVal name As String) As String
+        Dim commandLine As String = " " & Command$() & " "
+        Dim start As Long = InStr(1, commandLine, " " & name & " ", vbTextCompare)
+        If start = 0 Then Return ""
+        Dim rest As String = LTrim$(Mid$(commandLine, start + Len(name) + 2))
+        Dim finish As Long
+        If Left$(rest, 1) = """" Then
+            finish = InStr(2, rest, """")
+            If finish = 0 Then Return ""
+            Return Mid$(rest, 2, finish - 2)
+        End If
+        finish = InStr(rest, " ")
+        If finish = 0 Then Return Trim$(rest)
+        Return Left$(rest, finish - 1)
     End Function
 End Module

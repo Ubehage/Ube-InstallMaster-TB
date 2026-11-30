@@ -79,6 +79,10 @@ Module ActionCatalog
 
         Dim text As String = definition.Summary
         If StrComp(item.Action, "Set Variable", vbTextCompare) = 0 Then text = SetVariableSummary(item)
+        ' A condition on an expression has no variable to name.
+        If StrComp(ItemValue(item, "Comparison"), ExpressionTrue, vbTextCompare) = 0 Then
+            text = Replace(text, "{Variable} {Comparison} ""{Value}""", "{Value}")
+        End If
         ' An optional result variable is worth showing only when it is used.
         If Len(definition.ResultNote) > 0 And Len(ItemValue(item, "Variable")) > 0 Then text = text & " " & definition.ResultNote
         Dim field As FieldDef
@@ -107,6 +111,7 @@ Module ActionCatalog
             Case "uppercase": Return "Set Variable {Variable} to uppercase of {Value}"
             Case "lowercase": Return "Set Variable {Variable} to lowercase of {Value}"
             Case "remove file name": Return "Set Variable {Variable} to the directory of {Value}"
+            Case "evaluate expression": Return "Set Variable {Variable} to the result of {Value}"
         End Select
         If ItemFlag(item, "Append") Then Return "Set Variable {Variable} to {Variable} followed by {Value}"
         Return "Set Variable {Variable} to {Value}"
@@ -118,6 +123,8 @@ Module ActionCatalog
         DefineVariableActions
         DefineFileActions
         DefineSystemActions
+        DefineRightsActions
+        DefineUninstallActions
         DefineUserInterfaceActions
     End Sub
 
@@ -133,9 +140,11 @@ Module ActionCatalog
     End Function
 
     Private Sub AddConditionFields(ByVal definition As ActionDef)
-        definition.AddField "Variable", "Variable", fkVariable, , , True
+        ' The variable is required for every comparison except Expression
+        ' True; ScriptCompiler checks that, because it depends on another field.
+        definition.AddField "Variable", "Variable", fkVariable
         definition.AddField "Comparison", "Comparison", fkChoice, "Equals", ComparisonChoices
-        definition.AddField "Value", "Value", fkText
+        definition.AddField "Value", "Value, or the expression", fkText
     End Sub
 
     Private Sub DefineFlowActions()
@@ -172,7 +181,7 @@ Module ActionCatalog
         Set action = Define("Set Variable", Category, "Set Variable {Variable} to {Value}", "Gives a variable a value, or changes the value it has.")
         action.AddField "Variable", "Variable", fkVariable, , , True
         action.AddField "Value", "New value", fkText
-        action.AddField "Operation", "Operation", fkChoice, "None", "None|Increment|Decrement|Uppercase|Lowercase|Remove File Name"
+        action.AddField "Operation", "Operation", fkChoice, "None", "None|Increment|Decrement|Uppercase|Lowercase|Remove File Name|Evaluate Expression"
         action.AddField "Append", "Append to the existing value", fkFlag
 
         Set action = Define("Get Environment Variable", Category, "Get Environment Variable {Name} into {Variable}", "Reads a Windows environment variable.")
@@ -221,15 +230,17 @@ Module ActionCatalog
         Const Category As String = "Files"
         Dim action As ActionDef
 
-        Set action = Define("Install File(s)", Category, "Install File {Source} to {Destination}", "Installs a file that is packed into Setup.exe when the script is compiled.")
-        action.AddField "Source", "Source file", fkSourceFile, , , True
+        Set action = Define("Install File(s)", Category, "Install File(s) {Source} to {Destination}", "Installs files that are packed into Setup.exe when the script is compiled. For one file, the destination is the installed file. With * or ? in the source name, the destination is the directory that receives the matching files.")
+        action.AddField "Source", "Source file or pattern", fkSourceFile, , , True
         action.AddField "Destination", "Destination", fkPath, , , True
-        action.AddField "Replace", "Replace existing file", fkChoice, "Always", "Always|Never"
+        action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
+        action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
 
-        Set action = Define("Copy Local File(s)", Category, "Copy Local File {Source} to {Destination}", "Copies a file that is already on the target machine.")
-        action.AddField "Source", "Source", fkPath, , , True
+        Set action = Define("Copy Local File(s)", Category, "Copy Local File(s) {Source} to {Destination}", "Copies files that are already on the target machine. For one file, the destination is the new file. With * or ? in the source name, the destination is the directory that receives the matching files.")
+        action.AddField "Source", "Source file or pattern", fkPath, , , True
         action.AddField "Destination", "Destination", fkPath, , , True
-        action.AddField "Replace", "Replace existing file", fkChoice, "Always", "Always|Never"
+        action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
+        action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
 
         Set action = Define("Create Directory", Category, "Create Directory {Path}", "Creates a directory and any missing parent directories.")
         action.AddField "Path", "Directory", fkPath, , , True
@@ -276,6 +287,30 @@ Module ActionCatalog
         action.AddField "Window", "Window", fkChoice, "Normal", "Normal|Minimized|Maximized|Hidden"
         action.AddField "Wait", "Wait for the program to exit", fkFlag
         action.AddField "Exit Code Variable", "Variable for the exit code", fkVariable
+    End Sub
+
+    Private Sub DefineRightsActions()
+        Define "Require Administrator", "System", "Require Administrator", "Makes the installer ask for administrator rights when it starts. Compile adds this by itself when the script writes to Program Files, the Windows directories or the machine-wide registry; use this action when it cannot tell, such as a destination the user types in."
+    End Sub
+
+    Private Sub DefineUninstallActions()
+        Const Category As String = "Uninstall"
+        Dim action As ActionDef
+
+        Set action = Define("Open/Close Install.log", Category, "Install.log: {Operation} {File}", "Starts, pauses or resumes the install log. While the log is open and writing, the files, directories, shortcuts, registry values and INI values the script creates are recorded in it, and uninstall removes them.")
+        action.AddField "Operation", "Operation", fkChoice, "Open Log", "Open Log|Stop Writing|Resume Writing"
+        action.AddField "File", "Log file (to open a log)", fkPath
+
+        Set action = Define("Add Text to Install.log", Category, "Add Text to Install.log ""{Text}""", "Writes a line of your own to the install log. It has no effect on uninstall.")
+        action.AddField "Text", "Text", fkText
+
+        Set action = Define("Register Uninstall", Category, "Register Uninstall ""{Title}""", "Places the uninstaller and lists the program under Installed apps in Windows. Needs an open install log.")
+        action.AddField "Title", "Name shown in Windows", fkText, , , True
+        action.AddField "Registry Name", "Registry name (unique, no backslash)", fkText, , , True
+        action.AddField "Uninstaller", "Uninstaller file", fkPath, , , True
+        action.AddField "Publisher", "Publisher", fkText
+        action.AddField "Version", "Version", fkText
+        action.AddField "Scope", "Installed for", fkChoice, "Current User", "Current User|All Users"
     End Sub
 
     Private Sub DefineUserInterfaceActions()

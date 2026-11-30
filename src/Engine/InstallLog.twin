@@ -1,0 +1,101 @@
+Class InstallLog
+    ' The record of what an installation changed, which uninstall replays
+    ' backwards. The script opens it with Open/Close Install.log; while it is
+    ' open and writing, the file, registry and INI actions add to it.
+    '
+    ' The log is a UTF-8 text file. The first line identifies it. Every other
+    ' line is one record: a kind and its values, separated by tabs.
+    '
+    '   Title     <name shown when uninstalling>
+    '   File      <path>  <size>  <time last written>
+    '   Dir       <path>
+    '   RegKey    <root>  <key>
+    '   RegValue  <root>  <key>  <value name>
+    '   Ini       <file>  <section>  <key>
+    '   Text      <anything>
+    '   Administrator         the installation needed administrator rights,
+    '                         so removing it needs them too
+    '
+    ' Each record is written to disk as it happens, so an installation that
+    ' stops half way can still be removed.
+
+    Private mPath As String
+    Private mWriting As Boolean
+
+    ' "" while no log is open.
+    Public Property Get Path() As String
+        Return mPath
+    End Property
+
+    Public Property Get IsOpen() As Boolean
+        Return Len(mPath) > 0
+    End Property
+
+    ' Starts logging to a file. An existing log is continued, so installing
+    ' again over an earlier installation keeps the earlier records.
+    Public Sub OpenLog(ByVal path As String)
+        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1100, "Install log", "The install log '" & path & "' is not a full path."
+        mPath = path
+        mWriting = True
+        If Not FileExists(path) Then AppendTextFile path, InstallLogHeader & vbCrLf
+    End Sub
+
+    Public Sub StopWriting()
+        mWriting = False
+    End Sub
+
+    Public Sub ResumeWriting()
+        If Not IsOpen Then Err.Raise vbObjectError + 1101, "Install log", "No install log is open."
+        mWriting = True
+    End Sub
+
+    Public Sub RecordAdministrator()
+        Record AdministratorRecord
+    End Sub
+
+    Public Sub RecordTitle(ByVal title As String)
+        Record "Title", title
+    End Sub
+
+    ' Call after the file was written: its size and time are how uninstall
+    ' recognises a file that was changed afterwards.
+    Public Sub RecordFile(ByVal path As String)
+        If Not Recording() Then Exit Sub
+        Record "File", path, CStr(FileLen(path)), FileTimeText(path)
+    End Sub
+
+    Public Sub RecordDirectory(ByVal path As String)
+        Record "Dir", path
+    End Sub
+
+    Public Sub RecordRegistryKey(ByVal rootName As String, ByVal subKey As String)
+        Record "RegKey", rootName, subKey
+    End Sub
+
+    Public Sub RecordRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String)
+        Record "RegValue", rootName, subKey, valueName
+    End Sub
+
+    Public Sub RecordIniValue(ByVal fileName As String, ByVal section As String, ByVal key As String)
+        Record "Ini", fileName, section, key
+    End Sub
+
+    Public Sub RecordText(ByVal text As String)
+        Record "Text", text
+    End Sub
+
+    Private Function Recording() As Boolean
+        Return IsOpen And mWriting
+    End Function
+
+    Private Sub Record(ByVal kind As String, ParamArray values() As Variant)
+        If Not Recording() Then Exit Sub
+        Dim line As String = kind
+        Dim value As Variant
+        For Each value In values
+            ' A tab or line break inside a value would break the record apart.
+            line = line & vbTab & Replace(Replace(Replace(CStr(value), vbTab, " "), vbCr, " "), vbLf, " ")
+        Next
+        AppendTextFile mPath, line & vbCrLf
+    End Sub
+End Class

@@ -1,0 +1,66 @@
+Module Elevation
+    ' Administrator rights. A running program cannot gain them; it has to be
+    ' started again through the Windows consent prompt. So the need is
+    ' decided before anything is done: ScriptCompiler works it out for an
+    ' installer, and the install log records it for the uninstaller.
+
+    Private Const MaskNoCloseProcess As Long = &H40
+    Private Const MaskNoErrorUi As Long = &H400
+    Private Const WaitForever As Long = -1
+
+    Private Type ElevationExecuteInfo
+        Size As Long
+        Mask As Long
+        OwnerWindow As LongPtr
+        Verb As LongPtr
+        File As LongPtr
+        Parameters As LongPtr
+        Directory As LongPtr
+        ShowCommand As Long
+        InstanceHandle As LongPtr
+        IdList As LongPtr
+        ClassName As LongPtr
+        ClassKey As LongPtr
+        HotKey As Long
+        IconOrMonitor As LongPtr
+        Process As LongPtr
+    End Type
+
+    Private Declare PtrSafe Function IsUserAnAdmin Lib "shell32" () As Long
+    Private Declare PtrSafe Function ShellExecuteExW Lib "shell32" (ByRef info As ElevationExecuteInfo) As Long
+    Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" (ByVal handle As LongPtr, ByVal milliseconds As Long) As Long
+    Private Declare PtrSafe Function GetExitCodeProcess Lib "kernel32" (ByVal process As LongPtr, ByRef exitCode As Long) As Long
+    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
+
+    ' The result of RunElevated when the user did not give consent.
+    Public Const ElevationDeclined As Long = -1
+
+    ' True when this program is running with administrator rights.
+    Public Function IsElevated() As Boolean
+        Return IsUserAnAdmin() <> 0
+    End Function
+
+    ' Starts this program again with the same command line, asking Windows
+    ' for administrator rights, and waits for it. Returns its exit code, or
+    ' ElevationDeclined.
+    Public Function RunElevated() As Long
+        Dim verb As String = "runas"
+        Dim program As String = ProgramPath()
+        Dim arguments As String = Command$()
+
+        Dim info As ElevationExecuteInfo
+        info.Size = LenB(info)
+        info.Mask = MaskNoCloseProcess Or MaskNoErrorUi
+        info.Verb = StrPtr(verb)
+        info.File = StrPtr(program)
+        If Len(arguments) > 0 Then info.Parameters = StrPtr(arguments)
+        info.ShowCommand = 1
+        If ShellExecuteExW(info) = 0 Or info.Process = 0 Then Return ElevationDeclined
+
+        Dim exitCode As Long
+        WaitForSingleObject info.Process, WaitForever
+        GetExitCodeProcess info.Process, exitCode
+        CloseHandle info.Process
+        Return exitCode
+    End Function
+End Module

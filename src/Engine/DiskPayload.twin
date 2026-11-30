@@ -1,17 +1,31 @@
 Class DiskPayload
     ' Supplies Install File(s) with files from the author's disk. Used when a
-    ' script runs without being compiled: Studio's Test and Run, and tests.
+    ' script runs without being compiled: Studio's Run, and tests. A token is
+    ' the full path of the source file.
 
     Implements IPayloadSource
 
     ' The directory that relative source paths start from.
     Public ScriptFolder As String
 
-    Private Sub IPayloadSource_ExtractTo(ByVal source As String, ByVal destination As String)
-        Dim fullPath As String = source
-        If Not IsAbsolutePath(source) Then fullPath = WithoutTrailingBackslash(ScriptFolder) & "\" & source
-        If Not FileExists(fullPath) Then Err.Raise vbObjectError + 1090, "Install File(s)", "The source file '" & fullPath & "' does not exist."
-        FileCopy fullPath, destination
+    ' The Setup program without a script, used as the uninstaller. It is
+    ' expected beside the running program.
+    Private Const StubName As String = "UbeSetup.exe"
+
+    Private Function IPayloadSource_FilesOf(ByVal item As ScriptItem) As Collection
+        Return ExpandSource(ScriptFolder, ItemValue(item, "Source"), ItemFlag(item, "Include Subdirectories"))
+    End Function
+
+    Private Sub IPayloadSource_ExtractTo(ByVal token As String, ByVal destination As String)
+        If Not FileExists(token) Then Err.Raise vbObjectError + 1090, "Install File(s)", "The source file '" & token & "' does not exist."
+        FileCopy token, destination
+        SetAttr destination, vbNormal
+    End Sub
+
+    Private Sub IPayloadSource_WriteUninstaller(ByVal destination As String)
+        Dim stubPath As String = ParentPath(ProgramPath()) & "\" & StubName
+        If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1092, "Register Uninstall", StubName & " was not found beside this program, so no uninstaller can be written."
+        FileCopy stubPath, destination
         SetAttr destination, vbNormal
     End Sub
 End Class

@@ -2,6 +2,7 @@ Module SetupPackage
     ' The compiled script and its files, stored as resources in Setup.exe.
     '
     '   RCDATA 1        the compiled script, UTF-8 text
+    '   RCDATA 2        present when the installer needs administrator rights
     '   RCDATA 1000..   one installed file each: a 4-byte original length,
     '                   then the MSZIP-compressed data (nothing for an empty file)
     '
@@ -9,7 +10,12 @@ Module SetupPackage
     ' them from its own executable. Sign the executable after packaging.
 
     Public Const ScriptResourceId As Long = 1
+    Public Const AdministratorResourceId As Long = 2
     Public Const FirstPayloadId As Long = 1000
+
+    ' The field the compiler adds to an Install File(s) line for each file
+    ' packed for it: "#<resource id>|<path below the destination>".
+    Public Const PackedField As String = "Packed"
 
     Private Const ResourceTypeData As Long = 10
     Private Const MsZip As Long = 2
@@ -36,7 +42,7 @@ Module SetupPackage
     ' files it installs. payloadFiles holds full source paths; the first is
     ' stored as resource FirstPayloadId, the next as FirstPayloadId + 1, and
     ' so on. An existing output is replaced only when the build succeeds.
-    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection)
+    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection, ByVal needsAdministrator As Boolean)
         If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1080, "Package", "The Setup stub '" & stubPath & "' does not exist."
         Dim stagedPath As String = outputPath & ".building"
         FileCopy stubPath, stagedPath
@@ -53,6 +59,10 @@ Module SetupPackage
         Dim bytes() As Byte
         bytes = TextToUtf8(compiledScript.Serialize(), byteCount)
         AddResource update, ScriptResourceId, bytes, byteCount
+        If needsAdministrator Then
+            bytes = TextToUtf8("Administrator", byteCount)
+            AddResource update, AdministratorResourceId, bytes, byteCount
+        End If
 
         Dim index As Long
         For index = 1 To payloadFiles.Count
@@ -122,11 +132,39 @@ Module SetupPackage
         Return packed
     End Function
 
+    ' Writes a copy of the running Setup without its script and files: the
+    ' bare program, which is all an uninstaller needs.
+    Public Sub WriteBareStub(ByVal destination As String)
+        FileCopy ProgramPath(), destination
+        SetAttr destination, vbNormal
+        Dim update As LongPtr = BeginUpdateResourceW(StrPtr(destination), 0)
+        If update = 0 Then Err.Raise vbObjectError + 1089, "Package", "Cannot prepare '" & destination & "'."
+
+        ' Giving a resource no data removes it.
+        UpdateResourceW update, ResourceTypeData, ScriptResourceId, 0, 0, 0
+        ' Removing a resource that is not there makes the whole update fail.
+        If PackageNeedsAdministrator() Then UpdateResourceW update, ResourceTypeData, AdministratorResourceId, 0, 0, 0
+        Dim id As Long = FirstPayloadId
+        Do While FindResourceW(0, id, ResourceTypeData) <> 0
+            UpdateResourceW update, ResourceTypeData, id, 0, 0, 0
+            id = id + 1
+        Loop
+        If EndUpdateResourceW(update, 0) = 0 Then
+            Err.Raise vbObjectError + 1089, "Package", "Cannot write '" & destination & "' (Windows error " & Err.LastDllError & ")."
+        End If
+    End Sub
+
     ' ------------------------------------------------------------ reading
 
     ' True when the running executable carries a compiled script.
     Public Function HasPackage() As Boolean
         Return FindResourceW(0, ScriptResourceId, ResourceTypeData) <> 0
+    End Function
+
+    ' True when the running installer was compiled from a script that needs
+    ' administrator rights.
+    Public Function PackageNeedsAdministrator() As Boolean
+        Return FindResourceW(0, AdministratorResourceId, ResourceTypeData) <> 0
     End Function
 
     ' The compiled script carried by the running executable.

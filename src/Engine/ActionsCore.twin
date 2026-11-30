@@ -4,8 +4,15 @@ Module ActionsCore
     Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
     Private Declare PtrSafe Function GetPrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal defaultValue As LongPtr, ByVal buffer As LongPtr, ByVal bufferChars As Long, ByVal fileName As LongPtr) As Long
 
-    ' If, ElseIf and While: compares a variable's value with a value.
+    ' If, ElseIf and While: compares a variable's value with a value, or
+    ' tests an expression.
     Public Function EvaluateCondition(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
+        If StrComp(ItemValue(item, "Comparison"), ExpressionTrue, vbTextCompare) = 0 Then
+            Dim evaluator As New ExpressionEvaluator
+            ' The expression is not expanded first: the evaluator reads
+            ' %NAME% itself, so a value cannot be mistaken for expression text.
+            Return evaluator.IsTrue(evaluator.Evaluate(ItemValue(item, "Value"), runner.Variables))
+        End If
         Dim current As String = runner.Variables.GetValue(runner.VariableName(item, "Variable"))
         Return Compare(current, ItemValue(item, "Comparison"), runner.Arg(item, "Value"))
     End Function
@@ -21,8 +28,13 @@ Module ActionsCore
 
     Public Sub DoSetVariable(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim name As String = runner.VariableName(item, "Variable")
-        Dim value As String = runner.Arg(item, "Value")
         Dim current As String = runner.Variables.GetValue(name)
+        If StrComp(ItemValue(item, "Operation"), "Evaluate Expression", vbTextCompare) = 0 Then
+            Dim evaluator As New ExpressionEvaluator
+            runner.Variables.SetValue name, evaluator.Evaluate(ItemValue(item, "Value"), runner.Variables)
+            Exit Sub
+        End If
+        Dim value As String = runner.Arg(item, "Value")
         Dim stepSize As Double = 1
         If IsNumber(value) Then stepSize = ToNumber(value)
 

@@ -1,9 +1,20 @@
 Class IPayloadSource
     ' Where Install File(s) gets its files from. Setup extracts them from its
     ' own executable; Studio and the console runner copy them from disk.
-    ' Implement this interface; the method here is intentionally empty.
+    ' Implement this interface; the methods here are intentionally empty.
 
-    ' Writes the file identified by the action's Source field to destination.
-    Public Sub ExtractTo(ByVal source As String, ByVal destination As String)
+    ' The files one Install File(s) line installs, each as
+    ' "token|relative path" (see SourceFiles). The token identifies the file
+    ' to ExtractTo.
+    Public Function FilesOf(ByVal item As ScriptItem) As Collection
+    End Function
+
+    ' Writes the file identified by a token to destination.
+    Public Sub ExtractTo(ByVal token As String, ByVal destination As String)
+    End Sub
+
+    ' Writes the program that removes the installation: Setup without a
+    ' script or files.
+    Public Sub WriteUninstaller(ByVal destination As String)
     End Sub
 End Class

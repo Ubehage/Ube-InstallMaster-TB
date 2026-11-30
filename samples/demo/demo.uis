@@ -60,6 +60,12 @@ end
 item: Display Progress Message
   Text=Installing %APPTITLE%...
 end
+item: Remark
+  Text=From here on, everything the script creates is recorded for uninstall.
+end
+item: Open/Close Install.log
+  File=%MAINDIR%\Install.log
+end
 item: Install File(s)
   Source=Readme.txt
   Destination=%MAINDIR%\Readme.txt
@@ -73,6 +79,16 @@ item: Edit Registry
   Key=Software\UbeDemo
   Value Name=InstallDir
   Data=%MAINDIR%
+end
+item: Remark
+  Text=Lists the program under Installed apps in Windows, with its uninstaller.
+end
+item: Register Uninstall
+  Title=%APPTITLE%
+  Registry Name=UbeDemo
+  Uninstaller=%MAINDIR%\Uninstall.exe
+  Publisher=Ube
+  Version=1.0
 end
 item: Display Progress Message
 end

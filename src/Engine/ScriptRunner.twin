@@ -5,6 +5,11 @@ Class ScriptRunner
     Public Variables As ScriptVariables
     Public Host As ISetupHost
     Public Payload As IPayloadSource
+    Public Log As InstallLog
+
+    ' Set by Setup when the installer was compiled as needing administrator
+    ' rights. The install log passes it on to the uninstaller.
+    Public NeedsAdministrator As Boolean
 
     Public ExitCode As Long
     Public LineNumber As Long       ' the line being run, from 1
@@ -13,6 +18,7 @@ Class ScriptRunner
 
     Private Sub Class_Initialize()
         Set Variables = New ScriptVariables
+        Set Log = New InstallLog
     End Sub
 
     ' Runs the script and returns the exit code: the code given to Exit
@@ -137,6 +143,10 @@ Class ScriptRunner
             Case "edit registry": DoEditRegistry Me, item
             Case "create shortcut": DoCreateShortcut Me, item
             Case "execute program": DoExecuteProgram Me, item
+            Case "open/close install.log": DoInstallLog Me, item
+            Case "add text to install.log": DoAddTextToLog Me, item
+            Case "register uninstall": DoRegisterUninstall Me, item
+            Case "require administrator": DoRequireAdministrator Me, item
 
             Case "display message"
                 Return DoDisplayMessage(Me, item)

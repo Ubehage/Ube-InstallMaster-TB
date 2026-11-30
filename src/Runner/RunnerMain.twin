@@ -5,6 +5,10 @@ Module RunnerMain
     '   UbeRunner list  <script.uis>
     '   UbeRunner check <script.uis>
     '   UbeRunner build <script.uis> <SetupStub.exe> <output.exe>
+    '   UbeRunner uninstall <Install.log> [--no]
+    '
+    ' "uninstall" removes the installation recorded in an install log, as
+    ' Setup.exe /U does, printing its screens.
     '
     ' "run" interprets the script with no user present: screens are printed
     ' and questions get their default answer (--no answers No to Yes/No
@@ -28,6 +32,12 @@ Module RunnerMain
 
     Private Function RunCommand(ByVal arguments As Collection) As Long
         If arguments.Count < 2 Then Return Usage()
+        If LCase$(CStr(arguments(1))) = "uninstall" Then
+            Dim uninstallHost As New ConsoleHost
+            If arguments.Count > 2 Then uninstallHost.AnswerYes = (CStr(arguments(3)) <> "--no")
+            Return RunUninstall(FullPath(CStr(arguments(2))), uninstallHost)
+        End If
+
         Dim scriptPath As String = FullPath(CStr(arguments(2)))
         Dim script As New InstallScript
         script.LoadFile scriptPath
@@ -45,8 +55,9 @@ Module RunnerMain
                 If arguments.Count <> 4 Then Return Usage()
                 Dim compiler As New ScriptCompiler
                 If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
-                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles
+                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator
                 PrintLine "Built " & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
+                PrintAdministratorNeed compiler
                 Return 0
         End Select
         Return Usage()
@@ -102,10 +113,15 @@ Module RunnerMain
         Next
         If compiler.Errors.Count = 0 Then
             PrintLine "No errors."
+            PrintAdministratorNeed compiler
             Return 0
         End If
         Return 1
     End Function
+
+    Private Sub PrintAdministratorNeed(ByVal compiler As ScriptCompiler)
+        If compiler.NeedsAdministrator Then PrintLine "The installer will ask for administrator rights: " & compiler.AdministratorReason & "."
+    End Sub
 
     Private Function Usage() As Long
         PrintLine "Usage:"
@@ -113,6 +129,7 @@ Module RunnerMain
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe>"
+        PrintLine "  UbeRunner uninstall <Install.log> [--no]"
         Return 2
     End Function
 

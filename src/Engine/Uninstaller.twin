@@ -1,0 +1,110 @@
+Module Uninstaller
+    ' Removes an installation by replaying its install log backwards.
+    ' InstallLog describes the log.
+
+    Public Const InstallLogHeader As String = "Ube InstallMaster Install Log 1"
+    Public Const AdministratorRecord As String = "Administrator"
+
+    Private Declare PtrSafe Function WritePrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal value As LongPtr, ByVal fileName As LongPtr) As Long
+
+    ' How a file's time is written in the log and compared at uninstall.
+    Public Function FileTimeText(ByVal path As String) As String
+        Return Format$(FileDateTime(path), "yyyy-mm-dd hh:nn:ss")
+    End Function
+
+    ' True when the log says the installation needed administrator rights.
+    ' A log that cannot be read needs none: RunUninstall reports the problem.
+    Public Function InstallLogNeedsAdministrator(ByVal logPath As String) As Boolean
+        On Error GoTo Unreadable
+        Dim text As String = vbLf & Replace(ReadTextFile(logPath), vbCr, "") & vbLf
+        Return InStr(text, vbLf & AdministratorRecord & vbLf) > 0
+    Unreadable:
+        Return False
+    End Function
+
+    ' Asks for confirmation, removes what the log records, and reports the
+    ' result. Returns 0 when the installation was removed, 1 when the user
+    ' declined, 2 when the log could not be used.
+    Public Function RunUninstall(ByVal logPath As String, ByVal host As ISetupHost) As Long
+        Dim lines() As String
+        On Error GoTo BadLog
+        If Not FileExists(logPath) Then Err.Raise vbObjectError + 1110, "Uninstall", "The install log '" & logPath & "' does not exist. The program may have been removed already."
+        lines = Split(Replace(ReadTextFile(logPath), vbCr, ""), vbLf)
+        If lines(0) <> InstallLogHeader Then Err.Raise vbObjectError + 1111, "Uninstall", "'" & logPath & "' is not an install log."
+        On Error GoTo 0
+
+        Dim title As String = LogTitle(lines)
+        If host.ShowMessage(title, "Do you want to remove " & title & " from this computer?", "Question", "Yes/No") <> "Yes" Then Return 1
+
+        ' The log sits in a directory it recorded. Delete it first, or that
+        ' directory could never be removed.
+        Kill logPath
+
+        Dim kept As New Collection
+        Dim fields() As String
+        Dim index As Long
+        For index = UBound(lines) To 1 Step -1
+            If Len(lines(index)) > 0 Then
+                fields = Split(lines(index), vbTab)
+                RemoveRecord fields, kept
+            End If
+        Next
+
+        Dim report As String = title & " has been removed."
+        If kept.Count > 0 Then
+            report = report & vbCrLf & vbCrLf & "These files were changed after they were installed, and were kept:"
+            Dim path As Variant
+            For Each path In kept
+                report = report & vbCrLf & CStr(path)
+            Next
+        End If
+        host.ShowMessage title, report, "Information", "OK"
+        Return 0
+
+    BadLog:
+        host.ShowMessage "Uninstall", Err.Description, "Error", "OK"
+        Return 2
+    End Function
+
+    ' The last Title record, or a general name when the log has none.
+    Private Function LogTitle(ByRef lines() As String) As String
+        Dim index As Long
+        For index = UBound(lines) To 1 Step -1
+            If Left$(lines(index), 6) = "Title" & vbTab Then Return Mid$(lines(index), 7)
+        Next
+        Return "this program"
+    End Function
+
+    ' Undoes one record. Something that is already gone, or cannot be
+    ' removed, is skipped: uninstall removes what it can and carries on.
+    Private Sub RemoveRecord(ByRef fields() As String, ByVal kept As Collection)
+        On Error GoTo Skip
+        Select Case fields(0)
+            Case "File"
+                If UBound(fields) >= 3 Then RemoveFile fields(1), fields(2), fields(3), kept
+            Case "Dir"
+                ' RmDir fails for a directory that is not empty, which keeps
+                ' anything the user put there.
+                If UBound(fields) >= 1 Then RmDir fields(1)
+            Case "RegValue"
+                If UBound(fields) >= 3 Then DeleteRegistryValue fields(1), fields(2), fields(3)
+            Case "RegKey"
+                If UBound(fields) >= 2 Then DeleteRegistryKeyIfLeaf fields(1), fields(2)
+            Case "Ini"
+                If UBound(fields) >= 3 Then
+                    If FileExists(fields(1)) Then WritePrivateProfileStringW StrPtr(fields(2)), StrPtr(fields(3)), 0, StrPtr(fields(1))
+                End If
+        End Select
+    Skip:
+    End Sub
+
+    Private Sub RemoveFile(ByVal path As String, ByVal sizeText As String, ByVal timeText As String, ByVal kept As Collection)
+        If Not FileExists(path) Then Exit Sub
+        If CStr(FileLen(path)) <> sizeText Or FileTimeText(path) <> timeText Then
+            kept.Add path
+            Exit Sub
+        End If
+        SetAttr path, vbNormal
+        Kill path
+    End Sub
+End Module

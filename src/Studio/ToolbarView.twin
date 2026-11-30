@@ -1,6 +1,7 @@
 Class ToolbarView
-    ' A flat toolbar drawn on a PictureBox: each command is an icon with a
-    ' caption, highlighted under the mouse.
+    ' A flat toolbar drawn on a PictureBox: each command is an icon, usually
+    ' with a caption, highlighted under the mouse. A button added with an
+    ' empty caption shows its icon alone.
     '
     ' The icons are glyphs from "Segoe MDL2 Assets", the icon font that ships
     ' with Windows 10 and 11, so the toolbar needs no image files.
@@ -74,9 +75,9 @@ Class ToolbarView
                 mWidth(index) = SeparatorWidth
             Else
                 UseIconFont
-                mWidth(index) = ButtonPadding + mCanvas.TextWidth(mGlyphs(index)) + IconGap
+                mWidth(index) = ButtonPadding + mCanvas.TextWidth(mGlyphs(index)) + ButtonPadding
                 UseTextFont
-                mWidth(index) = mWidth(index) + mCanvas.TextWidth(mCaptions(index)) + ButtonPadding
+                If Len(mCaptions(index)) > 0 Then mWidth(index) = mWidth(index) + IconGap + mCanvas.TextWidth(mCaptions(index))
             End If
             x = x + mWidth(index) + ButtonGap
         Next

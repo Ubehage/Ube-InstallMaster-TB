@@ -47,3 +47,5 @@ Reference `SUBAGENTS.md` for detailed rules on spawning new agents
 
 ## Git and GitHub
 Reference `Github.md` for details on using GitHub.
+
+Standing instruction from the owner (2026-12-01): every time a milestone is reached or a step in `workplan.md` is completed, update `README.md` to match, run `tools/release.ps1`, commit, and push to `main`. This is the authorization `Github.md` asks for, for those pushes. Anything else that changes GitHub still needs to be asked for.

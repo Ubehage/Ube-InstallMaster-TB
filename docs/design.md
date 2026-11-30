@@ -96,8 +96,21 @@ Studio copies the Setup stub and adds resources to the copy. Resource 1 holds th
 
 Storing each file as one in-memory resource limits practical file size. Chunked or appended payload storage is a scheduled task.
 
+## Uninstall
+
+Uninstall follows Wise's model: the installation is recorded in a log, and removal replays the log backwards. As everywhere else, the script is in charge.
+
+- `Open/Close Install.log` opens the log. From then on `InstallLog` records each file, directory, shortcut, registry value, and INI value the actions create, writing every record to disk as it happens.
+- `Register Uninstall` writes the uninstaller and lists the program under Installed apps. The uninstaller is the Setup program with its script and files removed, so there is no second program to build or ship.
+- `Setup.exe /U <log>` removes the installation. Windows cannot delete a running program, and the uninstaller is one of the files to remove, so it copies itself to the temporary directory, starts the copy, and ends. The copy waits for the uninstaller to end, replays the log, and has a command prompt delete it afterwards.
+
+A file whose size or time no longer matches its record was changed after installation, and is kept and reported. A directory is removed only when empty, and a registry key only when it has no keys below it. `docs/script-format.md` lists exactly what is recorded.
+
+## Administrator rights
+
+Setup's manifest asks for no special rights, so an ordinary installer starts without a consent prompt. `ScriptCompiler` reads the script for lines that write to protected locations and stores the result as a resource in the installer. Setup checks that resource before running the first line and, when it lacks the rights, starts itself again through the Windows consent prompt and passes on the exit code. The decision cannot be made later: restarting half way through would run the first half of the script twice. `docs/script-format.md` lists what counts.
+
 ## Not yet designed
 
-- **Uninstall.** Wise records every change in `Install.log` and ships `Unwise.exe` to replay it backwards. Ube will follow the same model. It is scheduled after the core actions.
 - **Custom Dialog and Wizard Loop.** These need a dialog editor in Studio and a dialog renderer in Setup. They are the largest remaining piece of the Wise Script Editor.
 - **Expressions, Include Script, compiler variables, Call DLL Function.** Scheduled individually in the work plan.

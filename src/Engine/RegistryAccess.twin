@@ -3,6 +3,7 @@ Module RegistryAccess
 
     Private Const KeyWrite As Long = &H20006
     Private Const KeySetValue As Long = &H2
+    Private Const KeyRead As Long = &H20019
     Private Const TypeString As Long = 1
     Private Const TypeExpandString As Long = 2
     Private Const TypeDword As Long = 4
@@ -94,6 +95,20 @@ Module RegistryAccess
         If status = ErrorFileNotFound Then Exit Sub
         CheckStatus status, "delete " & rootName & "\" & subKey
         RegDeleteKeyW root, StrPtr(subKey)
+    End Sub
+
+    Public Function RegistryKeyExists(ByVal rootName As String, ByVal subKey As String) As Boolean
+        Dim key As LongPtr
+        If RegOpenKeyExW(RootHandle(rootName), StrPtr(subKey), 0, KeyRead, key) <> 0 Then Return False
+        RegCloseKey key
+        Return True
+    End Function
+
+    ' Deletes a key that has no keys below it, with its values. A key with
+    ' keys below it is left alone, because something else has used it.
+    Public Sub DeleteRegistryKeyIfLeaf(ByVal rootName As String, ByVal subKey As String)
+        If Len(Trim$(subKey)) = 0 Then Exit Sub
+        RegDeleteKeyW RootHandle(rootName), StrPtr(subKey)
     End Sub
 
     Private Function CreateKeyHandle(ByVal rootName As String, ByVal subKey As String) As LongPtr

@@ -71,6 +71,31 @@ Paths have no trailing backslash.
 
 The four ordering comparisons compare as numbers when both sides are numbers, and as text otherwise. `Contains` and `Does Not Contain` ignore case.
 
+`Expression True` is the eleventh comparison. It ignores `Variable` and runs the block when the expression in `Value` is true.
+
+### Expressions
+
+An expression is used in `Value` by `If`, `ElseIf`, and `While` with `Comparison=Expression True`, and by `Set Variable` with `Operation=Evaluate Expression`.
+
+```
+COUNT + 1
+"Version " & MAJOR & "." & MINOR
+Len(NAME) > 8 And TYPE = "A"
+UCase(Left(%MAINDIR%, 1))
+```
+
+- **Values.** Numbers, text in double quotes (write `""` for a quote inside it), and variables. A variable is written by name or as `%NAME%`; either way its value is used exactly as it is, whatever characters it contains. A variable that was never set is empty.
+- **Arithmetic.** `+`, `-`, `*`, `/`, and a leading `-`. Both sides must be numbers. Numbers use a full stop as the decimal separator.
+- **Joining text.** `&`.
+- **Comparisons.** `=`, `<>`, `<`, `>`, `<=`, `>=`. They give `1` or `0`, and compare as numbers when both sides are numbers, otherwise as text without regard to case.
+- **Logic.** `Not`, `And`, `Or`, binding in that order. A value is false when it is empty or zero.
+- **Brackets** group. Without them, `*` and `/` bind tighter than `+` and `-`, then `&`, then comparisons, then logic.
+- **Functions.** `Len(text)`, `Left(text, count)`, `Right(text, count)`, `Mid(text, start)` or `Mid(text, start, count)`, `Instr(text, find)`, `Before(text, find)`, `After(text, find)`, `Replace(text, find, with)`, `UCase(text)`, `LCase(text)`, `Trim(text)`, `LTrim(text)`, `RTrim(text)`. Positions count from 1. Searching ignores case. Names may end in `$`, as in `Left$`.
+
+An expression that cannot be evaluated stops the script with a message that says what is wrong and where.
+
+This is the one place where `%NAME%` is not replaced before the action runs. The evaluator reads the variable itself, so a value such as `C:\Program Files` cannot be mistaken for part of the expression.
+
 ## Actions
 
 The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fields named `Variable`, `Variable1`, `Variable2`, and `Exit Code Variable` hold a bare variable name.
@@ -92,7 +117,7 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 
 | Action | Fields |
 | --- | --- |
-| Set Variable | `Variable`, `Value`, `Operation` (`None`, `Increment`, `Decrement`, `Uppercase`, `Lowercase`, `Remove File Name`), `Append` (yes/no). `Increment` and `Decrement` add or subtract `Value`, or 1 when `Value` is empty. |
+| Set Variable | `Variable`, `Value`, `Operation` (`None`, `Increment`, `Decrement`, `Uppercase`, `Lowercase`, `Remove File Name`, `Evaluate Expression`), `Append` (yes/no). `Increment` and `Decrement` add or subtract `Value`, or 1 when `Value` is empty. |
 | Get Environment Variable | `Variable`, `Name`, `Default` |
 | Get Registry Key Value | `Variable`, `Root`, `Key`, `Value Name`, `Default` |
 | Read INI Value | `Variable`, `File`, `Section`, `Key`, `Default` |
@@ -104,12 +129,19 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 
 | Action | Fields |
 | --- | --- |
-| Install File(s) | `Source` (a file on the author's machine, relative to the script), `Destination` (full path of the installed file), `Replace` (`Always`, `Never`). Compile stores the source file in `Setup.exe`. |
-| Copy Local File(s) | `Source`, `Destination`, `Replace`. Copies a file that is already on the target machine. |
+| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (`Always`, `Never`). Compile stores the files in `Setup.exe`. |
+| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`. Copies files that are already on the target machine. |
 | Create Directory | `Path`. Creates missing parent directories. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Rename File/Directory | `Path`, `New Name` |
 | Edit INI File | `File`, `Section`, `Key`, `Value` |
+
+`Install File(s)` and `Copy Local File(s)` read their source and destination in one of two ways.
+
+- **One file.** `Source=app.exe`, `Destination=%MAINDIR%\app.exe`. The destination names the installed file, so a file can be renamed as it is installed.
+- **A pattern.** When the file name in the source contains `*` or `?`, such as `data\*.txt` or `data\*.*`, the destination names the directory that receives the matching files. With `Include Subdirectories=Yes`, matching files in every directory below the pattern's directory are included, and that part of the tree is rebuilt below the destination. Directories that contain no matching file are not created.
+
+`Replace` is applied to each file separately. For `Install File(s)`, a pattern that matches no file is a compile error; for `Copy Local File(s)` it copies nothing.
 
 ### System
 
@@ -118,6 +150,55 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `DWORD`) |
 | Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index` |
 | Execute Program | `Path`, `Command Line`, `Working Directory`, `Window` (`Normal`, `Minimized`, `Maximized`, `Hidden`), `Wait` (yes/no), `Exit Code Variable` |
+| Require Administrator | none |
+
+### Administrator rights
+
+An installer asks for administrator rights only when its script needs them. A program cannot gain the rights while it runs, so the need is decided when the script is compiled, and the installer asks once, before the first line runs. An installer that does not need the rights never asks.
+
+Compile decides that a script needs them when a line:
+
+- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, or `%SYS32%`: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, or `Rename File/Directory`, the file of `Edit INI File` or of the install log, a shortcut, or the uninstaller;
+- uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
+- uses `Register Uninstall` with `Scope=All Users`;
+- is `Require Administrator`.
+
+Variables are followed: after `Set Variable MAINDIR to %PROGRAM_FILES%\Demo`, a line that writes to `%MAINDIR%\app.exe` counts, and so does one that writes to a variable built from `MAINDIR`. The default of `Browse for Directory` and `Prompt for Text` is followed the same way. Reading from these places does not count. Compile and Studio name the first line that needs the rights.
+
+What Compile cannot foresee is a location the end user chooses when the default was not a protected one. Add `Require Administrator` for that. It may stand anywhere in the script.
+
+When an installer that needed the rights opens an install log, the log records it, and the uninstaller asks for the rights in the same way.
+
+A script run from Studio or the console runner has the rights of that program. `Require Administrator` stops such a run with a message when they are missing.
+
+### Uninstall
+
+| Action | Fields |
+| --- | --- |
+| Open/Close Install.log | `Operation` (`Open Log`, `Stop Writing`, `Resume Writing`), `File` (full path of the log; needed for `Open Log`) |
+| Add Text to Install.log | `Text`. Writes a line of the author's own. It does not affect uninstall. |
+| Register Uninstall | `Title` (the name Windows shows), `Registry Name` (a unique name for the entry, without backslashes), `Uninstaller` (full path of the uninstaller to write), `Publisher`, `Version`, `Scope` (`Current User`, `All Users`) |
+
+An installation can be removed when its script keeps an install log. Open the log once the destination directory is known, usually as `%MAINDIR%\Install.log`. While the log is open and writing, these actions record what they create:
+
+- `Install File(s)` and `Copy Local File(s)`: each file written.
+- `Create Shortcut`: the shortcut file.
+- Any action that creates a directory, whether asked to or to hold a file: each directory created.
+- `Edit Registry`: a value that is set, and the key when setting the value or `Create Key` creates it.
+- `Edit INI File`: the value written.
+
+Nothing done before the log is opened, or while writing is stopped, is recorded. Deletions, renames, and what a program started with `Execute Program` does are not recorded either.
+
+`Register Uninstall` writes the uninstaller, which is Setup without a script or files, and adds the program to Installed apps in Windows. It needs an open log, and what it writes is recorded too. `Scope=All Users` writes to `HKEY_LOCAL_MACHINE`, which needs administrator rights.
+
+The uninstaller is started as `Uninstall.exe /U "<log>"`, with `/S` to skip the question and the report. It reads the log backwards and undoes each record:
+
+- A file is deleted, unless its size or time differs from what was recorded. A changed file is kept and named in the report.
+- A directory is removed when it is empty.
+- A registry value is deleted. A registry key is deleted when it has no keys below it.
+- An INI value is deleted.
+
+Reopening an existing log continues it, so installing over an earlier installation keeps the earlier records.
 
 ### User interface
 
@@ -130,7 +211,7 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 
 ## Compiled scripts
 
-Compile writes the script that Setup runs. It differs from the source script in one way: the `Source` of each `Install File(s)` line is replaced by `#<resource id>`, the payload resource holding that file.
+Compile writes the script that Setup runs. It differs from the source script in one way: each `Install File(s)` line gains one `Packed` field per file, `Packed=#<resource id>|<path below the destination>`, naming the payload resource that holds the file. The path is empty for a single file.
 
 ## Differences from Wise
 
