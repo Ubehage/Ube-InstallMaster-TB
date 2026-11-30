@@ -1,4 +1,8 @@
 # twinBASIC writes its source files with Windows line endings.
-*.twin text eol=crlf
+# GitHub does not know twinBASIC, so the files are presented as Visual Basic 6.0,
+# the closest language it has: that colours the code and counts it in the
+# repository's language bar.
+*.twin text eol=crlf linguist-language=Visual-Basic-6.0 linguist-detectable
+*.tbform linguist-language=JSON
 *.twinproj binary
 *.exe binary
