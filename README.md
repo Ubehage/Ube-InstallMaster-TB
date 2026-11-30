@@ -10,7 +10,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is an early preview. The core works from end to end: you can write a script in Studio, compile it, and run the resulting installer. It is not ready for shipping real products yet.
 
-- Custom dialogs and wizard pages are not built. An installer can show message boxes, a text prompt, a folder browser, and a progress line.
+- Custom dialogs are half built. Setup can show a dialog you design, with text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons, each placed by pixel position. The visual designer for them is not built yet, so for now a dialog's controls are written in the script file by hand. Wizards with Back and Next come after the designer.
 - It has only been run on the development machine, not on clean Windows installations.
 - The script format and the actions may still change.
 
@@ -53,12 +53,12 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 
 | Group | Actions |
 | --- | --- |
-| Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Exit Installation, Pause, Remark |
+| Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Exit Installation, Pause, Remark |
 | Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists |
 | Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees; Create Directory, Delete File(s), Rename File/Directory, Edit INI File |
 | System | Edit Registry, Create Shortcut, Execute Program, Require Administrator |
 | Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
-| User interface | Display Message, Prompt for Text, Browse for Directory, Display Progress Message |
+| User interface | Custom Dialog, Display Message, Prompt for Text, Browse for Directory, Display Progress Message |
 
 [docs/script-format.md](docs/script-format.md) describes every action and its fields, and the `.uis` script file, which is plain text.
 
@@ -102,7 +102,8 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- Custom dialogs and wizard pages, with a dialog editor.
+- A visual designer for dialogs: drag controls to move and resize them.
+- Wizards with Back and Next, a progress bar while files install, and templates to start from.
 - More actions: services, fonts, text file editing, system information, and others.
 
 ## Licence

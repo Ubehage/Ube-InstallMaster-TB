@@ -21,6 +21,8 @@ Class ScriptRunner
     Public LineNumber As Long       ' the line being run, from 1
 
     Private mStopped As Boolean
+    Private mLabels As Collection       ' the line of each Label, by upper-case name
+    Private mJumpLine As Long           ' set by Jump To: the Label line to continue after
 
     Private Sub Class_Initialize()
         Set Variables = New ScriptVariables
@@ -40,6 +42,7 @@ Class ScriptRunner
 
         mStopped = False
         ExitCode = 0
+        FindLabels script
         If Mode = rmSimulate Then BeginSandbox
         Dim line As Long = 1
         Do While line <= script.Count And Not mStopped
@@ -65,8 +68,12 @@ Class ScriptRunner
                         line = line + 1
                     End If
                 Case Else
+                    mJumpLine = 0
                     RunLine script.Item(line)
-                    line = line + 1
+                    ' Blocks are found by their place in the script, not
+                    ' remembered as they are entered, so a jump may go into
+                    ' or out of any block.
+                    If mJumpLine > 0 Then line = mJumpLine Else line = line + 1
             End Select
         Loop
         EndSandbox
@@ -91,6 +98,27 @@ Class ScriptRunner
         Host.Note LineNumber, "Simulated: " & DescribeItem(item)
         Return True
     End Function
+
+    Private Sub FindLabels(ByVal script As InstallScript)
+        Set mLabels = New Collection
+        Dim line As Long
+        For line = 1 To script.Count
+            If StrComp(script.Item(line).Action, "Label", vbTextCompare) = 0 Then
+                On Error Resume Next    ' of two labels with one name, the first counts; Compile reports it
+                mLabels.Add line, UCase$(ItemValue(script.Item(line), "Name"))
+                On Error GoTo 0
+            End If
+        Next
+    End Sub
+
+    ' Makes the script continue at a label.
+    Public Sub JumpTo(ByVal labelName As String)
+        On Error GoTo Missing
+        mJumpLine = mLabels(UCase$(labelName))
+        Exit Sub
+    Missing:
+        Err.Raise vbObjectError + 1031, "Jump To", "There is no label named '" & labelName & "'."
+    End Sub
 
     ' Ends the script after the current line.
     Public Sub StopScript(ByVal code As Long)
@@ -153,11 +181,12 @@ Class ScriptRunner
     Private Function Execute(ByVal item As ScriptItem) As Boolean
         If Not CarriedOut(item) Then Return True
         Select Case LCase$(item.Action)
-            Case "remark", "else statement", "end statement"
+            Case "remark", "else statement", "end statement", "label"
                 ' Nothing to do.
             Case "if statement", "elseif statement", "while statement"
                 Return EvaluateCondition(Me, item)
             Case "exit installation": DoExitInstallation Me, item
+            Case "jump to": JumpTo ItemValue(item, "Label")
             Case "pause": DoPause Me, item
 
             Case "set variable": DoSetVariable Me, item
@@ -186,6 +215,7 @@ Class ScriptRunner
 
             Case "display message"
                 Return DoDisplayMessage(Me, item)
+            Case "custom dialog": DoCustomDialog Me, item
             Case "prompt for text": DoPromptForText Me, item
             Case "browse for directory": DoBrowseForDirectory Me, item
             Case "display progress message": DoDisplayProgressMessage Me, item

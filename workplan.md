@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `D-01`**, custom dialogs and wizard pages. Its design goes to the owner for review before any code.
+**Next task: `D-02`**, the visual dialog designer.
 
 | Task | Status |
 | --- | --- |
@@ -21,7 +21,10 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
 | A-04 · Remaining everyday actions | Pending |
-| D-01 · Custom Dialog and Wizard Loop | Ready |
+| D-01 · Dialog model and Setup's renderer | Done |
+| D-02 · Visual dialog designer in Studio | Ready |
+| D-03 · Wizard Loop and the progress bar | Pending |
+| D-04 · Dialog pictures and templates | Pending |
 | P-01 · Large payloads | Pending |
 | P-02 · Include Script and compiler variables | Pending |
 | P-03 · Command-line variables, clean-VM verification, signing | Pending |
@@ -207,9 +210,18 @@ Not verified: F6 and F8, and the limits of a simulation on a script that deletes
 
 Verified by driving Studio through its toolbar: with Pause on, a simulation of `tests\simulate.uis` stopped at line 1; seven presses of Next reached line 8 with that line marked and `INSTALLED = Yes` in the panel; Run then finished the script, with its 13 notes in Messages and nothing created on the machine. The four test suites pass unchanged. Stop ended a paused run with the message that it was stopped. Not verified: the F9, F10, and Esc keys.
 
+**2026-12-01 · D-01 done; labels and jumps.** The owner reviewed the dialog design and decided six points, which are built into `docs/dialogs-design.md`: a free-form visual designer with pixel positions, buttons as controls, Back only in wizards, one picture per window in three placements, a progress bar that is on by default, and templates. D-01 was split into four steps.
+
+*D-01, the model and the renderer.* A script line can hold controls (`control:` blocks in the file; `ScriptItem.Controls`). `DialogControls` defines eight control types with the catalog's classes, and holds the rules every host shares: which controls are shown, starting values, storing, what a button means. `DialogForm` in `src/Dialogs` renders a dialog from control-array templates. `ISetupHost.ShowDialog` is implemented by all three hosts; without a user, inputs keep their starting values and the default button stands in. `UbeRunner format` prints a script as it would be saved. Verified: `tests\dialog.uis` (every control, Show When, starting values from variables, Close and Cancel), an exact load-and-save round trip, and the real window run from Studio, captured and inspected; pressing a Radio Button and the Install button stored the expected values.
+
+One thing learned: twinBASIC groups Radio Buttons by container but does not move a control's window into the container, and a visible Frame hides what is placed in it. So a Group Box is drawn on the form, and its hidden Frame is only the container that groups the Radio Buttons inside it.
+
+*Labels and jumps*, asked for by the owner: `Label` and `Jump To`. The interpreter finds blocks by position, so a jump may enter or leave any block. `tests\jump.uis` covers forward, backward, out of a loop, and into a branch; Compile reports duplicate labels and missing targets.
+
+Not verified: the Browse buttons of a dialog, Required, Password, and display scaling above 100%.
+
 Where the owner's input is needed before going on:
 
-- *D-01, custom dialogs.* The design needs the owner's review before code, as the task says.
 - *The decisions listed above* under S-02, A-01 and A-03.
 
 Next: S-03, after those answers.

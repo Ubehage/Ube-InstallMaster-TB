@@ -59,6 +59,8 @@ Class ScriptCompiler
         layout.Analyze script
         If Not layout.IsValid Then AddError layout.ErrorLine, layout.ErrorText
 
+        CheckLabels script
+
         Dim line As Long
         Dim item As ScriptItem
         Dim definition As ActionDef
@@ -71,6 +73,7 @@ Class ScriptCompiler
                 CheckFields line, item, definition
                 CheckCondition line, item, definition
                 NoteAdministratorNeed line, item
+                CheckControls line, item
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 Then PackSource line, item, scriptFolder
             End If
             mCompiled.Append item
@@ -92,7 +95,8 @@ Class ScriptCompiler
         Dim value As String
         Dim variables As New ScriptVariables
         For Each field In definition.Fields
-            value = ItemValue(item, field.Key)
+            value = field.DefaultValue
+            If item.HasField(field.Key) Then value = item.GetField(field.Key)
             If field.Required And Len(Trim$(value)) = 0 Then
                 AddError line, definition.Name & ": '" & field.Label & "' is required."
             ElseIf field.Kind = fkChoice Then
@@ -183,6 +187,58 @@ Class ScriptCompiler
         Loop
         Return False
     End Function
+
+    ' Every label needs a name of its own, and every jump a label to go to.
+    Private Sub CheckLabels(ByVal script As InstallScript)
+        Dim labels As New Collection
+        Dim line As Long
+        Dim name As String
+        Dim known As Boolean
+        For line = 1 To script.Count
+            If StrComp(script.Item(line).Action, "Label", vbTextCompare) = 0 Then
+                name = UCase$(ItemValue(script.Item(line), "Name"))
+                If Len(name) > 0 Then
+                    On Error Resume Next
+                    labels.Add line, name
+                    If Err.Number <> 0 Then AddError line, "Label: there is already a label named '" & ItemValue(script.Item(line), "Name") & "'."
+                    On Error GoTo 0
+                End If
+            End If
+        Next
+        For line = 1 To script.Count
+            If StrComp(script.Item(line).Action, "Jump To", vbTextCompare) = 0 Then
+                name = UCase$(ItemValue(script.Item(line), "Label"))
+                If Len(name) > 0 Then
+                    known = False
+                    On Error Resume Next
+                    known = (labels(name) > 0)
+                    On Error GoTo 0
+                    If Not known Then AddError line, "Jump To: there is no label named '" & ItemValue(script.Item(line), "Label") & "'."
+                End If
+            End If
+        Next
+    End Sub
+
+    ' Checks the controls of a Custom Dialog line against their types.
+    Private Sub CheckControls(ByVal line As Long, ByVal item As ScriptItem)
+        If StrComp(item.Action, "Custom Dialog", vbTextCompare) <> 0 Then
+            If item.Controls.Count > 0 Then AddError line, item.Action & ": only a Custom Dialog can hold controls."
+            Exit Sub
+        End If
+        Dim control As ScriptItem
+        Dim controlType As ActionDef
+        Dim hasButton As Boolean
+        For Each control In item.Controls
+            Set controlType = FindControlType(control.Action)
+            If controlType Is Nothing Then
+                AddError line, "Custom Dialog: unknown control '" & control.Action & "'."
+            Else
+                CheckFields line, control, controlType
+                If IsControl(control, "Push Button") Then hasButton = True
+            End If
+        Next
+        If Not hasButton Then AddError line, "Custom Dialog: the dialog has no Push Button, so it could only be closed with its close box."
+    End Sub
 
     ' If, ElseIf and While need a variable to compare, or an expression to test.
     Private Sub CheckCondition(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)

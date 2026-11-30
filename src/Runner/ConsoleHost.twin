@@ -35,6 +35,32 @@ Class ConsoleHost
         Return True
     End Function
 
+    ' Prints the dialog: its inputs with their starting values, and the
+    ' button taken. AnswerYes takes the default button, otherwise Cancel.
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+        PrintLine "[Dialog] " & ItemValue(dialog, "Name") & ": " & variables.Expand(ItemValue(dialog, "Title"))
+        Dim control As ScriptItem
+        For Each control In dialog.Controls
+            If ControlShown(control, variables) Then
+                If IsControl(control, "Label") Or IsControl(control, "Long Text") Then
+                    PrintLine "  " & control.Action & ": " & Replace(variables.Expand(control.GetLines("Text")), vbCrLf, " / ")
+                ElseIf IsControl(control, "Radio Button") Then
+                    PrintLine "  " & control.Action & " " & ControlValue(control, "Variable") & "=" & variables.Expand(ControlValue(control, "Value")) & ": " & StartingValue(control, variables)
+                ElseIf IsInput(control) Then
+                    PrintLine "  " & control.Action & " " & ControlValue(control, "Variable") & ": " & StartingValue(control, variables)
+                End If
+            End If
+        Next
+
+        Dim button As ScriptItem = StandInButton(dialog, variables, Not AnswerYes)
+        If button Is Nothing Then Set button = StandInButton(dialog, variables, False)
+        Dim result As String = "Close"
+        If Not button Is Nothing Then result = ButtonResult(button, variables)
+        If result <> "Cancel" Then StoreStartingValues dialog, variables
+        PrintLine "  -> " & result
+        Return result
+    End Function
+
     Private Sub ISetupHost_ShowProgress(ByVal text As String)
         PrintLine "[Progress] " & text
     End Sub

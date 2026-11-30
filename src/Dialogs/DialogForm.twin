@@ -1,0 +1,371 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000103")]
+[PredeclaredId]
+Class DialogForm
+    ' Shows a Custom Dialog: a window whose controls are created from the
+    ' dialog's description in the script. Used by Setup, by Studio when it
+    ' runs a script, and by the designer's preview, so what the author sees
+    ' is what the end user gets.
+    '
+    ' The form holds one hidden template of each kind of control as element
+    ' 0 of a control array. Each control of the dialog becomes one more
+    ' element of the array of its kind.
+    '
+    ' A Group Box is drawn on the form itself. Its Frame control stays
+    ' hidden and serves only as the container that makes the Radio Buttons
+    ' inside it one group: twinBASIC groups them by container, but a visible
+    ' Frame would cover the Labels and hide the controls placed in it.
+
+    Private mDialog As ScriptItem
+    Private mVariables As ScriptVariables
+    Private mCanGoBack As Boolean
+    Private mResult As String
+    Private mScale As Double            ' real pixels per design pixel
+
+    ' The dialog's controls that are shown, with the form control made for
+    ' each: mParts(n) is the description, mWindows(n) the control.
+    Private mParts As Collection
+    Private mWindows As Collection
+
+    ' How many elements of each control array are in use.
+    Private mLabels As Long
+    Private mTexts As Long
+    Private mMemos As Long
+    Private mChecks As Long
+    Private mOptions As Long
+    Private mCombos As Long
+    Private mButtons As Long
+    Private mFrames As Long
+
+    ' Shows the dialog and returns the result of the button that closed it.
+    ' The inputs are stored in the variables unless the dialog was cancelled.
+    ' canGoBack enables Back buttons; it is True only inside a wizard, after
+    ' its first page.
+    Public Function ShowDialogItem(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+        Set mDialog = dialog
+        Set mVariables = variables
+        mCanGoBack = canGoBack
+        mResult = "Cancel"
+        Build
+        Me.Show vbModal
+        ShowDialogItem = mResult
+        Unload Me
+    End Function
+
+    ' ------------------------------------------------------------ building
+
+    Private Sub Build()
+        mScale = 1440 / Screen.TwipsPerPixelX / 96
+        Me.AutoRedraw = True
+        Set mParts = New Collection
+        Set mWindows = New Collection
+        Me.Caption = mVariables.Expand(ItemValue(mDialog, "Title"))
+        Me.Width = Me.Width + (Px(CLng(ToNumber(ItemValue(mDialog, "Width")))) - Me.ScaleWidth) * Screen.TwipsPerPixelX
+        Me.Height = Me.Height + (Px(CLng(ToNumber(ItemValue(mDialog, "Height")))) - Me.ScaleHeight) * Screen.TwipsPerPixelY
+
+        ' Group Boxes first, so that the controls inside them can be put
+        ' into them as they are made.
+        Dim part As ScriptItem
+        For Each part In mDialog.Controls
+            If IsControl(part, "Group Box") AndAlso ControlShown(part, mVariables) Then AddPart part
+        Next
+        For Each part In mDialog.Controls
+            If Not IsControl(part, "Group Box") AndAlso ControlShown(part, mVariables) Then AddPart part
+        Next
+
+        ' Tab from control to control in the order the author listed them.
+        Dim order As Long
+        Dim index As Long
+        For Each part In mDialog.Controls
+            For index = 1 To mParts.Count
+                If mParts(index) Is part Then
+                    mWindows(index).TabIndex = order
+                    order = order + 1
+                End If
+            Next
+        Next
+    End Sub
+
+    Private Function Px(ByVal designPixels As Long) As Long
+        Return CLng(designPixels * mScale)
+    End Function
+
+    ' Creates the form control for one control of the dialog.
+    Private Sub AddPart(ByVal part As ScriptItem)
+        Dim window As Control
+        Dim text As String = mVariables.Expand(ControlValue(part, "Text"))
+        Dim start As String
+
+        Select Case LCase$(part.Action)
+            Case "label"
+                Set window = NextLabel()
+                PageLabel(mLabels - 1).Caption = mVariables.Expand(part.GetLines("Text"))
+            Case "text box"
+                Set window = NextText()
+                PageText(mTexts - 1).Text = StartingValue(part, mVariables)
+                If StrComp(ControlValue(part, "Password"), "Yes", vbTextCompare) = 0 Then PageText(mTexts - 1).PasswordChar = "*"
+            Case "long text"
+                Set window = NextMemo()
+                PageMemo(mMemos - 1).Text = mVariables.Expand(part.GetLines("Text"))
+            Case "check box"
+                Set window = NextCheck()
+                PageCheck(mChecks - 1).Caption = text
+                PageCheck(mChecks - 1).Value = IIf(StrComp(StartingValue(part, mVariables), "Yes", vbTextCompare) = 0, vbChecked, vbUnchecked)
+            Case "radio button"
+                Set window = NextOption()
+                PageOption(mOptions - 1).Caption = text
+            Case "drop-down list"
+                Set window = NextCombo()
+                FillCombo PageCombo(mCombos - 1), part
+            Case "push button"
+                Set window = NextButton()
+                PageButton(mButtons - 1).Caption = text
+                Select Case LCase$(ControlValue(part, "Action"))
+                    Case "back": PageButton(mButtons - 1).Enabled = mCanGoBack
+                    Case "cancel": PageButton(mButtons - 1).Cancel = True
+                End Select
+                If StrComp(ControlValue(part, "Default Button"), "Yes", vbTextCompare) = 0 Then PageButton(mButtons - 1).Default = True
+            Case "group box"
+                Set window = NextFrame()
+                DrawGroupBox part, text
+            Case Else
+                Exit Sub        ' a control type this version does not know
+        End Select
+
+        PlaceInside window, part
+        window.Visible = Not IsControl(part, "Group Box")
+        ' A Radio Button is selected only after it is inside its Group Box:
+        ' selecting it clears the others of the group it is in at that time.
+        If IsControl(part, "Radio Button") Then
+            start = StartingValue(part, mVariables)
+            If StrComp(start, "Yes", vbTextCompare) = 0 Then PageOption(mOptions - 1).Value = True
+        End If
+        mParts.Add part
+        mWindows.Add window
+    End Sub
+
+    ' Draws the frame and caption of a Group Box on the form.
+    Private Sub DrawGroupBox(ByVal part As ScriptItem, ByVal caption As String)
+        Dim left As Long = Px(ControlNumber(part, "Left"))
+        Dim top As Long = Px(ControlNumber(part, "Top"))
+        Dim right As Long = left + Px(ControlNumber(part, "Width")) - 1
+        Dim bottom As Long = top + Px(ControlNumber(part, "Height")) - 1
+        Dim captionHeight As Long = Me.TextHeight("Ag")
+        ' The frame starts half a line down, so that the caption sits on it.
+        Me.Line (left, top + captionHeight \ 2)-(right, bottom), &HD0D0D0, B
+        If Len(caption) > 0 Then
+            Me.Line (left + Px(8), top)-(left + Px(14) + Me.TextWidth(caption), top + captionHeight), Me.BackColor, BF
+            Me.CurrentX = left + Px(11)
+            Me.CurrentY = top
+            Me.ForeColor = vbButtonText
+            Me.Print caption
+        End If
+    End Sub
+
+    ' Positions a control. A Radio Button that lies inside a Group Box is
+    ' given that box's hidden Frame as its container, which makes the Radio
+    ' Buttons of the box one group.
+    Private Sub PlaceInside(ByVal window As Control, ByVal part As ScriptItem)
+        Dim left As Long = ControlNumber(part, "Left")
+        Dim top As Long = ControlNumber(part, "Top")
+        Dim width As Long = ControlNumber(part, "Width")
+        Dim height As Long = ControlNumber(part, "Height")
+
+        If IsControl(part, "Radio Button") Then
+            Dim index As Long
+            Dim box As ScriptItem
+            For index = 1 To mParts.Count
+                Set box = mParts(index)
+                If IsControl(box, "Group Box") Then
+                    If left >= ControlNumber(box, "Left") And top >= ControlNumber(box, "Top") And _
+                       left + width <= ControlNumber(box, "Left") + ControlNumber(box, "Width") And _
+                       top + height <= ControlNumber(box, "Top") + ControlNumber(box, "Height") Then
+                        Set window.Container = mWindows(index)
+                        Exit For
+                    End If
+                End If
+            Next
+        End If
+
+        ' A Drop-down List sets its own height.
+        If IsControl(part, "Drop-down List") Then
+            window.Move Px(left), Px(top), Px(width)
+        Else
+            window.Move Px(left), Px(top), Px(width), Px(height)
+        End If
+    End Sub
+
+    Private Sub FillCombo(ByVal list As ComboBox, ByVal part As ScriptItem)
+        Dim options() As String = Split(Replace(mVariables.Expand(part.GetLines("Options")), vbCrLf, vbLf), vbLf)
+        Dim start As String = StartingValue(part, mVariables)
+        Dim index As Long
+        list.Clear
+        For index = 0 To UBound(options)
+            If Len(options(index)) > 0 Then
+                list.AddItem options(index)
+                If StrComp(options(index), start, vbTextCompare) = 0 Then list.ListIndex = list.ListCount - 1
+            End If
+        Next
+        If list.ListIndex < 0 And list.ListCount > 0 Then list.ListIndex = 0
+    End Sub
+
+    ' Each of these hands out the next unused element of a control array,
+    ' creating it when the template, element 0, is already taken.
+    ' twinBASIC Beta 1046 raises a harmless error 380 when it loads some
+    ' controls into an array (see ItemForm in Studio), hence the guard.
+    Private Function NextLabel() As Control
+        On Error Resume Next
+        If mLabels > 0 Then Load PageLabel(mLabels)
+        mLabels = mLabels + 1
+        Return PageLabel(mLabels - 1)
+    End Function
+
+    Private Function NextText() As Control
+        On Error Resume Next
+        If mTexts > 0 Then Load PageText(mTexts)
+        mTexts = mTexts + 1
+        Return PageText(mTexts - 1)
+    End Function
+
+    Private Function NextMemo() As Control
+        On Error Resume Next
+        If mMemos > 0 Then Load PageMemo(mMemos)
+        mMemos = mMemos + 1
+        Return PageMemo(mMemos - 1)
+    End Function
+
+    Private Function NextCheck() As Control
+        On Error Resume Next
+        If mChecks > 0 Then Load PageCheck(mChecks)
+        mChecks = mChecks + 1
+        Return PageCheck(mChecks - 1)
+    End Function
+
+    Private Function NextOption() As Control
+        On Error Resume Next
+        If mOptions > 0 Then Load PageOption(mOptions)
+        mOptions = mOptions + 1
+        Return PageOption(mOptions - 1)
+    End Function
+
+    Private Function NextCombo() As Control
+        On Error Resume Next
+        If mCombos > 0 Then Load PageCombo(mCombos)
+        mCombos = mCombos + 1
+        Return PageCombo(mCombos - 1)
+    End Function
+
+    Private Function NextButton() As Control
+        On Error Resume Next
+        If mButtons > 0 Then Load PageButton(mButtons)
+        mButtons = mButtons + 1
+        Return PageButton(mButtons - 1)
+    End Function
+
+    Private Function NextFrame() As Control
+        On Error Resume Next
+        If mFrames > 0 Then Load PageFrame(mFrames)
+        mFrames = mFrames + 1
+        Return PageFrame(mFrames - 1)
+    End Function
+
+    ' ------------------------------------------------------------ buttons
+
+    Private Sub PageButton_Click(Index As Integer)
+        Dim button As ScriptItem = PartOf(PageButton(Index))
+        If button Is Nothing Then Exit Sub
+        Select Case LCase$(ControlValue(button, "Action"))
+            Case "cancel"
+                CloseWith "Cancel"
+            Case "back"
+                CloseWith "Back"
+            Case "browse for folder"
+                Browse button, True
+            Case "browse for file"
+                Browse button, False
+            Case Else
+                ' Close and Next accept the dialog.
+                If Not InputsAreValid() Then Exit Sub
+                StoreInputs
+                CloseWith ButtonResult(button, mVariables)
+        End Select
+    End Sub
+
+    ' Closing the window with its close box cancels the dialog.
+    Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+        If UnloadMode = vbFormControlMenu Then
+            Cancel = 1
+            CloseWith "Cancel"
+        End If
+    End Sub
+
+    Private Sub CloseWith(ByVal result As String)
+        mResult = result
+        Me.Hide
+    End Sub
+
+    ' The dialog control that a form control was made for.
+    Private Function PartOf(ByVal window As Control) As ScriptItem
+        Dim index As Long
+        For index = 1 To mWindows.Count
+            If mWindows(index) Is window Then Return mParts(index)
+        Next
+        Return Nothing
+    End Function
+
+    ' Puts the chosen folder or file into the Text Box that holds the
+    ' button's target variable.
+    Private Sub Browse(ByVal button As ScriptItem, ByVal forFolder As Boolean)
+        Dim target As String = ControlValue(button, "Target Variable")
+        Dim index As Long
+        Dim box As TextBox
+        For index = 1 To mParts.Count
+            If IsControl(mParts(index), "Text Box") AndAlso StrComp(ControlValue(mParts(index), "Variable"), target, vbTextCompare) = 0 Then Set box = mWindows(index)
+        Next
+        If box Is Nothing Then Exit Sub
+
+        Dim path As String = box.Text
+        If forFolder Then
+            If Not BrowseForFolder(Me.Caption, path) Then Exit Sub
+        Else
+            path = ChooseFileToOpen(Me.hWnd, Me.Caption, "All files|*.*", ParentPath(path))
+            If Len(path) = 0 Then Exit Sub
+        End If
+        box.Text = path
+    End Sub
+
+    Private Function InputsAreValid() As Boolean
+        Dim index As Long
+        Dim part As ScriptItem
+        Dim box As TextBox
+        For index = 1 To mParts.Count
+            Set part = mParts(index)
+            If IsControl(part, "Text Box") AndAlso StrComp(ControlValue(part, "Required"), "Yes", vbTextCompare) = 0 Then
+                Set box = mWindows(index)
+                If Len(Trim$(box.Text)) = 0 Then
+                    MsgBox "This box must be filled in.", vbExclamation, Me.Caption
+                    box.SetFocus
+                    Return False
+                End If
+            End If
+        Next
+        Return True
+    End Function
+
+    Private Sub StoreInputs()
+        Dim index As Long
+        Dim part As ScriptItem
+        Dim window As Object
+        For index = 1 To mParts.Count
+            Set part = mParts(index)
+            Set window = mWindows(index)
+            Select Case LCase$(part.Action)
+                Case "text box", "drop-down list"
+                    StoreValue part, mVariables, window.Text
+                Case "check box"
+                    StoreValue part, mVariables, IIf(window.Value = vbChecked, "Yes", "No")
+                Case "radio button"
+                    StoreValue part, mVariables, IIf(window.Value, "Yes", "No")
+            End Select
+        Next
+    End Sub
+End Class

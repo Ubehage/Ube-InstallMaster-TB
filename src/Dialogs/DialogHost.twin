@@ -47,6 +47,10 @@ Class DialogHost
         Return BrowseForFolder(prompt, path)
     End Function
 
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+        Return DialogForm.ShowDialogItem(dialog, variables, canGoBack)
+    End Function
+
     Private Sub ISetupHost_ShowProgress(ByVal text As String)
         If Len(text) = 0 Then
             Unload ProgressForm

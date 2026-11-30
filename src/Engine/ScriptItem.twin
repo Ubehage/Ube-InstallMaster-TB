@@ -2,12 +2,34 @@ Class ScriptItem
     ' One script line: an action name and its fields.
     ' Fields keep their order and a key may repeat. Repeated keys are how a
     ' multi-line text field stores its lines.
+    '
+    ' A Custom Dialog line also holds controls. Each control is a ScriptItem
+    ' of its own, whose Action is the control's type.
 
     Public Action As String
 
     Private mKeys() As String
     Private mValues() As String
     Private mCount As Long
+    Private mControls As Collection
+
+    Private Sub Class_Initialize()
+        Set mControls = New Collection
+    End Sub
+
+    ' The controls of a Custom Dialog line, in order. Empty for other lines.
+    Public Property Get Controls() As Collection
+        Return mControls
+    End Property
+
+    ' Replaces the controls with the ones given.
+    Public Sub SetControls(ByVal newControls As Collection)
+        Set mControls = New Collection
+        Dim control As ScriptItem
+        For Each control In newControls
+            mControls.Add control
+        Next
+    End Sub
 
     Public Property Get FieldCount() As Long
         Return mCount
@@ -109,6 +131,10 @@ Class ScriptItem
         Dim index As Long
         For index = 0 To mCount - 1
             copy.AddField mKeys(index), mValues(index)
+        Next
+        Dim control As ScriptItem
+        For Each control In mControls
+            copy.Controls.Add control.Clone()
         Next
         Return copy
     End Function

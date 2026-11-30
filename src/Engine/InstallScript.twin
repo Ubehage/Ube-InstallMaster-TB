@@ -70,11 +70,19 @@ Class InstallScript
         ReDim parts(0 To 63)
         AppendLine parts, used, DocumentHeader
         Dim current As ScriptItem
+        Dim control As ScriptItem
         Dim index As Long
         For Each current In mItems
             AppendLine parts, used, "item: " & current.Action
             For index = 0 To current.FieldCount - 1
                 AppendLine parts, used, "  " & current.FieldKey(index) & "=" & current.FieldValue(index)
+            Next
+            For Each control In current.Controls
+                AppendLine parts, used, "  control: " & control.Action
+                For index = 0 To control.FieldCount - 1
+                    AppendLine parts, used, "    " & control.FieldKey(index) & "=" & control.FieldValue(index)
+                Next
+                AppendLine parts, used, "  end"
             Next
             AppendLine parts, used, "end"
         Next
@@ -88,6 +96,8 @@ Class InstallScript
         Dim parsed As New Collection
         Dim lines() As String = Split(Replace(text, vbCr, ""), vbLf)
         Dim current As ScriptItem
+        Dim control As ScriptItem           ' the control being read, inside an item
+        Dim target As ScriptItem
         Dim headerSeen As Boolean
         Dim lineNumber As Long
         Dim line As String
@@ -112,18 +122,39 @@ Class InstallScript
                     If Len(current.Action) = 0 Then ParseError lineNumber, "The item has no action name."
                 End If
             ElseIf StrComp(trimmed, "end", vbTextCompare) = 0 Then
-                parsed.Add current
-                Set current = Nothing
+                ' An end closes the control being read, or else the item.
+                If Not control Is Nothing Then
+                    current.Controls.Add control
+                    Set control = Nothing
+                Else
+                    parsed.Add current
+                    Set current = Nothing
+                End If
+            ElseIf control Is Nothing And StrComp(Left$(trimmed, 8), "control:", vbTextCompare) = 0 Then
+                Set control = New ScriptItem
+                control.Action = Trim$(Mid$(trimmed, 9))
+                If Len(control.Action) = 0 Then ParseError lineNumber, "The control has no type."
             Else
-                ' A field. Only the indentation is removed; the value is literal.
-                If Left$(line, 2) = "  " Then line = Mid$(line, 3) Else line = LTrim$(line)
+                ' A field of the item, indented by two spaces, or of the
+                ' control, indented by four. Only that indentation is
+                ' removed; the value is literal.
+                Set target = current
+                If Not control Is Nothing Then Set target = control
+                If Not control Is Nothing And Left$(line, 4) = "    " Then
+                    line = Mid$(line, 5)
+                ElseIf control Is Nothing And Left$(line, 2) = "  " Then
+                    line = Mid$(line, 3)
+                Else
+                    line = LTrim$(line)
+                End If
                 separator = InStr(line, "=")
                 If separator < 2 Then ParseError lineNumber, "Expected 'Key=Value' or 'end'."
-                current.AddField Left$(line, separator - 1), Mid$(line, separator + 1)
+                target.AddField Left$(line, separator - 1), Mid$(line, separator + 1)
             End If
         Next
 
         If Not headerSeen Then ParseError 0, "The script is empty."
+        If Not control Is Nothing Then ParseError UBound(lines), "The last control has no 'end'."
         If Not current Is Nothing Then ParseError UBound(lines), "The last item has no 'end'."
         Set mItems = parsed
     End Sub

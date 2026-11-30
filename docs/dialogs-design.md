@@ -1,0 +1,175 @@
+# Custom dialogs and wizards: design
+
+Status: agreed with the owner on 2026-12-01. The owner's six decisions are built into the text and listed at the end. "Building it" says which parts exist.
+
+## What this adds
+
+- **Custom Dialog**: a window the author designs, with controls placed and sized by hand.
+- **A visual designer** in Studio: drag controls to move and resize them, or type their position and size.
+- **Wizard Loop**: a run of dialogs shown as pages of one window, with Back, Next, and Cancel.
+- **A progress bar** while files are installed, on unless the author turns it off.
+- **Templates**: ready-made scripts and dialogs to start from.
+
+It stays script-driven. A dialog is one line of the script, a wizard is a block, and Setup shows nothing the script does not ask for.
+
+## A dialog
+
+A dialog has a title, a client size in pixels, an optional picture, and a list of controls. Every control has a position and a size in pixels, measured from the top left of the window's client area at 100% display scaling.
+
+| Control | Properties besides position and size | What it stores |
+| --- | --- | --- |
+| Label | `Text` (several lines allowed) | Nothing. |
+| Text Box | `Variable`, `Default`, `Password`, `Required` | What was typed. |
+| Long Text | `Text`. Read-only, scrolls. For a licence or release notes. | Nothing. |
+| Check Box | `Text`, `Variable`, `Default` (`Yes` or `No`) | `Yes` or `No`. |
+| Radio Button | `Text`, `Variable`, `Value`, `Default` (`Yes` for the one selected at first) | `Value` of the selected button. |
+| Drop-down List | `Variable`, `Options` (one per line), `Default` | The chosen option. |
+| Push Button | `Text`, `Action`, `Value`, `Target Variable`, `Default Button` | See below. |
+| Group Box | `Text` | Nothing. |
+
+Rules that follow from earlier decisions:
+
+- A control names its variable with the bare name, and any text may use `%NAME%`.
+- A control starts with its variable's current value when the variable has been set, otherwise with its default. That is what lets Back show what the user entered.
+- Any control may have a `Show When` expression. A control whose expression is false when the dialog opens is left out.
+- A control that lies inside a Group Box belongs to it. Radio Buttons in the same Group Box, or outside every Group Box, form one group.
+
+### Buttons
+
+The author places the buttons. A dialog has only the buttons it is given, so a window can be designed entirely by hand.
+
+| `Action` | What the button does |
+| --- | --- |
+| `Close` | Checks the dialog, stores the inputs, closes it, and stores the button's `Value` (its `Text` when `Value` is empty) in the dialog's result variable. |
+| `Cancel` | Closes the dialog without storing the inputs. The result is `Cancel`. In a wizard it first asks whether to cancel the installation. |
+| `Next` | In a wizard: checks and stores the inputs and goes on. Outside a wizard it works as `Close` with the result `Next`. |
+| `Back` | In a wizard: returns to the page shown before this one. Outside a wizard, and on a wizard's first page, the button is disabled. |
+| `Browse for Folder` | Opens the folder chooser and puts the choice in the Text Box whose variable is the button's `Target Variable`. |
+| `Browse for File` | The same with the file chooser. |
+
+A dialog is checked before `Close` or `Next` closes it: a `Required` Text Box may not be empty. Closing the window with its close box counts as `Cancel`.
+
+### Picture
+
+A dialog shows at most one picture. `Picture` names the file, which Compile packs like an installed file. `Picture Layout` says where it goes:
+
+- `Header Banner`: across the top of the window, the usual place in installers today.
+- `Left Side`: a tall picture down the left edge, the classic installer look.
+- `Custom`: at `Picture Left`, `Picture Top`, with `Picture Width` and `Picture Height`, anywhere in the window.
+
+## Wizards
+
+```
+Wizard Loop
+   Custom Dialog "Welcome"
+   Custom Dialog "Destination"
+   If SHOWTYPE Equals "Yes" then
+      Custom Dialog "Installation type"
+   End
+   Custom Dialog "Ready to install"
+End
+```
+
+`Wizard Loop` opens one window and `End` closes it. Each `Custom Dialog` inside is shown as a page of that window.
+
+- **Next** stores the page's inputs and carries on with the script after the page. Lines between pages run on the way.
+- **Back** returns to the page that was shown before this one, whatever script lies between the two. The script then continues from that page again. Back exists only inside a wizard.
+- **Cancel** asks whether to cancel the installation and, on Yes, ends the script with the exit code set on the Wizard Loop.
+- **Next on the last page** leaves the loop.
+
+## Progress
+
+A progress window with a bar appears by itself while `Install File(s)` and `Copy Local File(s)` work, and shows the latest `Display Progress Message` text. It is on unless the author turns it off:
+
+- `Set Progress Bar` (`On` or `Off`) switches it for the lines that follow. Put it at the top of a script to switch it for the whole project; use it again to switch back.
+- Each `Install File(s)` and `Copy Local File(s)` line has `Progress Bar` (`Default` or `Off`) to leave that line out.
+
+## In the script file
+
+A dialog's controls are stored inside its script line. This is the one addition to the `.uis` format.
+
+```
+item: Custom Dialog
+  Name=Destination
+  Title=%APPTITLE% Setup
+  Width=500
+  Height=320
+  Variable=BUTTON
+  control: Label
+    Left=20
+    Top=20
+    Width=460
+    Height=20
+    Text=Install %APPTITLE% to:
+  end
+  control: Text Box
+    Left=20
+    Top=44
+    Width=370
+    Height=24
+    Variable=MAINDIR
+    Default=%LOCALAPPDATA%\Programs\UbeDemo
+    Required=Yes
+  end
+  control: Push Button
+    Left=398
+    Top=43
+    Width=82
+    Height=26
+    Text=Browse...
+    Action=Browse for Folder
+    Target Variable=MAINDIR
+  end
+end
+```
+
+## The designer in Studio
+
+Double-clicking a `Custom Dialog` line opens the designer:
+
+```
++----------------+------------------------------------+----------------------+
+| Add            | +--------------------------------+ | Left   [ 20 ]        |
+|  Label         | | Install Ube Demo to:           | | Top    [ 44 ]        |
+|  Text Box      | | #============================# | | Width  [ 370 ]       |
+|  Long Text     | | #[..........................]# | | Height [ 24 ]        |
+|  Check Box     | | #============================# | | Variable [ MAINDIR ] |
+|  Radio Button  | |                      [Browse]  | | Default  [ %LOCA.. ] |
+|  Drop-down     | |                                | | Required [x]         |
+|  Push Button   | |               [ Next ] [Cancel]| | Show When [        ] |
+|  Group Box     | +--------------------------------+ |                      |
++----------------+------------------------------------+----------------------+
+```
+
+- **The surface** in the middle shows the dialog at its real size. Click a control to select it. Drag it to move it; drag one of its eight handles to resize it. Arrow keys nudge the selected control by one pixel, and Delete removes it. Dragging snaps to a 4-pixel grid.
+- **Add** on the left puts a new control of that kind on the surface.
+- **Properties** on the right shows the selected control: `Left`, `Top`, `Width`, and `Height` as numbers that can be typed, followed by the control's own properties. With nothing selected it shows the dialog's own properties.
+- **Preview** shows the dialog as Setup will, using the same code.
+
+## Templates
+
+New in Studio offers a blank script or a template. Templates are ordinary `.uis` files in a `templates` folder beside Studio, so authors can add their own. The first ones: a standard installer (Welcome, Destination, Ready, the install lines with a log and an uninstaller, Finished) and a few single dialogs to copy from.
+
+## Other behaviour
+
+- **Silent installs (`/S`)** show no dialogs. Each control's variable gets its starting value, and each dialog's result is that of its default button.
+- **Test runs** show dialogs, since showing one changes nothing on the machine.
+- **Display scaling:** positions and sizes are for 100% scaling. Setup scales them to the user's setting.
+
+## Building it
+
+1. **The dialog model and Setup's renderer.** The file format, the control types, `Custom Dialog` shown on its own, checks, and the console tests. *Done, 2026-12-01.* Until the designer exists, a dialog's controls are written in the script file by hand; `tests/dialog.uis` is an example with every control.
+2. **The designer** in Studio.
+3. **Wizards and the progress bar.**
+4. **Pictures and templates.**
+
+Each step ends with the README updated and a push.
+
+## The owner's decisions (2026-12-01)
+
+1. A visual designer where controls are dragged, moved, and resized, with pixel position and size also editable as values.
+2. Buttons are controls. The author can design a window entirely, or start from a template.
+3. Back works only in a wizard. It goes to the previous dialog of the wizard, regardless of the script between them.
+4. One picture per window, the author's choice of header banner, tall picture on the left, or anywhere in the window.
+5. The progress bar is on unless the author turns it off, for the whole project or for single file and folder lines.
+6. Simple standard templates and examples are offered.

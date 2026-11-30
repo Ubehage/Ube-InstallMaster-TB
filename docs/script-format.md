@@ -33,6 +33,7 @@ end
 - A key may repeat. Repeated keys of a multi-line text field are its lines in order.
 - A field that is absent has its default value. Studio does not write fields that hold their default.
 - Yes/no fields hold `Yes` or `No`.
+- A `Custom Dialog` item also holds its controls. `control: <Type>` starts one and `end` finishes it, inside the item. A control's fields are indented by four spaces.
 - Blank lines between items are ignored. Unknown actions and unknown keys are kept when the file is saved, and reported by Compile.
 
 ## Variables
@@ -64,6 +65,12 @@ Paths have no trailing backslash.
 ## Blocks
 
 `If Statement` and `While Statement` open a block. `ElseIf Statement` and `Else Statement` divide an `If` block. `End Statement` closes the innermost block. Some actions can open a block when asked to, exactly as an `If` would: `Display Message` with `Start Block=Yes` (the block runs when the user chooses Yes or OK) and `Check If File/Dir Exists` with `Action=Start Block`.
+
+### Labels and jumps
+
+`Label` marks a place in the script, and `Jump To` continues the script at the line after a label. The label may be above or below the jump. Label names follow the rule for variable names and are not case-sensitive. Compile reports a label name used twice and a jump to a label that does not exist.
+
+A jump may go into or out of any block. Blocks are found by their place in the script, so after a jump into the middle of an `If` block the rest of that branch runs and the script goes on after the block's `End`, and a jump out of a `While` block simply leaves the loop.
 
 ### Comparisons
 
@@ -110,6 +117,8 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Else Statement | none |
 | End Statement | none |
 | While Statement | `Variable`, `Comparison`, `Value` |
+| Label | `Name` |
+| Jump To | `Label` |
 | Exit Installation | `Exit Code` (default `0`) |
 | Pause | `Milliseconds` |
 
@@ -205,6 +214,7 @@ Reopening an existing log continues it, so installing over an earlier installati
 | Action | Fields |
 | --- | --- |
 | Display Message | `Title`, `Text` (multi-line), `Icon` (`None`, `Information`, `Warning`, `Question`, `Error`), `Buttons` (`OK`, `Yes/No`, `OK/Cancel`, `Yes/No/Cancel`), `Variable` (optional; receives the button chosen: `OK`, `Yes`, `No`, or `Cancel`), `Start Block` (yes/no). In silent mode the answer is the first button. |
+| Custom Dialog | `Name`, `Title`, `Width`, `Height`, `Variable` (optional; receives the result of the button that closed the dialog), and the dialog's controls. See [dialogs-design.md](dialogs-design.md) for the controls, their properties, and how they are stored. |
 | Prompt for Text | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Browse for Directory | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Display Progress Message | `Text`. Empty text hides the progress window. |

@@ -1,0 +1,196 @@
+Module DialogControls
+    ' The controls a Custom Dialog can hold, and the rules they follow.
+    '
+    ' A dialog is a script line; its controls are the line's Controls, each a
+    ' ScriptItem whose Action is the control's type. The types are defined
+    ' here the way actions are defined in ActionCatalog, so the designer's
+    ' properties panel and the compiler's checks are generated from them.
+    ' docs/dialogs-design.md describes the design.
+    '
+    ' The functions below hold what every host must do alike: which controls
+    ' are shown, what value a control starts with, what a button means. The
+    ' hosts only differ in how they put a dialog in front of the user.
+
+    Public Const ButtonActions As String = "Close|Cancel|Next|Back|Browse for Folder|Browse for File"
+
+    Private mTypes As Collection
+
+    ' All control types, in the order the designer lists them.
+    Public Function ControlTypes() As Collection
+        If mTypes Is Nothing Then BuildTypes
+        Return mTypes
+    End Function
+
+    ' The definition of a control type, or Nothing when there is none.
+    Public Function FindControlType(ByVal name As String) As ActionDef
+        On Error GoTo Missing
+        Return ControlTypes()(UCase$(name))
+    Missing:
+        Return Nothing
+    End Function
+
+    ' A property of a control, falling back to its type's default.
+    Public Function ControlValue(ByVal control As ScriptItem, ByVal key As String) As String
+        If control.HasField(key) Then Return control.GetField(key)
+        Dim definition As ActionDef = FindControlType(control.Action)
+        If definition Is Nothing Then Return ""
+        Dim field As FieldDef = definition.FindField(key)
+        If field Is Nothing Then Return ""
+        Return field.DefaultValue
+    End Function
+
+    Public Function ControlNumber(ByVal control As ScriptItem, ByVal key As String) As Long
+        Return CLng(ToNumber(ControlValue(control, key)))
+    End Function
+
+    Public Function IsControl(ByVal control As ScriptItem, ByVal typeName As String) As Boolean
+        Return StrComp(control.Action, typeName, vbTextCompare) = 0
+    End Function
+
+    ' True for the controls whose value is stored in a variable.
+    Public Function IsInput(ByVal control As ScriptItem) As Boolean
+        Return IsControl(control, "Text Box") Or IsControl(control, "Check Box") Or IsControl(control, "Radio Button") Or IsControl(control, "Drop-down List")
+    End Function
+
+    ' Whether a control is part of the dialog this time: its Show When
+    ' expression is empty or true.
+    Public Function ControlShown(ByVal control As ScriptItem, ByVal variables As ScriptVariables) As Boolean
+        Dim condition As String = Trim$(ControlValue(control, "Show When"))
+        If Len(condition) = 0 Then Return True
+        Dim evaluator As New ExpressionEvaluator
+        Return evaluator.IsTrue(evaluator.Evaluate(condition, variables))
+    End Function
+
+    ' The value an input control starts with: its variable's value when the
+    ' variable has been set, otherwise its default. For a Radio Button the
+    ' result is Yes or No, saying whether it starts selected.
+    Public Function StartingValue(ByVal control As ScriptItem, ByVal variables As ScriptVariables) As String
+        Dim name As String = ControlValue(control, "Variable")
+        Dim known As Boolean = Len(name) > 0 AndAlso variables.Exists(name)
+        If IsControl(control, "Radio Button") Then
+            If known Then Return YesNo(StrComp(variables.GetValue(name), variables.Expand(ControlValue(control, "Value")), vbTextCompare) = 0)
+            Return ControlValue(control, "Default")
+        End If
+        If known Then Return variables.GetValue(name)
+        Return variables.Expand(ControlValue(control, "Default"))
+    End Function
+
+    ' Stores what an input control holds. For a Radio Button, value says
+    ' whether it is selected, and only the selected one of a group stores.
+    Public Sub StoreValue(ByVal control As ScriptItem, ByVal variables As ScriptVariables, ByVal value As String)
+        Dim name As String = ControlValue(control, "Variable")
+        If Len(name) = 0 Then Exit Sub
+        If IsControl(control, "Radio Button") Then
+            If StrComp(value, "Yes", vbTextCompare) = 0 Then variables.SetValue name, variables.Expand(ControlValue(control, "Value"))
+        Else
+            variables.SetValue name, value
+        End If
+    End Sub
+
+    ' Gives every input of a dialog its starting value, as a user would who
+    ' accepted the dialog without touching it. Used when no dialog is shown.
+    Public Sub StoreStartingValues(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables)
+        Dim control As ScriptItem
+        For Each control In dialog.Controls
+            If IsInput(control) AndAlso ControlShown(control, variables) Then StoreValue control, variables, StartingValue(control, variables)
+        Next
+    End Sub
+
+    ' What a button stores in the dialog's result variable.
+    Public Function ButtonResult(ByVal button As ScriptItem, ByVal variables As ScriptVariables) As String
+        Select Case LCase$(ControlValue(button, "Action"))
+            Case "next": Return "Next"
+            Case "back": Return "Back"
+            Case "cancel": Return "Cancel"
+        End Select
+        If Len(ControlValue(button, "Value")) > 0 Then Return variables.Expand(ControlValue(button, "Value"))
+        Return variables.Expand(ControlValue(button, "Text"))
+    End Function
+
+    ' The button that stands for the dialog when nobody presses one: the
+    ' one marked as default, else the first that goes on or closes. With
+    ' wantCancel, the Cancel button when there is one. Nothing when the
+    ' dialog has no such button.
+    Public Function StandInButton(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal wantCancel As Boolean) As ScriptItem
+        Dim control As ScriptItem
+        Dim firstUsable As ScriptItem
+        Dim action As String
+        For Each control In dialog.Controls
+            If IsControl(control, "Push Button") AndAlso ControlShown(control, variables) Then
+                action = LCase$(ControlValue(control, "Action"))
+                If wantCancel Then
+                    If action = "cancel" Then Return control
+                ElseIf action = "close" Or action = "next" Then
+                    If StrComp(ControlValue(control, "Default Button"), "Yes", vbTextCompare) = 0 Then Return control
+                    If firstUsable Is Nothing Then Set firstUsable = control
+                End If
+            End If
+        Next
+        Return firstUsable
+    End Function
+
+    Private Function YesNo(ByVal value As Boolean) As String
+        If value Then Return "Yes"
+        Return "No"
+    End Function
+
+    ' ------------------------------------------------------------ the types
+
+    Private Sub BuildTypes()
+        Set mTypes = New Collection
+        Dim control As ActionDef
+
+        Set control = DefineType("Label", "Text that explains or names something.", 200, 18)
+        control.AddField "Text", "Text", fkMultiLine
+
+        Set control = DefineType("Text Box", "A box to type one line of text in.", 240, 24)
+        control.AddField "Variable", "Variable", fkVariable, , , True
+        control.AddField "Default", "Starting text", fkText
+        control.AddField "Password", "Hide what is typed", fkFlag
+        control.AddField "Required", "May not be left empty", fkFlag
+
+        Set control = DefineType("Long Text", "Text to read, in a box that scrolls. For a licence or release notes.", 440, 160)
+        control.AddField "Text", "Text", fkMultiLine
+
+        Set control = DefineType("Check Box", "A box to tick. Stores Yes or No.", 240, 20)
+        control.AddField "Text", "Caption", fkText
+        control.AddField "Variable", "Variable", fkVariable, , , True
+        control.AddField "Default", "Ticked at first", fkFlag
+
+        Set control = DefineType("Radio Button", "One of several choices. The buttons of a group share a variable; the selected one stores its value.", 240, 20)
+        control.AddField "Text", "Caption", fkText
+        control.AddField "Variable", "Variable", fkVariable, , , True
+        control.AddField "Value", "Value stored when selected", fkText, , , True
+        control.AddField "Default", "Selected at first", fkFlag
+
+        Set control = DefineType("Drop-down List", "A list to choose one option from.", 240, 24)
+        control.AddField "Variable", "Variable", fkVariable, , , True
+        control.AddField "Options", "Options, one per line", fkMultiLine
+        control.AddField "Default", "Option chosen at first", fkText
+
+        Set control = DefineType("Push Button", "A button. Its action decides what pressing it does.", 88, 28)
+        control.AddField "Text", "Caption", fkText, , , True
+        control.AddField "Action", "Action", fkChoice, "Close", ButtonActions
+        control.AddField "Value", "Result stored by Close (the caption when empty)", fkText
+        control.AddField "Target Variable", "Variable of the Text Box that Browse fills", fkVariable
+        control.AddField "Default Button", "Pressed by the Enter key", fkFlag
+
+        Set control = DefineType("Group Box", "A frame with a caption around related controls.", 300, 120)
+        control.AddField "Text", "Caption", fkText
+    End Sub
+
+    ' Every control has a position, a size, and may have a Show When
+    ' expression; a type adds its own properties after these.
+    Private Function DefineType(ByVal name As String, ByVal description As String, ByVal width As Long, ByVal height As Long) As ActionDef
+        Dim definition As New ActionDef
+        definition.Name = name
+        definition.Description = description
+        definition.AddField "Left", "Left", fkText, "20"
+        definition.AddField "Top", "Top", fkText, "20"
+        definition.AddField "Width", "Width", fkText, CStr(width)
+        definition.AddField "Height", "Height", fkText, CStr(height)
+        definition.AddField "Show When", "Show when (expression)", fkText
+        mTypes.Add definition, UCase$(name)
+        Return definition
+    End Function
+End Module

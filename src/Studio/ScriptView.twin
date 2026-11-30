@@ -100,6 +100,8 @@ Class ScriptView
                 mKind(line - 1) = rkRemark
             ElseIf layout.Role(line) <> brNone And InStr(mText(line - 1), "(start block)") = 0 Then
                 mKind(line - 1) = rkFlow
+            ElseIf StrComp(item.Action, "Label", vbTextCompare) = 0 Or StrComp(item.Action, "Jump To", vbTextCompare) = 0 Then
+                mKind(line - 1) = rkFlow
             End If
         Next
 

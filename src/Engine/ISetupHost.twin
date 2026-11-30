@@ -18,6 +18,13 @@ Class ISetupHost
     Public Function BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
     End Function
 
+    ' Shows a Custom Dialog and returns the result of the button that closed
+    ' it. The host stores the dialog's inputs in the variables, unless the
+    ' dialog is cancelled. DialogControls holds the rules. canGoBack is True
+    ' inside a wizard after its first page.
+    Public Function ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+    End Function
+
     ' Shows a line of status text. Empty text hides it.
     Public Sub ShowProgress(ByVal text As String)
     End Sub

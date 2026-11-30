@@ -190,6 +190,12 @@ Module ActionCatalog
         Set action = Define("While Statement", Category, "While {Variable} {Comparison} ""{Value}"" loop", "Repeats the lines up to the matching End while the comparison holds.", brLoop)
         AddConditionFields action
 
+        Set action = Define("Label", Category, "Label {Name}:", "Marks a place in the script that Jump To can go to.")
+        action.AddField "Name", "Label name", fkVariable, , , True
+
+        Set action = Define("Jump To", Category, "Jump To {Label}", "Continues the script at a label, wherever it is. The label may be above or below this line.")
+        action.AddField "Label", "Label to jump to", fkVariable, , , True
+
         Set action = Define("Exit Installation", Category, "Exit Installation with code {Exit Code}", "Stops the script and ends Setup.")
         action.AddField "Exit Code", "Exit code", fkText, "0"
 
@@ -352,6 +358,14 @@ Module ActionCatalog
         action.AddField "Buttons", "Buttons", fkChoice, "OK", MessageButtons
         action.AddField "Variable", "Variable for the answer", fkVariable
         action.AddField "Start Block", "Start a block that runs for Yes or OK", fkFlag
+
+        Set action = Define("Custom Dialog", Category, "Custom Dialog ""{Name}""", "Shows a window you design yourself: text, boxes to fill in, choices, and buttons. Edit the line to open the designer.")
+        action.ResultNote = "button into {Variable}"
+        action.AddField "Name", "Name", fkText, , , True
+        action.AddField "Title", "Window title", fkText
+        action.AddField "Width", "Width", fkText, "500"
+        action.AddField "Height", "Height", fkText, "360"
+        action.AddField "Variable", "Variable for the button pressed", fkVariable
 
         Set action = Define("Prompt for Text", Category, "Prompt for Text into {Variable}", "Asks the user to type a value.")
         action.AddField "Title", "Title", fkText

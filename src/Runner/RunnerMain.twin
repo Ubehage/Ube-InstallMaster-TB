@@ -4,6 +4,7 @@ Module RunnerMain
     '   UbeRunner run   <script.uis> [--no] [--simulate | --walk] [NAME=value ...]
     '   UbeRunner list  <script.uis>
     '   UbeRunner check <script.uis>
+    '   UbeRunner format <script.uis>
     '   UbeRunner build <script.uis> <SetupStub.exe> <output.exe>
     '   UbeRunner uninstall <Install.log> [--no]
     '
@@ -49,6 +50,11 @@ Module RunnerMain
                 Return RunScript(script, scriptPath, arguments)
             Case "list"
                 Return ListScript(script)
+            Case "format"
+                ' The script as Studio would save it. A script that is
+                ' printed unchanged survives being opened and saved.
+                PrintLine script.Serialize()
+                Return 0
             Case "check"
                 Dim checker As New ScriptCompiler
                 checker.Compile script, ParentPath(scriptPath)
@@ -134,6 +140,7 @@ Module RunnerMain
         PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --walk] [NAME=value ...]"
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
+        PrintLine "  UbeRunner format <script.uis>"
         PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe>"
         PrintLine "  UbeRunner uninstall <Install.log> [--no]"
         Return 2

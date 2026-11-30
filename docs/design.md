@@ -122,5 +122,5 @@ Setup's manifest asks for no special rights, so an ordinary installer starts wit
 
 ## Not yet designed
 
-- **Custom Dialog and Wizard Loop.** These need a dialog editor in Studio and a dialog renderer in Setup. They are the largest remaining piece of the Wise Script Editor.
+- **The dialog designer, Wizard Loop, the progress bar, and templates.** Designed in [dialogs-design.md](dialogs-design.md) and built in the steps listed there. The dialog model and the renderer exist: `DialogControls` defines the control types and their rules, and `DialogForm` in `src/Dialogs` shows a dialog.
 - **Expressions, Include Script, compiler variables, Call DLL Function.** Scheduled individually in the work plan.
