@@ -1,1 +1,3 @@
 /.build/
+/media/*
+!/media/studio.png

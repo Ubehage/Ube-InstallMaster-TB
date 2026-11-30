@@ -20,7 +20,7 @@ Do not add an "Installation Expert", guided project views, a fixed built-in wiza
 
 ## Rules for code
 
-- The Wise layout is an inspiration, not a design to copy: actions in a list, no user-written code, and a script listing that reads as plain sentences. Give it a modern Windows look. [media/wise-screenshot1.png](media/wise-screenshot1.png) shows the original.
+- The Wise layout is an inspiration, not a design to copy: actions in a list, no user-written code, and a script listing that reads as plain sentences. Give it a modern Windows look. `media/wise-screenshot1.png` shows the original. It is on the owner's machine only and is not published, because it is a picture of another company's product.
 - Write twinBASIC that reads like well-kept VB6: one responsibility per module, descriptive names, no speculative abstraction. Shared logic lives in `src/Engine` and is compiled into every program. Never copy engine code into `src/Setup` or `src/Studio`.
 - Check what a window really does before calling it done. The compiler cannot see runtime errors in forms; launch the program and look.
 - In a `.tbform` file, a property value twinBASIC does not recognise makes it skip the whole control without a diagnostic. Set a property in code when you are not sure of its spelling.
