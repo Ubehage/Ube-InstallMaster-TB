@@ -1,0 +1,11 @@
+Line 1: If Statement has no matching End Statement.
+Line 3: Unknown action 'Bogus Action'.
+Line 4: Set Variable: 'Variable' is required.
+Line 4: Set Variable: 'Sideways' is not a valid choice for 'Operation'.
+Line 5: Install File(s): the source file 'payload\missing.bin' does not exist.
+Line 6: Set Variable: 'bad name' is not a valid variable name. Write the bare name, without % signs or spaces, using letters, digits and underscores.
+Line 6: Set Variable: unknown field 'Colour'.
+Line 7: Set Variable: '%WRAPPED%' is not a valid variable name. Write the bare name, without % signs or spaces, using letters, digits and underscores.
+Line 8: Display Message: ' SPACED' is not a valid variable name. Write the bare name, without % signs or spaces, using letters, digits and underscores.
+Line 9: If Statement: '%ALSO_WRAPPED%' is not a valid variable name. Write the bare name, without % signs or spaces, using letters, digits and underscores.
+exit 1

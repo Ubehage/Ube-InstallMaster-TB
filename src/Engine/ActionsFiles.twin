@@ -1,0 +1,82 @@
+Module ActionsFiles
+    ' Handlers for the file actions.
+
+    Private Declare PtrSafe Function WritePrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal value As LongPtr, ByVal fileName As LongPtr) As Long
+
+    Public Sub DoInstallFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim destination As String = runner.Arg(item, "Destination")
+        If Not PrepareDestination(destination, ItemValue(item, "Replace")) Then Exit Sub
+        ' The source is not expanded: it identifies a packed file, not a path
+        ' on the target machine.
+        runner.Payload.ExtractTo ItemValue(item, "Source"), destination
+    End Sub
+
+    Public Sub DoCopyLocalFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim source As String = runner.Arg(item, "Source")
+        Dim destination As String = runner.Arg(item, "Destination")
+        If Not FileExists(source) Then Err.Raise vbObjectError + 1050, "Copy Local File(s)", "The file '" & source & "' does not exist."
+        If Not PrepareDestination(destination, ItemValue(item, "Replace")) Then Exit Sub
+        FileCopy source, destination
+    End Sub
+
+    Public Sub DoCreateDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        EnsureDirectory runner.Arg(item, "Path")
+    End Sub
+
+    Public Sub DoDeleteFiles(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Path")
+        Dim folder As String = ParentPath(path)
+        If InStr(FileNamePart(path), "*") = 0 And InStr(FileNamePart(path), "?") = 0 Then
+            If FileExists(path) Then DeleteOneFile path
+            Exit Sub
+        End If
+
+        ' Collect the matches first: deleting while Dir$ is enumerating is unreliable.
+        Dim matches As New Collection
+        Dim name As String = Dir$(path, vbNormal Or vbReadOnly Or vbHidden)
+        Do While Len(name) > 0
+            matches.Add folder & "\" & name
+            name = Dir$()
+        Loop
+        Dim match As Variant
+        For Each match In matches
+            DeleteOneFile CStr(match)
+        Next
+    End Sub
+
+    Public Sub DoRename(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = WithoutTrailingBackslash(runner.Arg(item, "Path"))
+        Dim newName As String = runner.Arg(item, "New Name")
+        If InStr(newName, "\") > 0 Then Err.Raise vbObjectError + 1051, "Rename File/Directory", "The new name must not contain a path."
+        Name path As ParentPath(path) & "\" & newName
+    End Sub
+
+    Public Sub DoEditIniFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim fileName As String = runner.Arg(item, "File")
+        Dim section As String = runner.Arg(item, "Section")
+        Dim key As String = runner.Arg(item, "Key")
+        Dim value As String = runner.Arg(item, "Value")
+        EnsureDirectory ParentPath(fileName)
+        If WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(fileName)) = 0 Then
+            Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
+        End If
+    End Sub
+
+    ' Makes the destination ready to be written. Returns False when an
+    ' existing file must be kept.
+    Private Function PrepareDestination(ByVal destination As String, ByVal replacePolicy As String) As Boolean
+        If Not IsAbsolutePath(destination) Then Err.Raise vbObjectError + 1053, "Install File(s)", "The destination '" & destination & "' is not a full path."
+        If FileExists(destination) Then
+            If StrComp(replacePolicy, "Never", vbTextCompare) = 0 Then Return False
+            DeleteOneFile destination
+        Else
+            EnsureDirectory ParentPath(destination)
+        End If
+        Return True
+    End Function
+
+    Private Sub DeleteOneFile(ByVal path As String)
+        SetAttr path, vbNormal
+        Kill path
+    End Sub
+End Module

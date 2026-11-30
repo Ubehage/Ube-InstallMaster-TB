@@ -1,0 +1,34 @@
+[
+	{
+		"BorderStyle": "vbFixedDialog",
+		"Caption": "Setup",
+		"ControlBox": false,
+		"FontName": "Segoe UI",
+		"FontSize": 9,
+		"FormDesignerId": "{7C1D4E90-2B63-4F18-A5D2-000000000102}",
+		"Height": 120,
+		"MaxButton": false,
+		"MinButton": false,
+		"Name": "ProgressForm",
+		"StartUpPosition": "vbStartUpScreen",
+		"Width": 460,
+		"_children": [
+			{
+				"Caption": "",
+				"FontName": "Segoe UI",
+				"FontSize": 9,
+				"Height": 44,
+				"Left": 16,
+				"Name": "StatusText",
+				"TabIndex": 0,
+				"Top": 20,
+				"Width": 412,
+				"WordWrap": true,
+				"_className": "Label",
+				"_clsid": "{33AD4ED8-6699-11CF-B70C-00AA0060D393}"
+			}
+		],
+		"_className": "Form",
+		"_clsid": "{33AD4F38-6699-11CF-B70C-00AA0060D393}"
+	}
+]

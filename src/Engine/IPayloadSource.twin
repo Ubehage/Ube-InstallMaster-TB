@@ -1,0 +1,9 @@
+Class IPayloadSource
+    ' Where Install File(s) gets its files from. Setup extracts them from its
+    ' own executable; Studio and the console runner copy them from disk.
+    ' Implement this interface; the method here is intentionally empty.
+
+    ' Writes the file identified by the action's Source field to destination.
+    Public Sub ExtractTo(ByVal source As String, ByVal destination As String)
+    End Sub
+End Class

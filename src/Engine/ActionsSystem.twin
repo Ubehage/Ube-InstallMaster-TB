@@ -1,0 +1,101 @@
+Module ActionsSystem
+    ' Handlers for the registry, shortcut and program actions.
+
+    Private Const MaskNoCloseProcess As Long = &H40
+    Private Const MaskNoErrorUi As Long = &H400
+    Private Const WaitForever As Long = -1
+
+    Private Type ShellExecuteInfo
+        Size As Long
+        Mask As Long
+        OwnerWindow As LongPtr
+        Verb As LongPtr
+        File As LongPtr
+        Parameters As LongPtr
+        Directory As LongPtr
+        ShowCommand As Long
+        InstanceHandle As LongPtr
+        IdList As LongPtr
+        ClassName As LongPtr
+        ClassKey As LongPtr
+        HotKey As Long
+        IconOrMonitor As LongPtr
+        Process As LongPtr
+    End Type
+
+    Private Declare PtrSafe Function ShellExecuteExW Lib "shell32" (ByRef info As ShellExecuteInfo) As Long
+    Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" (ByVal handle As LongPtr, ByVal milliseconds As Long) As Long
+    Private Declare PtrSafe Function GetExitCodeProcess Lib "kernel32" (ByVal process As LongPtr, ByRef exitCode As Long) As Long
+    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
+
+    Public Sub DoEditRegistry(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim root As String = ItemValue(item, "Root")
+        Dim key As String = runner.Arg(item, "Key")
+        Dim valueName As String = runner.Arg(item, "Value Name")
+        Select Case LCase$(ItemValue(item, "Operation"))
+            Case "set value"
+                WriteRegistryValue root, key, valueName, runner.Arg(item, "Data"), ItemValue(item, "Type")
+            Case "create key"
+                CreateRegistryKey root, key
+            Case "delete value"
+                DeleteRegistryValue root, key, valueName
+            Case "delete key"
+                DeleteRegistryKey root, key
+            Case Else
+                Err.Raise vbObjectError + 1070, "Edit Registry", "Unknown operation '" & ItemValue(item, "Operation") & "'."
+        End Select
+    End Sub
+
+    Public Sub DoCreateShortcut(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Shortcut")
+        If StrComp(Right$(path, 4), ".lnk", vbTextCompare) <> 0 Then path = path & ".lnk"
+        EnsureDirectory ParentPath(path)
+
+        Dim shell As Object = CreateObject("WScript.Shell")
+        Dim shortcut As Object = shell.CreateShortcut(path)
+        shortcut.TargetPath = runner.Arg(item, "Target")
+        shortcut.Arguments = runner.Arg(item, "Arguments")
+        shortcut.Description = runner.Arg(item, "Description")
+        Dim workingDirectory As String = runner.Arg(item, "Working Directory")
+        If Len(workingDirectory) > 0 Then shortcut.WorkingDirectory = workingDirectory
+        Dim icon As String = runner.Arg(item, "Icon")
+        If Len(icon) > 0 Then shortcut.IconLocation = icon & "," & CLng(ToNumber(runner.Arg(item, "Icon Index")))
+        shortcut.Save
+    End Sub
+
+    Public Sub DoExecuteProgram(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Path")
+        Dim commandLine As String = runner.Arg(item, "Command Line")
+        Dim workingDirectory As String = runner.Arg(item, "Working Directory")
+        Dim wait As Boolean = ItemFlag(item, "Wait")
+
+        Dim info As ShellExecuteInfo
+        info.Size = LenB(info)
+        info.Mask = MaskNoCloseProcess Or MaskNoErrorUi
+        info.File = StrPtr(path)
+        If Len(commandLine) > 0 Then info.Parameters = StrPtr(commandLine)
+        If Len(workingDirectory) > 0 Then info.Directory = StrPtr(workingDirectory)
+        Select Case LCase$(ItemValue(item, "Window"))
+            Case "minimized": info.ShowCommand = 7
+            Case "maximized": info.ShowCommand = 3
+            Case "hidden": info.ShowCommand = 0
+            Case Else: info.ShowCommand = 1
+        End Select
+
+        If ShellExecuteExW(info) = 0 Then
+            Err.Raise vbObjectError + 1071, "Execute Program", "Cannot start '" & path & "' (Windows error " & Err.LastDllError & ")."
+        End If
+
+        Dim exitCode As Long
+        If info.Process <> 0 Then
+            If wait Then
+                WaitForSingleObject info.Process, WaitForever
+                GetExitCodeProcess info.Process, exitCode
+            End If
+            CloseHandle info.Process
+        End If
+
+        Dim exitCodeVariable As String = runner.VariableName(item, "Exit Code Variable")
+        If wait And Len(exitCodeVariable) > 0 Then runner.Variables.SetValue exitCodeVariable, CStr(exitCode)
+    End Sub
+End Module

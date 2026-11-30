@@ -1,0 +1,31 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000101")]
+[PredeclaredId]
+Class PromptForm
+    ' Asks the user for one line of text.
+
+    Private mAccepted As Boolean
+
+    ' value holds the default on entry and the answer on return.
+    ' Returns False when the user cancels.
+    Public Function Ask(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
+        Me.Caption = title
+        DescriptionText.Caption = description
+        ValueText.Text = value
+        ValueText.SelStart = 0
+        ValueText.SelLength = Len(value)
+        mAccepted = False
+        Me.Show vbModal
+        If mAccepted Then value = ValueText.Text
+        Ask = mAccepted
+        Unload Me
+    End Function
+
+    Private Sub OkButton_Click()
+        mAccepted = True
+        Me.Hide
+    End Sub
+
+    Private Sub CancelButton_Click()
+        Me.Hide
+    End Sub
+End Class

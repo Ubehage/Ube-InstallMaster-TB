@@ -1,0 +1,35 @@
+Module ActionsUserInterface
+    ' Handlers for the actions that show something to the user. The host
+    ' decides what the screens look like.
+
+    ' Stores the button the user chose in the answer variable. Returns True
+    ' for Yes or OK, which decides whether the message's block runs.
+    Public Function DoDisplayMessage(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
+        Dim answer As String = runner.Host.ShowMessage(runner.Arg(item, "Title"), runner.ArgLines(item, "Text"), ItemValue(item, "Icon"), ItemValue(item, "Buttons"))
+        Dim answerVariable As String = runner.VariableName(item, "Variable")
+        If Len(answerVariable) > 0 Then runner.Variables.SetValue answerVariable, answer
+        Return answer = "Yes" Or answer = "OK"
+    End Function
+
+    Public Sub DoPromptForText(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim value As String = runner.Arg(item, "Default")
+        If runner.Host.PromptText(runner.Arg(item, "Title"), runner.ArgLines(item, "Description"), value) Then
+            runner.Variables.SetValue runner.VariableName(item, "Variable"), value
+        Else
+            runner.StopScript 1
+        End If
+    End Sub
+
+    Public Sub DoBrowseForDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Default")
+        If runner.Host.BrowseDirectory(runner.Arg(item, "Title"), runner.ArgLines(item, "Description"), path) Then
+            runner.Variables.SetValue runner.VariableName(item, "Variable"), WithoutTrailingBackslash(path)
+        Else
+            runner.StopScript 1
+        End If
+    End Sub
+
+    Public Sub DoDisplayProgressMessage(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        runner.Host.ShowProgress runner.Arg(item, "Text")
+    End Sub
+End Module

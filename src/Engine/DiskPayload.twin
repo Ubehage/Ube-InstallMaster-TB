@@ -1,0 +1,17 @@
+Class DiskPayload
+    ' Supplies Install File(s) with files from the author's disk. Used when a
+    ' script runs without being compiled: Studio's Test and Run, and tests.
+
+    Implements IPayloadSource
+
+    ' The directory that relative source paths start from.
+    Public ScriptFolder As String
+
+    Private Sub IPayloadSource_ExtractTo(ByVal source As String, ByVal destination As String)
+        Dim fullPath As String = source
+        If Not IsAbsolutePath(source) Then fullPath = WithoutTrailingBackslash(ScriptFolder) & "\" & source
+        If Not FileExists(fullPath) Then Err.Raise vbObjectError + 1090, "Install File(s)", "The source file '" & fullPath & "' does not exist."
+        FileCopy fullPath, destination
+        SetAttr destination, vbNormal
+    End Sub
+End Class

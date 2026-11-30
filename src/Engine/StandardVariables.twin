@@ -1,0 +1,36 @@
+Module StandardVariables
+    ' The variables every script starts with. docs/script-format.md lists them.
+
+    Private Declare PtrSafe Function SHGetFolderPathW Lib "shell32" (ByVal owner As LongPtr, ByVal folder As Long, ByVal token As LongPtr, ByVal flags As Long, ByVal path As LongPtr) As Long
+    Private Declare PtrSafe Function GetModuleFileNameW Lib "kernel32" (ByVal moduleHandle As LongPtr, ByVal fileName As LongPtr, ByVal size As Long) As Long
+
+    Public Sub DefineStandardVariables(ByVal variables As ScriptVariables)
+        variables.SetValue "WIN", ShellFolder(&H24)
+        variables.SetValue "SYS", ShellFolder(&H25)
+        variables.SetValue "SYS32", ShellFolder(&H25)
+        variables.SetValue "TEMP", WithoutTrailingBackslash(Environ$("TEMP"))
+        variables.SetValue "PROGRAM_FILES", ShellFolder(&H26)
+        variables.SetValue "COMMON", ShellFolder(&H2B)
+        variables.SetValue "APPDATA", ShellFolder(&H1A)
+        variables.SetValue "LOCALAPPDATA", ShellFolder(&H1C)
+        variables.SetValue "DESKTOP", ShellFolder(&H10)
+        variables.SetValue "STARTMENU", ShellFolder(&HB)
+        variables.SetValue "PROGRAMS", ShellFolder(&H2)
+        variables.SetValue "INST", ParentPath(ProgramPath())
+        variables.SetValue "CMDLINE", Command$()
+        variables.SetValue "CRLF", vbCrLf
+    End Sub
+
+    ' The full path of the running executable.
+    Public Function ProgramPath() As String
+        Dim buffer As String = String$(32768, vbNullChar)
+        Dim length As Long = GetModuleFileNameW(0, StrPtr(buffer), Len(buffer))
+        Return Left$(buffer, length)
+    End Function
+
+    Private Function ShellFolder(ByVal folder As Long) As String
+        Dim buffer As String = String$(260, vbNullChar)
+        If SHGetFolderPathW(0, folder, 0, 0, StrPtr(buffer)) <> 0 Then Return ""
+        Return WithoutTrailingBackslash(Left$(buffer, InStr(buffer, vbNullChar) - 1))
+    End Function
+End Module

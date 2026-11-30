@@ -1,0 +1,48 @@
+Module SetupMain
+    ' Setup: runs the compiled script packed into this executable.
+    '
+    '   Setup.exe        runs the script and shows the screens it asks for
+    '   Setup.exe /S     silent: no screens; every question gets its default
+    '
+    ' The process exit code is the script's exit code.
+
+    Private Declare PtrSafe Sub ExitProcess Lib "kernel32" (ByVal exitCode As Long)
+
+    Public Sub Main()
+        Dim exitCode As Long = 2
+        On Error GoTo Failed
+
+        If Not HasPackage() Then
+            If Not IsSilent() Then
+                MsgBox "This Setup program contains no installation script." & vbCrLf & vbCrLf & _
+                       "Build an installer with Ube InstallMaster Studio.", vbExclamation, "Setup"
+            End If
+            ExitProcess 2
+        End If
+
+        Dim script As New InstallScript
+        script.Parse ReadPackageScript()
+
+        Dim runner As New ScriptRunner
+        If IsSilent() Then
+            Set runner.Host = New SilentHost
+        Else
+            Set runner.Host = New DialogHost
+        End If
+        Set runner.Payload = New PackagePayload
+        DefineStandardVariables runner.Variables
+
+        exitCode = runner.Run(script)
+        runner.Host.ShowProgress ""
+        ExitProcess exitCode
+        Exit Sub
+
+    Failed:
+        If Not IsSilent() Then MsgBox "Setup cannot start: " & Err.Description, vbCritical, "Setup"
+        ExitProcess exitCode
+    End Sub
+
+    Private Function IsSilent() As Boolean
+        Return InStr(1, " " & Command$() & " ", " /S ", vbTextCompare) > 0
+    End Function
+End Module

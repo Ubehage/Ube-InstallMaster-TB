@@ -1,0 +1,24 @@
+Module ConsoleOut
+    ' Writes UTF-8 text to standard output. Unlike WriteConsole, this also
+    ' works when the output is redirected to a file or a pipe.
+
+    Private Const StandardOutput As Long = -11
+
+    Private Declare PtrSafe Function GetStdHandle Lib "kernel32" (ByVal which As Long) As LongPtr
+    Private Declare PtrSafe Function WriteFile Lib "kernel32" (ByVal handle As LongPtr, ByVal buffer As LongPtr, ByVal byteCount As Long, ByRef written As Long, ByVal overlapped As LongPtr) As Long
+    Private Declare PtrSafe Function SetConsoleOutputCP Lib "kernel32" (ByVal codePage As Long) As Long
+
+    Private mPrepared As Boolean
+
+    Public Sub PrintLine(Optional ByVal text As String = "")
+        If Not mPrepared Then
+            SetConsoleOutputCP 65001
+            mPrepared = True
+        End If
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = TextToUtf8(text & vbCrLf, byteCount)
+        Dim written As Long
+        WriteFile GetStdHandle(StandardOutput), VarPtr(bytes(0)), byteCount, written, 0
+    End Sub
+End Module

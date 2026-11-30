@@ -1,0 +1,209 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000202")]
+[PredeclaredId]
+Class ItemForm
+    ' The properties dialog for one script line. Its rows are built from the
+    ' action's definition in the catalog, so every action gets a dialog
+    ' without having a form of its own.
+    '
+    ' The form holds one template of each editor as element 0 of a control
+    ' array. Row n of the dialog uses element n, loaded when needed.
+
+    Private Const LabelLeft As Long = 16
+    Private Const EditorLeft As Long = 200
+    Private Const EditorWidth As Long = 360
+    Private Const BrowseWidth As Long = 80
+    Private Const RowHeight As Long = 32
+    Private Const MemoHeight As Long = 86
+    Private Const FirstRowTop As Long = 62
+    Private Const SourceFileFilter As String = "All files|*.*"
+
+    Private mDefinition As ActionDef
+    Private mScriptFolder As String
+    Private mAccepted As Boolean
+
+    ' Shows the dialog for item and stores the answers in it.
+    ' Returns False when the user cancels, leaving item unchanged.
+    Public Function EditItem(ByVal item As ScriptItem, ByVal definition As ActionDef, ByVal scriptFolder As String) As Boolean
+        Set mDefinition = definition
+        mScriptFolder = scriptFolder
+        Me.Caption = definition.Name
+        DescriptionText.Caption = definition.Description
+        BuildRows item
+        mAccepted = False
+        Me.Show vbModal
+        If mAccepted Then StoreRows item
+        EditItem = mAccepted
+        Unload Me
+    End Function
+
+    Private Sub OkButton_Click()
+        Dim field As FieldDef
+        Dim row As Long
+        Dim names As New ScriptVariables
+        For Each field In mDefinition.Fields
+            If field.Required And Len(Trim$(RowValue(row, field))) = 0 Then
+                MsgBox "'" & field.Label & "' is required.", vbExclamation, Me.Caption
+                Exit Sub
+            End If
+            If field.Kind = fkVariable And Len(RowValue(row, field)) > 0 Then
+                If Not names.IsValidName(RowValue(row, field)) Then
+                    MsgBox "'" & RowValue(row, field) & "' is not a valid variable name." & vbCrLf & vbCrLf & _
+                           VariableNameRule & vbCrLf & vbCrLf & _
+                           "To use the variable's value in a text field, write it between % signs, such as %MAINDIR%.", vbExclamation, Me.Caption
+                    Exit Sub
+                End If
+            End If
+            row = row + 1
+        Next
+        mAccepted = True
+        Me.Hide
+    End Sub
+
+    Private Sub CancelButton_Click()
+        Me.Hide
+    End Sub
+
+    Private Sub BrowseButton_Click(Index As Integer)
+        Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the file to install", SourceFileFilter, mScriptFolder)
+        If Len(path) = 0 Then Exit Sub
+        ' A file under the script's folder is stored relative to it, so the
+        ' script and its files can be moved together.
+        Dim prefix As String = WithoutTrailingBackslash(mScriptFolder) & "\"
+        If Len(mScriptFolder) > 0 And StrComp(Left$(path, Len(prefix)), prefix, vbTextCompare) = 0 Then path = Mid$(path, Len(prefix) + 1)
+        FieldText(Index).Text = path
+    End Sub
+
+    ' Lays out one row per field and fills it from the item.
+    Private Sub BuildRows(ByVal item As ScriptItem)
+        Dim top As Long = FirstRowTop
+        Dim row As Long
+        Dim field As FieldDef
+        Dim choices() As String
+        Dim index As Long
+
+        For Each field In mDefinition.Fields
+            If row > 0 Then LoadRowControls row
+
+            FieldLabel(row).Caption = field.Label & ":"
+            FieldLabel(row).Move LabelLeft, top + 4
+            FieldLabel(row).Visible = (field.Kind <> fkFlag)
+
+            Select Case field.Kind
+                Case fkChoice
+                    FieldChoice(row).Clear
+                    choices = field.ChoiceList()
+                    For index = 0 To UBound(choices)
+                        FieldChoice(row).AddItem choices(index)
+                    Next
+                    SelectChoice FieldChoice(row), ItemValue(item, field.Key)
+                    FieldChoice(row).Move EditorLeft, top, EditorWidth
+                    FieldChoice(row).Visible = True
+                    top = top + RowHeight
+
+                Case fkFlag
+                    FieldFlag(row).Caption = field.Label
+                    FieldFlag(row).Value = IIf(ItemFlag(item, field.Key), vbChecked, vbUnchecked)
+                    FieldFlag(row).Move EditorLeft, top, EditorWidth
+                    FieldFlag(row).Visible = True
+                    top = top + RowHeight
+
+                Case fkMultiLine
+                    FieldMemo(row).Text = item.GetLines(field.Key)
+                    FieldMemo(row).Move EditorLeft, top, EditorWidth, MemoHeight
+                    FieldMemo(row).Visible = True
+                    top = top + MemoHeight + 8
+
+                Case Else
+                    FieldText(row).Text = ItemValue(item, field.Key)
+                    If field.Kind = fkSourceFile Then
+                        FieldText(row).Move EditorLeft, top, EditorWidth - BrowseWidth - 6
+                        BrowseButton(row).Move EditorLeft + EditorWidth - BrowseWidth, top - 1, BrowseWidth
+                        BrowseButton(row).Visible = True
+                    Else
+                        FieldText(row).Move EditorLeft, top, EditorWidth
+                    End If
+                    FieldText(row).Visible = True
+                    top = top + RowHeight
+            End Select
+            row = row + 1
+        Next
+
+        top = top + 10
+        OkButton.Move EditorLeft + EditorWidth - 2 * 92 - 8, top
+        CancelButton.Move EditorLeft + EditorWidth - 92, top
+        Dim clientHeight As Long = top + OkButton.Height + 16
+        Me.Height = Me.Height + (clientHeight - Me.ScaleHeight) * Screen.TwipsPerPixelY
+
+        ' Editors are created after the buttons, so set the tab order by hand.
+        Dim order As Long
+        For row = 0 To mDefinition.Fields.Count - 1
+            FieldText(row).TabIndex = order
+            FieldMemo(row).TabIndex = order + 1
+            FieldChoice(row).TabIndex = order + 2
+            FieldFlag(row).TabIndex = order + 3
+            BrowseButton(row).TabIndex = order + 4
+            order = order + 5
+        Next
+        OkButton.TabIndex = order
+        CancelButton.TabIndex = order + 1
+    End Sub
+
+    ' Creates the editors of one more row from the templates in row 0.
+    Private Sub LoadRowControls(ByVal row As Long)
+        Load FieldLabel(row)
+        Load FieldText(row)
+        Load FieldMemo(row)
+        Load FieldFlag(row)
+        Load BrowseButton(row)
+        ' twinBASIC Beta 1046 raises error 380 (Invalid property value) when
+        ' it loads a drop-down-list ComboBox into a control array, although
+        ' the control is created and works. Found 2026-11-30; remove the
+        ' guard when a later twinBASIC no longer needs it.
+        On Error Resume Next
+        Load FieldChoice(row)
+        On Error GoTo 0
+    End Sub
+
+    ' Writes the rows back to the item. A field left at its default is not
+    ' stored, which keeps script files short.
+    Private Sub StoreRows(ByVal item As ScriptItem)
+        Dim field As FieldDef
+        Dim row As Long
+        Dim value As String
+        For Each field In mDefinition.Fields
+            value = RowValue(row, field)
+            ' Removing each field before adding it back writes the fields in
+            ' the catalog's order, whatever order they were edited in.
+            item.RemoveField field.Key
+            If field.Kind = fkMultiLine Then
+                item.SetLines field.Key, value
+            ElseIf value <> field.DefaultValue Then
+                item.AddField field.Key, value
+            End If
+            row = row + 1
+        Next
+    End Sub
+
+    Private Function RowValue(ByVal row As Long, ByVal field As FieldDef) As String
+        Select Case field.Kind
+            Case fkChoice: Return FieldChoice(row).Text
+            Case fkFlag: Return IIf(FieldFlag(row).Value = vbChecked, "Yes", "No")
+            Case fkMultiLine: Return FieldMemo(row).Text
+        End Select
+        Return FieldText(row).Text
+    End Function
+
+    Private Sub SelectChoice(ByVal list As ComboBox, ByVal value As String)
+        Dim index As Long
+        For index = 0 To list.ListCount - 1
+            If StrComp(list.List(index), value, vbTextCompare) = 0 Then
+                list.ListIndex = index
+                Exit Sub
+            End If
+        Next
+        ' A value from a hand-edited script that is not in the list: show it
+        ' rather than silently replacing it.
+        list.AddItem value
+        list.ListIndex = list.ListCount - 1
+    End Sub
+End Class

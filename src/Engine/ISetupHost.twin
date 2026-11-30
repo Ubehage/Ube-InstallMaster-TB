@@ -1,0 +1,28 @@
+Class ISetupHost
+    ' What the interpreter needs from the program that hosts it. Setup shows
+    ' real dialogs; the console runner prints and answers with defaults.
+    ' Implement this interface; the methods here are intentionally empty.
+
+    ' Shows a message and returns the button the user chose: "OK", "Yes",
+    ' "No" or "Cancel". buttons is one of the MessageButtons choices.
+    Public Function ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
+    End Function
+
+    ' Asks for a line of text. value holds the default on entry and the answer
+    ' on return. Returns False when the user cancels.
+    Public Function PromptText(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
+    End Function
+
+    ' Asks for a directory. path holds the default on entry and the choice on
+    ' return. Returns False when the user cancels.
+    Public Function BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
+    End Function
+
+    ' Shows a line of status text. Empty text hides it.
+    Public Sub ShowProgress(ByVal text As String)
+    End Sub
+
+    ' Reports the error that stopped the script.
+    Public Sub ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
+    End Sub
+End Class

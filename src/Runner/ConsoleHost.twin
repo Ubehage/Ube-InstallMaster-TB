@@ -1,0 +1,45 @@
+Class ConsoleHost
+    ' Runs a script without a user: every screen is printed, and every
+    ' question is answered with its default. This makes script runs
+    ' repeatable, which is what tests need.
+
+    Implements ISetupHost
+
+    ' True answers questions with Yes or OK; False with No or Cancel.
+    Public AnswerYes As Boolean
+
+    Private Sub Class_Initialize()
+        AnswerYes = True
+    End Sub
+
+    Private Function ISetupHost_ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
+        Dim answer As String
+        Select Case LCase$(buttons)
+            Case "yes/no", "yes/no/cancel": answer = IIf(AnswerYes, "Yes", "No")
+            Case "ok/cancel": answer = IIf(AnswerYes, "OK", "Cancel")
+            Case Else
+                PrintLine "[Message] " & title & ": " & text
+                Return "OK"
+        End Select
+        PrintLine "[Question] " & title & ": " & text & " -> " & answer
+        Return answer
+    End Function
+
+    Private Function ISetupHost_PromptText(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
+        PrintLine "[Prompt] " & title & ": " & description & " -> " & value
+        Return True
+    End Function
+
+    Private Function ISetupHost_BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
+        PrintLine "[Browse] " & title & ": " & description & " -> " & path
+        Return True
+    End Function
+
+    Private Sub ISetupHost_ShowProgress(ByVal text As String)
+        PrintLine "[Progress] " & text
+    End Sub
+
+    Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
+        PrintLine "[Error] Line " & lineNumber & " (" & lineText & "): " & message
+    End Sub
+End Class

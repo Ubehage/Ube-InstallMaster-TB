@@ -1,0 +1,205 @@
+Class ToolbarView
+    ' A flat toolbar drawn on a PictureBox: each command is an icon with a
+    ' caption, highlighted under the mouse.
+    '
+    ' The icons are glyphs from "Segoe MDL2 Assets", the icon font that ships
+    ' with Windows 10 and 11, so the toolbar needs no image files.
+
+    Public Event CommandClicked(ByVal key As String)
+
+    Private Const IconFont As String = "Segoe MDL2 Assets"
+    Private Const IconSize As Long = 11
+    Private Const BackgroundColor As Long = &HF3F3F3
+    Private Const HoverColor As Long = &HE5E5E5
+    Private Const PressedColor As Long = &HD6D6D6
+    Private Const IconColor As Long = &HB45A00
+    Private Const TextColor As Long = &H202020
+    Private Const DisabledColor As Long = &HA0A0A0
+    Private Const SeparatorColor As Long = &HD0D0D0
+
+    Private Const ButtonPadding As Long = 9
+    Private Const IconGap As Long = 6
+    Private Const ButtonGap As Long = 2
+    Private Const SeparatorWidth As Long = 13
+    Private Const LeftMargin As Long = 8
+    Private Const VerticalMargin As Long = 5
+
+    Private Declare PtrSafe Function SetCapture Lib "user32" (ByVal window As LongPtr) As LongPtr
+    Private Declare PtrSafe Function ReleaseCapture Lib "user32" () As Long
+
+    Private WithEvents mCanvas As PictureBox
+    Private mTextFont As String
+    Private mTextSize As Single
+
+    Private mKeys() As String           ' "" marks a separator
+    Private mCaptions() As String
+    Private mGlyphs() As String
+    Private mTips() As String
+    Private mLeft() As Long
+    Private mWidth() As Long
+    Private mCount As Long
+
+    Private mEnabled As Boolean
+    Private mHover As Long              ' index of the button under the mouse, -1 for none
+    Private mPressed As Long            ' index of the button the mouse went down on, -1 for none
+
+    Public Sub Attach(ByVal canvas As PictureBox)
+        Set mCanvas = canvas
+        mCanvas.AutoRedraw = True
+        mCanvas.ScaleMode = vbPixels
+        mCanvas.BackColor = BackgroundColor
+        mTextFont = mCanvas.FontName
+        mTextSize = mCanvas.FontSize
+        mEnabled = True
+        mHover = -1
+        mPressed = -1
+    End Sub
+
+    ' glyphCode is the character code of the icon in Segoe MDL2 Assets.
+    Public Sub AddButton(ByVal key As String, ByVal caption As String, ByVal glyphCode As Long, ByVal tip As String)
+        AddEntry key, caption, ChrW$(glyphCode), tip
+    End Sub
+
+    Public Sub AddSeparator()
+        AddEntry "", "", "", ""
+    End Sub
+
+    ' Lays the buttons out and draws them. Call once after adding them.
+    Public Sub Layout()
+        Dim x As Long = LeftMargin
+        Dim index As Long
+        For index = 0 To mCount - 1
+            mLeft(index) = x
+            If Len(mKeys(index)) = 0 Then
+                mWidth(index) = SeparatorWidth
+            Else
+                UseIconFont
+                mWidth(index) = ButtonPadding + mCanvas.TextWidth(mGlyphs(index)) + IconGap
+                UseTextFont
+                mWidth(index) = mWidth(index) + mCanvas.TextWidth(mCaptions(index)) + ButtonPadding
+            End If
+            x = x + mWidth(index) + ButtonGap
+        Next
+        Draw
+    End Sub
+
+    Public Property Get Enabled() As Boolean
+        Return mEnabled
+    End Property
+
+    Public Property Let Enabled(ByVal value As Boolean)
+        mEnabled = value
+        mHover = -1
+        mPressed = -1
+        Draw
+    End Property
+
+    Public Sub Resized()
+        If Not mCanvas Is Nothing Then Draw
+    End Sub
+
+    Private Sub AddEntry(ByVal key As String, ByVal caption As String, ByVal glyph As String, ByVal tip As String)
+        ReDim Preserve mKeys(0 To mCount)
+        ReDim Preserve mCaptions(0 To mCount)
+        ReDim Preserve mGlyphs(0 To mCount)
+        ReDim Preserve mTips(0 To mCount)
+        ReDim Preserve mLeft(0 To mCount)
+        ReDim Preserve mWidth(0 To mCount)
+        mKeys(mCount) = key
+        mCaptions(mCount) = caption
+        mGlyphs(mCount) = glyph
+        mTips(mCount) = tip
+        mCount = mCount + 1
+    End Sub
+
+    Private Sub Draw()
+        Dim height As Long = mCanvas.ScaleHeight
+        Dim top As Long = VerticalMargin
+        Dim bottom As Long = height - VerticalMargin - 1
+        mCanvas.Cls
+
+        Dim index As Long
+        Dim x As Long
+        For index = 0 To mCount - 1
+            x = mLeft(index)
+            If Len(mKeys(index)) = 0 Then
+                mCanvas.Line (x + SeparatorWidth \ 2, top + 3)-(x + SeparatorWidth \ 2, bottom - 3), SeparatorColor
+            Else
+                If mEnabled And index = mPressed And index = mHover Then
+                    mCanvas.Line (x, top)-(x + mWidth(index) - 1, bottom), PressedColor, BF
+                ElseIf mEnabled And index = mHover And mPressed < 0 Then
+                    mCanvas.Line (x, top)-(x + mWidth(index) - 1, bottom), HoverColor, BF
+                End If
+
+                UseIconFont
+                mCanvas.ForeColor = IIf(mEnabled, IconColor, DisabledColor)
+                mCanvas.CurrentX = x + ButtonPadding
+                mCanvas.CurrentY = (height - mCanvas.TextHeight(mGlyphs(index))) \ 2 + 1
+                mCanvas.Print mGlyphs(index);
+                Dim textLeft As Long = mCanvas.CurrentX + IconGap
+
+                UseTextFont
+                mCanvas.ForeColor = IIf(mEnabled, TextColor, DisabledColor)
+                mCanvas.CurrentX = textLeft
+                mCanvas.CurrentY = (height - mCanvas.TextHeight(mCaptions(index))) \ 2
+                mCanvas.Print mCaptions(index);
+            End If
+        Next
+        mCanvas.Refresh
+    End Sub
+
+    Private Sub UseIconFont()
+        mCanvas.FontName = IconFont
+        mCanvas.FontSize = IconSize
+    End Sub
+
+    Private Sub UseTextFont()
+        mCanvas.FontName = mTextFont
+        mCanvas.FontSize = mTextSize
+    End Sub
+
+    ' The index of the button at a point, or -1.
+    Private Function ButtonAt(ByVal x As Single, ByVal y As Single) As Long
+        If y < 0 Or y >= mCanvas.ScaleHeight Then Return -1
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If Len(mKeys(index)) > 0 And x >= mLeft(index) And x < mLeft(index) + mWidth(index) Then Return index
+        Next
+        Return -1
+    End Function
+
+    Private Sub mCanvas_MouseMove(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        If Not mEnabled Then Exit Sub
+        Dim index As Long = ButtonAt(X, Y)
+        ' Capturing the mouse is how the toolbar learns that the pointer has
+        ' left it, so the highlight can be removed.
+        If index >= 0 Then
+            SetCapture mCanvas.hWnd
+        ElseIf mPressed < 0 Then
+            ReleaseCapture
+        End If
+        If index = mHover Then Exit Sub
+        mHover = index
+        If index >= 0 Then mCanvas.ToolTipText = mTips(index) Else mCanvas.ToolTipText = ""
+        Draw
+    End Sub
+
+    Private Sub mCanvas_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        If Not mEnabled Or Button <> vbLeftButton Then Exit Sub
+        mPressed = ButtonAt(X, Y)
+        mHover = mPressed
+        Draw
+    End Sub
+
+    Private Sub mCanvas_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        If Button <> vbLeftButton Then Exit Sub
+        Dim released As Long = ButtonAt(X, Y)
+        Dim clicked As Long = -1
+        If mEnabled And released >= 0 And released = mPressed Then clicked = released
+        mPressed = -1
+        mHover = released
+        If released < 0 Then ReleaseCapture
+        Draw
+        If clicked >= 0 Then RaiseEvent CommandClicked(mKeys(clicked))
+    End Sub
+End Class

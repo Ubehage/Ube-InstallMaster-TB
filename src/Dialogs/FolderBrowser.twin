@@ -1,0 +1,54 @@
+Module FolderBrowser
+    ' The Windows "Browse for folder" dialog.
+
+    Private Const ReturnOnlyFileSystemDirectories As Long = &H1
+    Private Const EditBox As Long = &H10
+    Private Const NewDialogStyle As Long = &H40
+    Private Const MessageInitialized As Long = 1
+    Private Const SetSelection As Long = &H467      ' BFFM_SETSELECTIONW
+
+    Private Type BrowseInfo
+        Owner As LongPtr
+        Root As LongPtr
+        DisplayName As LongPtr
+        Title As LongPtr
+        Flags As Long
+        Callback As LongPtr
+        CallbackData As LongPtr
+        Image As Long
+    End Type
+
+    Private Declare PtrSafe Function SHBrowseForFolderW Lib "shell32" (ByRef info As BrowseInfo) As LongPtr
+    Private Declare PtrSafe Function SHGetPathFromIDListW Lib "shell32" (ByVal idList As LongPtr, ByVal path As LongPtr) As Long
+    Private Declare PtrSafe Sub CoTaskMemFree Lib "ole32" (ByVal memory As LongPtr)
+    Private Declare PtrSafe Function SendMessageW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+
+    ' path holds the directory to start in on entry and the chosen directory
+    ' on return. Returns False when the user cancels.
+    Public Function BrowseForFolder(ByVal prompt As String, ByRef path As String) As Boolean
+        Dim displayName As String = String$(260, vbNullChar)
+        Dim startIn As String = path
+        Dim info As BrowseInfo
+        info.DisplayName = StrPtr(displayName)
+        info.Title = StrPtr(prompt)
+        info.Flags = ReturnOnlyFileSystemDirectories Or EditBox Or NewDialogStyle
+        info.Callback = AddressOf BrowseCallback
+        info.CallbackData = StrPtr(startIn)
+
+        Dim idList As LongPtr = SHBrowseForFolderW(info)
+        If idList = 0 Then Return False
+
+        Dim chosen As String = String$(32768, vbNullChar)
+        Dim resolved As Long = SHGetPathFromIDListW(idList, StrPtr(chosen))
+        CoTaskMemFree idList
+        If resolved = 0 Then Return False
+        path = Left$(chosen, InStr(chosen, vbNullChar) - 1)
+        Return True
+    End Function
+
+    ' Selects the starting directory once the dialog exists.
+    Private Function BrowseCallback(ByVal window As LongPtr, ByVal message As Long, ByVal lParam As LongPtr, ByVal data As LongPtr) As Long
+        If message = MessageInitialized And data <> 0 Then SendMessageW window, SetSelection, 1, data
+        Return 0
+    End Function
+End Module

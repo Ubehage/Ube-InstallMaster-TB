@@ -1,0 +1,75 @@
+[
+	{
+		"BorderStyle": "vbFixedDialog",
+		"Caption": "Setup",
+		"FontName": "Segoe UI",
+		"FontSize": 9,
+		"FormDesignerId": "{7C1D4E90-2B63-4F18-A5D2-000000000101}",
+		"Height": 190,
+		"MaxButton": false,
+		"MinButton": false,
+		"Name": "PromptForm",
+		"ShowInTaskbar": true,
+		"StartUpPosition": "vbStartUpScreen",
+		"Width": 460,
+		"_children": [
+			{
+				"Caption": "",
+				"FontName": "Segoe UI",
+				"FontSize": 9,
+				"Height": 48,
+				"Left": 16,
+				"Name": "DescriptionText",
+				"TabIndex": 0,
+				"Top": 14,
+				"Width": 412,
+				"WordWrap": true,
+				"_className": "Label",
+				"_clsid": "{33AD4ED8-6699-11CF-B70C-00AA0060D393}"
+			},
+			{
+				"FontName": "Segoe UI",
+				"FontSize": 9,
+				"Height": 24,
+				"Left": 16,
+				"Name": "ValueText",
+				"TabIndex": 1,
+				"Text": "",
+				"Top": 68,
+				"Width": 412,
+				"_className": "TextBox",
+				"_clsid": "{33AD4EE0-6699-11CF-B70C-00AA0060D393}"
+			},
+			{
+				"Caption": "OK",
+				"Default": true,
+				"FontName": "Segoe UI",
+				"FontSize": 9,
+				"Height": 28,
+				"Left": 242,
+				"Name": "OkButton",
+				"TabIndex": 2,
+				"Top": 108,
+				"Width": 88,
+				"_className": "CommandButton",
+				"_clsid": "{33AD4EF0-6699-11CF-B70C-00AA0060D393}"
+			},
+			{
+				"Cancel": true,
+				"Caption": "Cancel",
+				"FontName": "Segoe UI",
+				"FontSize": 9,
+				"Height": 28,
+				"Left": 340,
+				"Name": "CancelButton",
+				"TabIndex": 3,
+				"Top": 108,
+				"Width": 88,
+				"_className": "CommandButton",
+				"_clsid": "{33AD4EF0-6699-11CF-B70C-00AA0060D393}"
+			}
+		],
+		"_className": "Form",
+		"_clsid": "{33AD4F38-6699-11CF-B70C-00AA0060D393}"
+	}
+]

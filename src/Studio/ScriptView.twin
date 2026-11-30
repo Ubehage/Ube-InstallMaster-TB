@@ -1,0 +1,344 @@
+Class ScriptView
+    ' The script listing: one row per script line, drawn on a PictureBox.
+    '
+    ' Each row shows its line number in a gutter, block indentation with
+    ' guide lines, and the line's summary with remarks, flow keywords and
+    ' %VARIABLES% in their own colours. An empty row follows the last line;
+    ' selecting it inserts at the end of the script.
+    '
+    ' Only the rows on screen are drawn, so the size of the script does not
+    ' affect how fast the view scrolls or repaints.
+
+    ' The user asked to edit the selected line (double-click).
+    Public Event LineActivated()
+    ' A key the view does not use for navigation.
+    Public Event KeyPressed(ByVal keyCode As Integer, ByVal shift As Integer)
+
+    Private Enum RowKind
+        rkAction
+        rkRemark
+        rkFlow
+        rkUnknown
+    End Enum
+
+    Private Const BackgroundColor As Long = &HFFFFFF
+    Private Const GutterColor As Long = &HF9F7F6
+    Private Const GutterTextColor As Long = &HA09890
+    Private Const GuideColor As Long = &HE6E2DE
+    Private Const TextColor As Long = &H202020
+    Private Const RemarkColor As Long = &H3C8C28
+    Private Const KeywordColor As Long = &HC85A00
+    Private Const VariableColor As Long = &HA03C8C
+    Private Const UnknownColor As Long = &H2020C8
+    Private Const ErrorColor As Long = &H3030E0
+    Private Const SelectionColor As Long = &HF7E4CC
+    Private Const InactiveSelectionColor As Long = &HEDEAE8
+
+    Private Const RowPadding As Long = 6
+    Private Const WheelRows As Long = 3
+
+    Private WithEvents mCanvas As PictureBox
+    Private WithEvents mScroll As VScrollBar
+
+    Private mText() As String
+    Private mDepth() As Long
+    Private mKind() As RowKind
+    Private mHasError() As Boolean
+    Private mRowCount As Long           ' script lines plus the empty last row
+    Private mTopRow As Long             ' first row on screen, from 0
+    Private mSelectedRow As Long        ' from 0
+    Private mRowHeight As Long
+    Private mGutterWidth As Long
+    Private mIndentWidth As Long
+    Private mFocused As Boolean
+    Private mSyncingScroll As Boolean
+
+    Public Sub Attach(ByVal canvas As PictureBox, ByVal scroll As VScrollBar)
+        Set mCanvas = canvas
+        Set mScroll = scroll
+        mCanvas.AutoRedraw = True
+        mCanvas.ScaleMode = vbPixels
+        mCanvas.BackColor = BackgroundColor
+        mRowHeight = mCanvas.TextHeight("Ag") + RowPadding
+        mIndentWidth = mCanvas.TextWidth("0000")
+        mRowCount = 1
+        ReDim mText(0 To 0)
+        ReDim mDepth(0 To 0)
+        ReDim mKind(0 To 0)
+        ReDim mHasError(0 To 0)
+    End Sub
+
+    ' Lists the script and selects a line. The scroll position is kept when
+    ' the selected line is still on screen.
+    Public Sub ShowScript(ByVal script As InstallScript, ByVal selectLine As Long)
+        Dim layout As New ScriptLayout
+        layout.Analyze script
+        mRowCount = script.Count + 1
+        ReDim mText(0 To mRowCount - 1)
+        ReDim mDepth(0 To mRowCount - 1)
+        ReDim mKind(0 To mRowCount - 1)
+        ReDim mHasError(0 To mRowCount - 1)
+
+        Dim line As Long
+        Dim item As ScriptItem
+        For line = 1 To script.Count
+            Set item = script.Item(line)
+            mText(line - 1) = DescribeItem(item)
+            mDepth(line - 1) = layout.Depth(line)
+            If FindAction(item.Action) Is Nothing Then
+                mKind(line - 1) = rkUnknown
+            ElseIf StrComp(item.Action, "Remark", vbTextCompare) = 0 Then
+                mKind(line - 1) = rkRemark
+            ElseIf layout.Role(line) <> brNone And InStr(mText(line - 1), "(start block)") = 0 Then
+                mKind(line - 1) = rkFlow
+            End If
+        Next
+
+        mGutterWidth = mCanvas.TextWidth(String$(Len(CStr(mRowCount)) + 1, "0")) + 22
+        If mTopRow > mRowCount - 1 Then mTopRow = 0
+        SelectedLine = selectLine
+    End Sub
+
+    ' Marks the given script lines as having errors. Nothing clears the marks.
+    Public Sub MarkErrors(ByVal lines As Collection)
+        Dim line As Variant
+        For Each line In lines
+            If CLng(line) >= 1 And CLng(line) <= mRowCount Then mHasError(CLng(line) - 1) = True
+        Next
+        Draw
+    End Sub
+
+    ' The selected script line, from 1. One past the last line means the
+    ' empty row at the end.
+    Public Property Get SelectedLine() As Long
+        Return mSelectedRow + 1
+    End Property
+
+    Public Property Let SelectedLine(ByVal line As Long)
+        If line < 1 Then line = 1
+        If line > mRowCount Then line = mRowCount
+        mSelectedRow = line - 1
+        ScrollIntoView
+        SyncScrollBar
+        Draw
+    End Property
+
+    ' Call after the canvas has been moved or resized.
+    Public Sub Resized()
+        If mCanvas Is Nothing Then Exit Sub
+        SyncScrollBar
+        Draw
+    End Sub
+
+    Public Sub TakeFocus()
+        On Error Resume Next    ' a disabled or hidden window cannot take focus
+        mCanvas.SetFocus
+    End Sub
+
+    ' ------------------------------------------------------------ drawing
+
+    Private Sub Draw()
+        If mCanvas Is Nothing Then Exit Sub
+        Dim width As Long = mCanvas.ScaleWidth
+        Dim height As Long = mCanvas.ScaleHeight
+        mCanvas.Cls
+        mCanvas.Line (0, 0)-(mGutterWidth - 1, height), GutterColor, BF
+
+        Dim row As Long
+        Dim y As Long
+        For row = mTopRow To mRowCount - 1
+            y = (row - mTopRow) * mRowHeight
+            If y > height Then Exit For
+            If row = mSelectedRow Then
+                mCanvas.Line (mGutterWidth, y)-(width, y + mRowHeight - 1), IIf(mFocused, SelectionColor, InactiveSelectionColor), BF
+            End If
+            If row < mRowCount - 1 Then DrawRow row, y
+        Next
+        mCanvas.Refresh
+    End Sub
+
+    Private Sub DrawRow(ByVal row As Long, ByVal y As Long)
+        Dim textY As Long = y + RowPadding \ 2
+        Dim number As String = CStr(row + 1)
+        PrintAt mGutterWidth - 10 - mCanvas.TextWidth(number), textY, number, GutterTextColor
+        If mHasError(row) Then
+            mCanvas.FillStyle = vbFSSolid
+            mCanvas.FillColor = ErrorColor
+            mCanvas.Circle (8, y + mRowHeight \ 2), 3, ErrorColor
+            mCanvas.FillStyle = vbFSTransparent
+        End If
+
+        Dim x As Long = mGutterWidth + 10
+        Dim level As Long
+        For level = 1 To mDepth(row)
+            mCanvas.Line (x + 3, y)-(x + 3, y + mRowHeight), GuideColor
+            x = x + mIndentWidth
+        Next
+
+        Select Case mKind(row)
+            Case rkRemark
+                PrintAt x, textY, mText(row), RemarkColor
+            Case rkUnknown
+                PrintAt x, textY, mText(row), UnknownColor
+            Case rkFlow
+                DrawFlowRow x, textY, mText(row)
+            Case Else
+                PrintWithVariables x, textY, mText(row)
+        End Select
+    End Sub
+
+    ' "If NAME Equals "x" then": the first word and a closing "then" or "loop"
+    ' are keywords; the condition between them is ordinary text.
+    Private Sub DrawFlowRow(ByVal x As Long, ByVal y As Long, ByVal text As String)
+        Dim keyword As String = text
+        Dim rest As String
+        Dim closing As String
+        Dim gap As Long = InStr(text, " ")
+        If gap > 0 Then
+            keyword = Left$(text, gap - 1)
+            rest = Mid$(text, gap)
+            If Right$(rest, 5) = " then" Or Right$(rest, 5) = " loop" Then
+                closing = Right$(rest, 4)
+                rest = Left$(rest, Len(rest) - 4)
+            End If
+        End If
+        x = PrintAt(x, y, keyword, KeywordColor)
+        x = PrintWithVariables(x, y, rest)
+        PrintAt x, y, closing, KeywordColor
+    End Sub
+
+    ' Prints text with each %NAME% reference in the variable colour.
+    ' Returns the x position after the text.
+    Private Function PrintWithVariables(ByVal x As Long, ByVal y As Long, ByVal text As String) As Long
+        Dim position As Long = 1
+        Dim start As Long = InStr(text, "%")
+        Dim finish As Long
+        Do While start > 0
+            finish = InStr(start + 1, text, "%")
+            If finish = 0 Then Exit Do
+            If IsVariableName(Mid$(text, start + 1, finish - start - 1)) Then
+                x = PrintAt(x, y, Mid$(text, position, start - position), TextColor)
+                x = PrintAt(x, y, Mid$(text, start, finish - start + 1), VariableColor)
+                position = finish + 1
+                start = InStr(position, text, "%")
+            Else
+                start = finish
+            End If
+        Loop
+        Return PrintAt(x, y, Mid$(text, position), TextColor)
+    End Function
+
+    Private Function IsVariableName(ByVal name As String) As Boolean
+        If Len(name) = 0 Then Return False
+        Dim index As Long
+        For index = 1 To Len(name)
+            Select Case AscW(Mid$(name, index, 1))
+                Case 48 To 57, 65 To 90, 97 To 122, 95
+                Case Else
+                    Return False
+            End Select
+        Next
+        Return True
+    End Function
+
+    Private Function PrintAt(ByVal x As Long, ByVal y As Long, ByVal text As String, ByVal color As Long) As Long
+        If Len(text) = 0 Then Return x
+        mCanvas.CurrentX = x
+        mCanvas.CurrentY = y
+        mCanvas.ForeColor = color
+        mCanvas.Print text;
+        Return mCanvas.CurrentX
+    End Function
+
+    ' ------------------------------------------------------------ scrolling
+
+    ' The number of rows that fit on screen completely.
+    Private Function VisibleRows() As Long
+        Dim rows As Long = mCanvas.ScaleHeight \ mRowHeight
+        If rows < 1 Then rows = 1
+        Return rows
+    End Function
+
+    Private Function LastTopRow() As Long
+        Dim last As Long = mRowCount - VisibleRows()
+        If last < 0 Then last = 0
+        Return last
+    End Function
+
+    Private Sub ScrollIntoView()
+        If mSelectedRow < mTopRow Then mTopRow = mSelectedRow
+        If mSelectedRow > mTopRow + VisibleRows() - 1 Then mTopRow = mSelectedRow - VisibleRows() + 1
+        If mTopRow > LastTopRow() Then mTopRow = LastTopRow()
+    End Sub
+
+    Private Sub ScrollTo(ByVal topRow As Long)
+        If topRow > LastTopRow() Then topRow = LastTopRow()
+        If topRow < 0 Then topRow = 0
+        If topRow = mTopRow Then Exit Sub
+        mTopRow = topRow
+        SyncScrollBar
+        Draw
+    End Sub
+
+    Private Sub SyncScrollBar()
+        mSyncingScroll = True
+        Dim last As Long = LastTopRow()
+        If mTopRow > last Then mTopRow = last
+        mScroll.Enabled = (last > 0)
+        If last > 0 Then
+            mScroll.Max = last
+            mScroll.LargeChange = VisibleRows()
+            mScroll.Value = mTopRow
+        End If
+        mSyncingScroll = False
+    End Sub
+
+    Private Sub mScroll_Change()
+        If Not mSyncingScroll Then ScrollTo mScroll.Value
+    End Sub
+
+    Private Sub mScroll_Scroll()
+        If Not mSyncingScroll Then ScrollTo mScroll.Value
+    End Sub
+
+    Private Sub mCanvas_MouseWheel(ByVal Delta As Integer, ByVal Horizontal As Boolean)
+        If Not Horizontal Then ScrollTo mTopRow - Sgn(Delta) * WheelRows
+    End Sub
+
+    ' ------------------------------------------------------------ mouse and keyboard
+
+    Private Sub mCanvas_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        TakeFocus
+        Dim row As Long = mTopRow + CLng(Y) \ mRowHeight
+        If row > mRowCount - 1 Then row = mRowCount - 1
+        SelectedLine = row + 1
+    End Sub
+
+    Private Sub mCanvas_DblClick()
+        RaiseEvent LineActivated()
+    End Sub
+
+    Private Sub mCanvas_KeyDown(KeyCode As Integer, Shift As Integer)
+        If Shift = 0 Then
+            Select Case KeyCode
+                Case vbKeyUp: SelectedLine = SelectedLine - 1: Exit Sub
+                Case vbKeyDown: SelectedLine = SelectedLine + 1: Exit Sub
+                Case vbKeyPageUp: SelectedLine = SelectedLine - VisibleRows(): Exit Sub
+                Case vbKeyPageDown: SelectedLine = SelectedLine + VisibleRows(): Exit Sub
+                Case vbKeyHome: SelectedLine = 1: Exit Sub
+                Case vbKeyEnd: SelectedLine = mRowCount: Exit Sub
+            End Select
+        End If
+        RaiseEvent KeyPressed(KeyCode, Shift)
+    End Sub
+
+    Private Sub mCanvas_GotFocus()
+        mFocused = True
+        Draw
+    End Sub
+
+    Private Sub mCanvas_LostFocus()
+        mFocused = False
+        Draw
+    End Sub
+End Class

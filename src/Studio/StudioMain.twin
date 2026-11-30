@@ -1,0 +1,11 @@
+Module StudioMain
+    ' Ube InstallMaster Studio: the Script Editor.
+    ' A script named on the command line is opened at start.
+
+    Public Sub Main()
+        Dim path As String = Trim$(Command$())
+        If Len(path) > 1 And Left$(path, 1) = """" And Right$(path, 1) = """" Then path = Mid$(path, 2, Len(path) - 2)
+        MainForm.Show
+        If Len(path) > 0 Then MainForm.OpenScript path
+    End Sub
+End Module

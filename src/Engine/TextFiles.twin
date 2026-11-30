@@ -1,0 +1,145 @@
+Module TextFiles
+    ' Reading and writing whole files, and UTF-8 text conversion.
+
+    Private Const Utf8CodePage As Long = 65001
+
+    Private Declare PtrSafe Function MultiByteToWideChar Lib "kernel32" (ByVal codePage As Long, ByVal flags As Long, ByVal source As LongPtr, ByVal sourceBytes As Long, ByVal target As LongPtr, ByVal targetChars As Long) As Long
+    Private Declare PtrSafe Function WideCharToMultiByte Lib "kernel32" (ByVal codePage As Long, ByVal flags As Long, ByVal source As LongPtr, ByVal sourceChars As Long, ByVal target As LongPtr, ByVal targetBytes As Long, ByVal defaultChar As LongPtr, ByVal usedDefault As LongPtr) As Long
+
+    ' Returns the file's bytes. byteCount receives the length; the array always
+    ' has at least one element so callers can take its address.
+    Public Function ReadFileBytes(ByVal path As String, ByRef byteCount As Long) As Byte()
+        Dim bytes() As Byte
+        Dim fileNumber As Integer = FreeFile
+        Open path For Binary Access Read As #fileNumber
+        byteCount = CLng(LOF(fileNumber))
+        If byteCount > 0 Then
+            ReDim bytes(0 To byteCount - 1)
+            Get #fileNumber, , bytes
+        Else
+            ReDim bytes(0 To 0)
+        End If
+        Close #fileNumber
+        Return bytes
+    End Function
+
+    Public Sub WriteFileBytes(ByVal path As String, ByRef bytes() As Byte, ByVal byteCount As Long)
+        If FileExists(path) Then Kill path
+        Dim fileNumber As Integer = FreeFile
+        Open path For Binary Access Write As #fileNumber
+        If byteCount > 0 Then
+            If UBound(bytes) = byteCount - 1 Then
+                Put #fileNumber, , bytes
+            Else
+                Dim exact() As Byte
+                exact = bytes
+                ReDim Preserve exact(0 To byteCount - 1)
+                Put #fileNumber, , exact
+            End If
+        End If
+        Close #fileNumber
+    End Sub
+
+    Public Function Utf8ToText(ByRef bytes() As Byte, ByVal byteCount As Long) As String
+        Dim start As Long
+        If byteCount >= 3 Then
+            If bytes(0) = &HEF And bytes(1) = &HBB And bytes(2) = &HBF Then start = 3
+        End If
+        Dim remaining As Long = byteCount - start
+        If remaining <= 0 Then Return ""
+        Dim charCount As Long = MultiByteToWideChar(Utf8CodePage, 0, VarPtr(bytes(start)), remaining, 0, 0)
+        If charCount <= 0 Then Return ""
+        Dim text As String = String$(charCount, vbNullChar)
+        MultiByteToWideChar Utf8CodePage, 0, VarPtr(bytes(start)), remaining, StrPtr(text), charCount
+        Return text
+    End Function
+
+    Public Function TextToUtf8(ByVal text As String, ByRef byteCount As Long) As Byte()
+        Dim bytes() As Byte
+        byteCount = 0
+        If Len(text) > 0 Then
+            byteCount = WideCharToMultiByte(Utf8CodePage, 0, StrPtr(text), Len(text), 0, 0, 0, 0)
+        End If
+        If byteCount <= 0 Then
+            byteCount = 0
+            ReDim bytes(0 To 0)
+            Return bytes
+        End If
+        ReDim bytes(0 To byteCount - 1)
+        WideCharToMultiByte Utf8CodePage, 0, StrPtr(text), Len(text), VarPtr(bytes(0)), byteCount, 0, 0
+        Return bytes
+    End Function
+
+    Public Function ReadTextFile(ByVal path As String) As String
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = ReadFileBytes(path, byteCount)
+        Return Utf8ToText(bytes, byteCount)
+    End Function
+
+    Public Sub WriteTextFile(ByVal path As String, ByVal text As String)
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = TextToUtf8(text, byteCount)
+        WriteFileBytes path, bytes, byteCount
+    End Sub
+
+    Public Function FileExists(ByVal path As String) As Boolean
+        If Len(path) = 0 Then Return False
+        On Error GoTo Missing
+        Dim attributes As Long = GetAttr(path)
+        Return (attributes And vbDirectory) = 0
+    Missing:
+        Return False
+    End Function
+
+    Public Function DirectoryExists(ByVal path As String) As Boolean
+        If Len(path) = 0 Then Return False
+        On Error GoTo Missing
+        Dim attributes As Long = GetAttr(path)
+        Return (attributes And vbDirectory) <> 0
+    Missing:
+        Return False
+    End Function
+
+    ' "C:\a\b.txt" gives "C:\a". A path without a backslash gives "".
+    Public Function ParentPath(ByVal path As String) As String
+        Dim position As Long = InStrRev(path, "\")
+        If position <= 1 Then Return ""
+        Return Left$(path, position - 1)
+    End Function
+
+    Public Function FileNamePart(ByVal path As String) As String
+        Return Mid$(path, InStrRev(path, "\") + 1)
+    End Function
+
+    Public Function WithoutTrailingBackslash(ByVal path As String) As String
+        Do While Len(path) > 3 And Right$(path, 1) = "\"
+            path = Left$(path, Len(path) - 1)
+        Loop
+        Return path
+    End Function
+
+    Public Function IsAbsolutePath(ByVal path As String) As Boolean
+        If Left$(path, 2) = "\\" Then Return True
+        Return Mid$(path, 2, 1) = ":"
+    End Function
+
+    ' "1 file", "3 files": a count with its noun in the right number.
+    Public Function CountOf(ByVal count As Long, ByVal noun As String) As String
+        If count = 1 Then Return "1 " & noun
+        Return count & " " & noun & "s"
+    End Function
+
+    ' Creates the directory and any missing parents.
+    Public Sub EnsureDirectory(ByVal path As String)
+        path = WithoutTrailingBackslash(path)
+        If Len(path) = 0 Then Exit Sub
+        If DirectoryExists(path) Then Exit Sub
+        Dim parent As String = ParentPath(path)
+        If Len(parent) > 0 And parent <> path Then
+            If Right$(parent, 1) <> ":" Then EnsureDirectory parent
+        End If
+        MkDir path
+    End Sub
+End Module

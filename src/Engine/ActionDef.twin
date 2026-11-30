@@ -1,0 +1,53 @@
+Class ActionDef
+    ' The definition of one script action: what the palette, the properties
+    ' dialog and the script listing need to know about it.
+
+    Public Name As String
+    Public Category As String
+    Public Description As String
+    Public Role As BlockRole
+
+    ' The script-listing line. {Key} is replaced by that field's value.
+    Public Summary As String
+
+    ' Added to the script-listing line when the action's optional "Variable"
+    ' field is filled in, for example "answer into {Variable}".
+    Public ResultNote As String
+
+    ' Set when one of the action's fields can make it open a block.
+    ' The action opens a block when BlockField holds BlockValue.
+    Public BlockField As String
+    Public BlockValue As String
+
+    Private mFields As Collection
+
+    Private Sub Class_Initialize()
+        Set mFields = New Collection
+    End Sub
+
+    Public Property Get Fields() As Collection
+        Return mFields
+    End Property
+
+    Public Function AddField(ByVal key As String, ByVal label As String, ByVal kind As FieldKind, Optional ByVal defaultValue As String = "", Optional ByVal choices As String = "", Optional ByVal required As Boolean = False) As FieldDef
+        Dim field As New FieldDef
+        field.Key = key
+        field.Label = label
+        field.Kind = kind
+        field.DefaultValue = defaultValue
+        field.Choices = choices
+        field.Required = required
+        If kind = fkChoice And Len(defaultValue) = 0 Then field.DefaultValue = field.ChoiceList()(0)
+        If kind = fkFlag And Len(defaultValue) = 0 Then field.DefaultValue = "No"
+        mFields.Add field, UCase$(key)
+        Return field
+    End Function
+
+    ' The definition of the field stored under key, or Nothing.
+    Public Function FindField(ByVal key As String) As FieldDef
+        On Error GoTo Missing
+        Return mFields(UCase$(key))
+    Missing:
+        Return Nothing
+    End Function
+End Class

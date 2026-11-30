@@ -1,0 +1,120 @@
+Class ScriptLayout
+    ' The block structure of a script: which Else and End belong to which
+    ' opener, and how deep each line is indented. The interpreter uses it to
+    ' jump, Studio uses it to indent the listing, and the compiler uses it to
+    ' report unbalanced blocks.
+    '
+    ' All line indexes run from 1 to the script's Count.
+
+    Public ErrorLine As Long        ' 0 when the structure is sound
+    Public ErrorText As String
+
+    Private mRole() As Long
+    Private mNextBranch() As Long   ' from an opener, ElseIf or Else to the next ElseIf, Else or End of its block
+    Private mBlockEnd() As Long     ' from an opener, ElseIf or Else to the End of its block
+    Private mOpener() As Long       ' from an ElseIf, Else or End to the line that opened its block
+    Private mDepth() As Long
+
+    Public Property Get IsValid() As Boolean
+        Return ErrorLine = 0
+    End Property
+
+    Public Function Role(ByVal index As Long) As BlockRole
+        Return mRole(index)
+    End Function
+
+    Public Function NextBranch(ByVal index As Long) As Long
+        Return mNextBranch(index)
+    End Function
+
+    Public Function BlockEnd(ByVal index As Long) As Long
+        Return mBlockEnd(index)
+    End Function
+
+    Public Function Opener(ByVal index As Long) As Long
+        Return mOpener(index)
+    End Function
+
+    Public Function Depth(ByVal index As Long) As Long
+        Return mDepth(index)
+    End Function
+
+    Public Sub Analyze(ByVal script As InstallScript)
+        Dim count As Long = script.Count
+        ErrorLine = 0
+        ErrorText = ""
+        ReDim mRole(0 To count)
+        ReDim mNextBranch(0 To count)
+        ReDim mBlockEnd(0 To count)
+        ReDim mOpener(0 To count)
+        ReDim mDepth(0 To count)
+
+        ' One entry per block that is open at the current line.
+        Dim openLine() As Long          ' the line that opened the block
+        Dim lastBranch() As Long        ' the latest opener, ElseIf or Else in it
+        Dim hasElse() As Boolean
+        ReDim openLine(0 To count)
+        ReDim lastBranch(0 To count)
+        ReDim hasElse(0 To count)
+        Dim openCount As Long
+
+        Dim index As Long
+        Dim lineRole As BlockRole
+        Dim walk As Long
+        For index = 1 To count
+            lineRole = ItemRole(script.Item(index))
+            mDepth(index) = openCount
+            Select Case lineRole
+                Case brOpen, brLoop
+                    openCount = openCount + 1
+                    openLine(openCount) = index
+                    lastBranch(openCount) = index
+                    hasElse(openCount) = False
+
+                Case brElseIf, brElse
+                    If openCount = 0 Then
+                        Fail index, script.Item(index).Action & " is not inside an If block."
+                        lineRole = brNone
+                    ElseIf mRole(openLine(openCount)) = brLoop Then
+                        Fail index, script.Item(index).Action & " cannot be used inside a While block."
+                        lineRole = brNone
+                    ElseIf hasElse(openCount) Then
+                        Fail index, script.Item(index).Action & " cannot follow the Else Statement of the same block."
+                        lineRole = brNone
+                    Else
+                        mDepth(index) = openCount - 1
+                        mNextBranch(lastBranch(openCount)) = index
+                        lastBranch(openCount) = index
+                        mOpener(index) = openLine(openCount)
+                        If lineRole = brElse Then hasElse(openCount) = True
+                    End If
+
+                Case brClose
+                    If openCount = 0 Then
+                        Fail index, "End Statement has no block to close."
+                        lineRole = brNone
+                    Else
+                        mDepth(index) = openCount - 1
+                        mNextBranch(lastBranch(openCount)) = index
+                        mOpener(index) = openLine(openCount)
+                        walk = openLine(openCount)
+                        Do While walk <> index
+                            mBlockEnd(walk) = index
+                            walk = mNextBranch(walk)
+                        Loop
+                        openCount = openCount - 1
+                    End If
+            End Select
+            mRole(index) = lineRole
+        Next
+
+        If openCount > 0 Then Fail openLine(openCount), script.Item(openLine(openCount)).Action & " has no matching End Statement."
+    End Sub
+
+    ' Only the first problem is kept; later ones are usually its consequences.
+    Private Sub Fail(ByVal index As Long, ByVal message As String)
+        If ErrorLine <> 0 Then Exit Sub
+        ErrorLine = index
+        ErrorText = message
+    End Sub
+End Class

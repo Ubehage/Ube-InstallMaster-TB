@@ -1,0 +1,127 @@
+Class ScriptCompiler
+    ' Checks a script and prepares it for packaging.
+    '
+    ' Compile validates every line against the action catalog, and produces
+    ' the compiled script: a copy in which each Install File(s) source is
+    ' replaced by a reference to the packed file, such as "#1000".
+
+    Private mErrors As Collection
+    Private mErrorLines As Collection
+    Private mPayloadFiles As Collection
+    Private mCompiled As InstallScript
+
+    Private Sub Class_Initialize()
+        ClearResults
+    End Sub
+
+    ' One message per problem found, each starting with "Line n:".
+    Public Property Get Errors() As Collection
+        Return mErrors
+    End Property
+
+    ' The script line of each entry in Errors.
+    Public Property Get ErrorLines() As Collection
+        Return mErrorLines
+    End Property
+
+    ' Full paths of the files to pack, in resource order.
+    Public Property Get PayloadFiles() As Collection
+        Return mPayloadFiles
+    End Property
+
+    Public Property Get CompiledScript() As InstallScript
+        Return mCompiled
+    End Property
+
+    ' scriptFolder is the directory that relative source paths start from.
+    ' Returns True when the script has no errors.
+    Public Function Compile(ByVal script As InstallScript, ByVal scriptFolder As String) As Boolean
+        ClearResults
+        Dim layout As New ScriptLayout
+        layout.Analyze script
+        If Not layout.IsValid Then AddError layout.ErrorLine, layout.ErrorText
+
+        Dim line As Long
+        Dim item As ScriptItem
+        Dim definition As ActionDef
+        For line = 1 To script.Count
+            Set item = script.Item(line).Clone()
+            Set definition = FindAction(item.Action)
+            If definition Is Nothing Then
+                AddError line, "Unknown action '" & item.Action & "'."
+            Else
+                CheckFields line, item, definition
+                If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 Then PackSource line, item, scriptFolder
+            End If
+            mCompiled.Append item
+        Next
+        Return mErrors.Count = 0
+    End Function
+
+    ' Resolves a source path the way Compile does.
+    Public Function ResolveSource(ByVal source As String, ByVal scriptFolder As String) As String
+        If IsAbsolutePath(source) Then Return source
+        Return WithoutTrailingBackslash(scriptFolder) & "\" & source
+    End Function
+
+    Private Sub ClearResults()
+        Set mErrors = New Collection
+        Set mErrorLines = New Collection
+        Set mPayloadFiles = New Collection
+        Set mCompiled = New InstallScript
+    End Sub
+
+    Private Sub CheckFields(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
+        Dim field As FieldDef
+        Dim value As String
+        Dim variables As New ScriptVariables
+        For Each field In definition.Fields
+            value = ItemValue(item, field.Key)
+            If field.Required And Len(Trim$(value)) = 0 Then
+                AddError line, definition.Name & ": '" & field.Label & "' is required."
+            ElseIf field.Kind = fkChoice Then
+                If InStr(1, "|" & field.Choices & "|", "|" & value & "|", vbTextCompare) = 0 Then
+                    AddError line, definition.Name & ": '" & value & "' is not a valid choice for '" & field.Label & "'."
+                End If
+            ElseIf field.Kind = fkVariable And Len(value) > 0 Then
+                If Not variables.IsValidName(value) Then
+                    AddError line, definition.Name & ": '" & value & "' is not a valid variable name. " & VariableNameRule
+                End If
+            End If
+        Next
+
+        Dim index As Long
+        For index = 0 To item.FieldCount - 1
+            If definition.FindField(item.FieldKey(index)) Is Nothing Then
+                AddError line, definition.Name & ": unknown field '" & item.FieldKey(index) & "'."
+            End If
+        Next
+    End Sub
+
+    Private Sub PackSource(ByVal line As Long, ByVal item As ScriptItem, ByVal scriptFolder As String)
+        Dim source As String = Trim$(item.GetField("Source"))
+        If Len(source) = 0 Then Exit Sub        ' already reported as required
+        Dim fullPath As String = ResolveSource(source, scriptFolder)
+        If Not FileExists(fullPath) Then
+            AddError line, "Install File(s): the source file '" & source & "' does not exist."
+            Exit Sub
+        End If
+
+        ' A file installed by several lines is packed once.
+        Dim index As Long
+        Dim position As Long
+        For index = 1 To mPayloadFiles.Count
+            If StrComp(CStr(mPayloadFiles(index)), fullPath, vbTextCompare) = 0 Then position = index
+        Next
+        If position = 0 Then
+            mPayloadFiles.Add fullPath
+            position = mPayloadFiles.Count
+        End If
+        item.SetField "Source", "#" & (FirstPayloadId + position - 1)
+    End Sub
+
+    Private Sub AddError(ByVal line As Long, ByVal message As String)
+        mErrors.Add "Line " & line & ": " & message
+        mErrorLines.Add line
+    End Sub
+End Class

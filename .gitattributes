@@ -1,0 +1,4 @@
+# twinBASIC writes its source files with Windows line endings.
+*.twin text eol=crlf
+*.twinproj binary
+*.exe binary

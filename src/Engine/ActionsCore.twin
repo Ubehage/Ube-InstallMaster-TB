@@ -1,0 +1,136 @@
+Module ActionsCore
+    ' Handlers for the flow and variable actions.
+
+    Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
+    Private Declare PtrSafe Function GetPrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal defaultValue As LongPtr, ByVal buffer As LongPtr, ByVal bufferChars As Long, ByVal fileName As LongPtr) As Long
+
+    ' If, ElseIf and While: compares a variable's value with a value.
+    Public Function EvaluateCondition(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
+        Dim current As String = runner.Variables.GetValue(runner.VariableName(item, "Variable"))
+        Return Compare(current, ItemValue(item, "Comparison"), runner.Arg(item, "Value"))
+    End Function
+
+    Public Sub DoExitInstallation(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        runner.StopScript CLng(ToNumber(runner.Arg(item, "Exit Code")))
+    End Sub
+
+    Public Sub DoPause(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim milliseconds As Long = CLng(ToNumber(runner.Arg(item, "Milliseconds")))
+        If milliseconds > 0 Then Sleep milliseconds
+    End Sub
+
+    Public Sub DoSetVariable(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim name As String = runner.VariableName(item, "Variable")
+        Dim value As String = runner.Arg(item, "Value")
+        Dim current As String = runner.Variables.GetValue(name)
+        Dim stepSize As Double = 1
+        If IsNumber(value) Then stepSize = ToNumber(value)
+
+        Select Case LCase$(ItemValue(item, "Operation"))
+            Case "increment"
+                runner.Variables.SetValue name, NumberToText(ToNumber(current) + stepSize)
+                Exit Sub
+            Case "decrement"
+                runner.Variables.SetValue name, NumberToText(ToNumber(current) - stepSize)
+                Exit Sub
+            Case "uppercase"
+                value = UCase$(value)
+            Case "lowercase"
+                value = LCase$(value)
+            Case "remove file name"
+                value = ParentPath(value)
+        End Select
+
+        If ItemFlag(item, "Append") Then value = current & value
+        runner.Variables.SetValue name, value
+    End Sub
+
+    Public Sub DoGetEnvironmentVariable(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim value As String = Environ$(runner.Arg(item, "Name"))
+        If Len(value) = 0 Then value = runner.Arg(item, "Default")
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), value
+    End Sub
+
+    Public Sub DoGetRegistryKeyValue(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim value As String
+        If Not ReadRegistryValue(ItemValue(item, "Root"), runner.Arg(item, "Key"), runner.Arg(item, "Value Name"), value) Then
+            value = runner.Arg(item, "Default")
+        End If
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), value
+    End Sub
+
+    Public Sub DoReadIniValue(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim fileName As String = runner.Arg(item, "File")
+        Dim section As String = runner.Arg(item, "Section")
+        Dim key As String = runner.Arg(item, "Key")
+        Dim fallback As String = runner.Arg(item, "Default")
+        Dim buffer As String = String$(4096, vbNullChar)
+        Dim length As Long = GetPrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(fallback), StrPtr(buffer), Len(buffer), StrPtr(fileName))
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), Left$(buffer, length)
+    End Sub
+
+    Public Sub DoGetTemporaryFilename(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim folder As String = runner.Variables.GetValue("TEMP")
+        Dim name As String
+        Randomize
+        Do
+            name = "UIM" & Hex$(CLng(Rnd * &HFFFFFF)) & ".tmp"
+        Loop While FileExists(folder & "\" & name)
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), name
+    End Sub
+
+    Public Sub DoParseString(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim source As String = runner.Arg(item, "Source")
+        Dim pattern As String = runner.Arg(item, "Pattern")
+        Dim position As Long
+        If StrComp(ItemValue(item, "Split At"), "Last", vbTextCompare) = 0 Then
+            position = InStrRev(source, pattern, -1, vbTextCompare)
+        Else
+            position = InStr(1, source, pattern, vbTextCompare)
+        End If
+
+        Dim first As String = source
+        Dim second As String
+        If position > 0 And Len(pattern) > 0 Then
+            first = Left$(source, position - 1)
+            second = Mid$(source, position + Len(pattern))
+        End If
+        If ItemFlag(item, "Trim") Then
+            first = Trim$(first)
+            second = Trim$(second)
+        End If
+
+        Dim firstName As String = runner.VariableName(item, "Variable1")
+        Dim secondName As String = runner.VariableName(item, "Variable2")
+        If Len(firstName) > 0 Then runner.Variables.SetValue firstName, first
+        If Len(secondName) > 0 Then runner.Variables.SetValue secondName, second
+    End Sub
+
+    ' Stores Yes or No in the result variable. Returns whether the test
+    ' holds, which decides whether its block runs.
+    Public Function DoCheckIfExists(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
+        Dim path As String = runner.Arg(item, "Path")
+        Dim holds As Boolean
+        Select Case LCase$(ItemValue(item, "Test"))
+            Case "file exists": holds = FileExists(path)
+            Case "file does not exist": holds = Not FileExists(path)
+            Case "directory exists": holds = DirectoryExists(path)
+            Case "directory does not exist": holds = Not DirectoryExists(path)
+            Case Else
+                Err.Raise vbObjectError + 1040, "Check If File/Dir Exists", "Unknown test '" & ItemValue(item, "Test") & "'."
+        End Select
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, IIf(holds, "Yes", "No")
+        If Not holds Then Return False
+
+        Dim text As String = runner.ArgLines(item, "Text")
+        Select Case LCase$(ItemValue(item, "Action"))
+            Case "display message"
+                runner.Host.ShowMessage runner.Arg(item, "Title"), text, "Information", "OK"
+            Case "abort installation"
+                If Len(text) > 0 Then runner.Host.ShowMessage runner.Arg(item, "Title"), text, "Error", "OK"
+                runner.StopScript 1
+        End Select
+        Return True
+    End Function
+End Module

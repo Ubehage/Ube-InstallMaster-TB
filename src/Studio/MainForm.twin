@@ -1,0 +1,444 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000201")]
+[PredeclaredId]
+Class MainForm
+    ' The Script Editor: a toolbar, the action palette on the left, the
+    ' script on the right, and the messages from Compile and Run below.
+    '
+    ' Keyboard: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, F7 Compile, F5 Run,
+    ' Ctrl+F filter the actions. In the script: Enter edits, Delete deletes,
+    ' Ctrl+D duplicates, Ctrl+Up and Ctrl+Down move the line.
+
+    Private Const AppTitle As String = "Ube InstallMaster Studio"
+    Private Const ScriptFilter As String = "Ube InstallMaster scripts (*.uis)|*.uis|All files|*.*"
+    Private Const StubName As String = "UbeSetup.exe"
+
+    Private WithEvents mToolbar As ToolbarView
+    Private WithEvents mView As ScriptView
+
+    Private mScript As InstallScript
+    Private mPath As String                 ' "" until the script is saved
+    Private mModified As Boolean
+    Private mRunning As Boolean
+    Private mMessageLines As Collection     ' the script line of each message, 0 for none
+
+    ' ------------------------------------------------------------ form
+
+    Private Sub Form_Load()
+        Set mToolbar = New ToolbarView
+        mToolbar.Attach ToolbarCanvas
+        mToolbar.AddButton "New", "New", &HE7C3&, "New script (Ctrl+N)"
+        mToolbar.AddButton "Open", "Open", &HE8E5&, "Open a script (Ctrl+O)"
+        mToolbar.AddButton "Save", "Save", &HE74E&, "Save the script (Ctrl+S)"
+        mToolbar.AddButton "SaveAs", "Save As", &HE792&, "Save the script under a new name (Ctrl+Shift+S)"
+        mToolbar.AddSeparator
+        mToolbar.AddButton "Compile", "Compile", &HE7B8&, "Build the installer (F7)"
+        mToolbar.AddButton "Run", "Run", &HE768&, "Run the script here, for real (F5)"
+        mToolbar.AddSeparator
+        mToolbar.AddButton "Edit", "Edit", &HE70F&, "Edit the selected line (Enter)"
+        mToolbar.AddButton "Duplicate", "Duplicate", &HE8C8&, "Duplicate the selected line (Ctrl+D)"
+        mToolbar.AddButton "Delete", "Delete", &HE74D&, "Delete the selected line (Delete)"
+        mToolbar.AddButton "Up", "Move Up", &HE74A&, "Move the selected line up (Ctrl+Up)"
+        mToolbar.AddButton "Down", "Move Down", &HE74B&, "Move the selected line down (Ctrl+Down)"
+        mToolbar.Layout
+
+        Set mView = New ScriptView
+        mView.Attach ScriptCanvas, ScriptScroll
+
+        Set mMessageLines = New Collection
+        FillPalette
+        StartNewScript
+        Form_Resize
+    End Sub
+
+    Private Sub Form_Resize()
+        ' The first resize can arrive before Form_Load has created the views.
+        If mView Is Nothing Or Me.WindowState = vbMinimized Then Exit Sub
+        Const Margin As Long = 10
+        Const ToolbarHeight As Long = 40
+        Const LabelHeight As Long = 20
+        Const FilterHeight As Long = 24
+        Const PaletteWidth As Long = 230
+        Const MessagesHeight As Long = 110
+
+        Dim labelTop As Long = ToolbarHeight + 8
+        Dim listTop As Long = labelTop + LabelHeight
+        Dim messagesTop As Long = Me.ScaleHeight - Margin - MessagesHeight
+        Dim listHeight As Long = messagesTop - LabelHeight - 6 - listTop
+        Dim scriptLeft As Long = Margin + PaletteWidth + Margin
+        Dim scriptWidth As Long = Me.ScaleWidth - scriptLeft - Margin
+        If listHeight < 80 Or scriptWidth < 120 Then Exit Sub
+
+        ToolbarCanvas.Move 0, 0, Me.ScaleWidth, ToolbarHeight
+        ActionsLabel.Move Margin, labelTop
+        FilterText.Move Margin, listTop, PaletteWidth, FilterHeight
+        ActionsList.Move Margin, listTop + FilterHeight + 4, PaletteWidth, listHeight - FilterHeight - 4
+        ScriptLabel.Move scriptLeft, labelTop
+        ScriptCanvas.Move scriptLeft, listTop, scriptWidth - ScriptScroll.Width, listHeight
+        ScriptScroll.Move scriptLeft + scriptWidth - ScriptScroll.Width, listTop, ScriptScroll.Width, listHeight
+        MessagesLabel.Move Margin, messagesTop - LabelHeight
+        MessagesList.Move Margin, messagesTop, Me.ScaleWidth - 2 * Margin, MessagesHeight
+
+        mToolbar.Resized
+        mView.Resized
+    End Sub
+
+    Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+        If mRunning Then
+            Cancel = 1
+        ElseIf Not ConfirmDiscard() Then
+            Cancel = 1
+        End If
+    End Sub
+
+    ' ------------------------------------------------------------ commands
+
+    Private Sub mToolbar_CommandClicked(ByVal key As String)
+        RunCommand key
+        ' Clicking the toolbar took the keyboard focus; give it back to the script.
+        If key <> "Filter" Then mView.TakeFocus
+    End Sub
+
+    ' The form sees keys before its controls do (KeyPreview).
+    Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+        Dim key As String
+        If Shift = vbCtrlMask Then
+            Select Case KeyCode
+                Case vbKeyN: key = "New"
+                Case vbKeyO: key = "Open"
+                Case vbKeyS: key = "Save"
+                Case vbKeyF: key = "Filter"
+            End Select
+        ElseIf Shift = (vbCtrlMask Or vbShiftMask) Then
+            If KeyCode = vbKeyS Then key = "SaveAs"
+        ElseIf Shift = 0 Then
+            Select Case KeyCode
+                Case vbKeyF7: key = "Compile"
+                Case vbKeyF5: key = "Run"
+            End Select
+        End If
+        If Len(key) = 0 Then Exit Sub
+        KeyCode = 0
+        RunCommand key
+    End Sub
+
+    ' Keys that act on the selected script line.
+    Private Sub mView_KeyPressed(ByVal keyCode As Integer, ByVal shift As Integer)
+        If shift = 0 Then
+            Select Case keyCode
+                Case vbKeyReturn: RunCommand "Edit"
+                Case vbKeyDelete: RunCommand "Delete"
+            End Select
+        ElseIf shift = vbCtrlMask Then
+            Select Case keyCode
+                Case vbKeyUp: RunCommand "Up"
+                Case vbKeyDown: RunCommand "Down"
+                Case vbKeyD: RunCommand "Duplicate"
+            End Select
+        End If
+    End Sub
+
+    Private Sub mView_LineActivated()
+        RunCommand "Edit"
+    End Sub
+
+    Private Sub RunCommand(ByVal key As String)
+        If mRunning Then Exit Sub
+        Select Case key
+            Case "New": If ConfirmDiscard() Then StartNewScript
+            Case "Open": ChooseAndOpenScript
+            Case "Save": SaveScript False
+            Case "SaveAs": SaveScript True
+            Case "Compile": CompileScript
+            Case "Run": RunScript
+            Case "Edit": EditSelectedLine
+            Case "Duplicate": DuplicateSelectedLine
+            Case "Delete": DeleteSelectedLine
+            Case "Up": MoveSelectedLine -1
+            Case "Down": MoveSelectedLine 1
+            Case "Filter": FilterText.SetFocus
+        End Select
+    End Sub
+
+    ' ------------------------------------------------------------ files
+
+    Public Sub OpenScript(ByVal path As String)
+        Dim loaded As New InstallScript
+        On Error GoTo Failed
+        loaded.LoadFile path
+        Set mScript = loaded
+        mPath = path
+        mModified = False
+        ClearMessages
+        RefreshListing 1
+        Exit Sub
+    Failed:
+        MsgBox "Cannot open " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
+    End Sub
+
+    Private Sub ChooseAndOpenScript()
+        If Not ConfirmDiscard() Then Exit Sub
+        Dim path As String = ChooseFileToOpen(Me.hWnd, "Open script", ScriptFilter, ScriptFolder())
+        If Len(path) > 0 Then OpenScript path
+    End Sub
+
+    Private Sub StartNewScript()
+        Set mScript = New InstallScript
+        mPath = ""
+        mModified = False
+        ClearMessages
+        RefreshListing 1
+    End Sub
+
+    ' Returns False when the script was not saved.
+    Private Function SaveScript(ByVal chooseName As Boolean) As Boolean
+        Dim path As String = mPath
+        If chooseName Or Len(path) = 0 Then
+            path = ChooseFileToSave(Me.hWnd, "Save script", ScriptFilter, "uis", ScriptFolder(), FileNamePart(mPath))
+            If Len(path) = 0 Then Return False
+        End If
+        On Error GoTo Failed
+        mScript.SaveFile path
+        mPath = path
+        mModified = False
+        UpdateTitle
+        Return True
+    Failed:
+        MsgBox "Cannot save " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
+        Return False
+    End Function
+
+    ' Asks about unsaved changes. Returns False when the user cancels.
+    Private Function ConfirmDiscard() As Boolean
+        If Not mModified Then Return True
+        Select Case MsgBox("Save the changes to " & DisplayName() & "?", vbYesNoCancel Or vbQuestion, AppTitle)
+            Case vbYes: Return SaveScript(False)
+            Case vbNo: Return True
+        End Select
+        Return False
+    End Function
+
+    Private Function ScriptFolder() As String
+        Return ParentPath(mPath)
+    End Function
+
+    Private Function DisplayName() As String
+        If Len(mPath) = 0 Then Return "Untitled"
+        Return FileNamePart(mPath)
+    End Function
+
+    Private Sub UpdateTitle()
+        Me.Caption = DisplayName() & IIf(mModified, "*", "") & " - " & AppTitle
+    End Sub
+
+    ' ------------------------------------------------------------ action palette
+
+    ' Lists the actions whose names contain the filter text.
+    Private Sub FillPalette()
+        Dim wanted As String = Trim$(FilterText.Text)
+        Dim definition As ActionDef
+        ActionsList.Clear
+        For Each definition In Actions()
+            If Len(wanted) = 0 Or InStr(1, definition.Name, wanted, vbTextCompare) > 0 Then ActionsList.AddItem definition.Name
+        Next
+        ' While filtering, the first match is selected so that Enter inserts it.
+        If Len(wanted) > 0 And ActionsList.ListCount > 0 Then ActionsList.ListIndex = 0
+    End Sub
+
+    Private Sub FilterText_Change()
+        FillPalette
+    End Sub
+
+    Private Sub FilterText_KeyDown(KeyCode As Integer, Shift As Integer)
+        Select Case KeyCode
+            Case vbKeyDown
+                If ActionsList.ListCount > 0 Then ActionsList.SetFocus
+                KeyCode = 0
+            Case vbKeyReturn
+                InsertSelectedAction
+                KeyCode = 0
+            Case vbKeyEscape
+                FilterText.Text = ""
+                KeyCode = 0
+        End Select
+    End Sub
+
+    Private Sub FilterText_KeyPress(KeyAscii As Integer)
+        ' Enter and Escape are handled in KeyDown; this stops the beep.
+        If KeyAscii = vbKeyReturn Or KeyAscii = vbKeyEscape Then KeyAscii = 0
+    End Sub
+
+    Private Sub ActionsList_DblClick()
+        InsertSelectedAction
+    End Sub
+
+    Private Sub ActionsList_KeyPress(KeyAscii As Integer)
+        If KeyAscii = vbKeyReturn Then
+            KeyAscii = 0
+            InsertSelectedAction
+        End If
+    End Sub
+
+    Private Sub InsertSelectedAction()
+        If mRunning Or ActionsList.ListIndex < 0 Then Exit Sub
+        InsertAction ActionsList.List(ActionsList.ListIndex)
+    End Sub
+
+    ' ------------------------------------------------------------ editing
+
+    ' Inserts a new line above the selected one, after asking for its fields.
+    Private Sub InsertAction(ByVal actionName As String)
+        Dim definition As ActionDef = FindAction(actionName)
+        If definition Is Nothing Then Exit Sub
+        Dim item As New ScriptItem
+        item.Action = definition.Name
+        If definition.Fields.Count > 0 Then
+            If Not ItemForm.EditItem(item, definition, ScriptFolder()) Then Exit Sub
+        End If
+        Dim line As Long = mView.SelectedLine
+        mScript.Insert item, line
+        ' Keep the selection below the new line, so that a run of inserts
+        ' lands in the order it was made.
+        ScriptChanged line + 1
+    End Sub
+
+    Private Sub EditSelectedLine()
+        Dim line As Long = mView.SelectedLine
+        If line > mScript.Count Then Exit Sub
+        Dim definition As ActionDef = FindAction(mScript.Item(line).Action)
+        If definition Is Nothing Then
+            MsgBox "'" & mScript.Item(line).Action & "' is not an action this version of Studio knows.", vbInformation, AppTitle
+            Exit Sub
+        End If
+        If definition.Fields.Count = 0 Then Exit Sub
+        Dim edited As ScriptItem = mScript.Item(line).Clone()
+        If Not ItemForm.EditItem(edited, definition, ScriptFolder()) Then Exit Sub
+        mScript.ReplaceAt line, edited
+        ScriptChanged line
+    End Sub
+
+    Private Sub DuplicateSelectedLine()
+        Dim line As Long = mView.SelectedLine
+        If line > mScript.Count Then Exit Sub
+        mScript.Insert mScript.Item(line).Clone(), line + 1
+        ScriptChanged line + 1
+    End Sub
+
+    Private Sub DeleteSelectedLine()
+        Dim line As Long = mView.SelectedLine
+        If line > mScript.Count Then Exit Sub
+        mScript.Remove line
+        ScriptChanged line
+    End Sub
+
+    Private Sub MoveSelectedLine(ByVal offset As Long)
+        Dim line As Long = mView.SelectedLine
+        If line > mScript.Count Then Exit Sub
+        Dim moved As Long = mScript.Move(line, offset)
+        If moved <> line Then ScriptChanged moved
+    End Sub
+
+    Private Sub ScriptChanged(ByVal selectLine As Long)
+        mModified = True
+        RefreshListing selectLine
+    End Sub
+
+    Private Sub RefreshListing(ByVal selectLine As Long)
+        mView.ShowScript mScript, selectLine
+        UpdateTitle
+    End Sub
+
+    ' ------------------------------------------------------------ compile and run
+
+    Private Sub CompileScript()
+        ClearMessages
+        If Len(mPath) = 0 Or mModified Then
+            If Not SaveScript(False) Then Exit Sub
+        End If
+
+        Dim compiler As New ScriptCompiler
+        If Not CheckScript(compiler) Then Exit Sub
+
+        Dim stubPath As String = ParentPath(ProgramPath()) & "\" & StubName
+        Dim outputPath As String = WithoutExtension(mPath) & ".exe"
+        On Error GoTo Failed
+        Me.MousePointer = vbHourglass
+        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles
+        Me.MousePointer = vbDefault
+        AddMessage "Built " & outputPath & " (" & CountOf(mScript.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ").", 0
+        Exit Sub
+    Failed:
+        Me.MousePointer = vbDefault
+        AddMessage "Compile failed: " & Err.Description, 0
+    End Sub
+
+    ' Runs the script here, for real: files are installed and the registry is
+    ' changed exactly as Setup would.
+    Private Sub RunScript()
+        ClearMessages
+        Dim compiler As New ScriptCompiler
+        If Not CheckScript(compiler) Then Exit Sub
+
+        Dim host As New DialogHost
+        Dim payload As New DiskPayload
+        payload.ScriptFolder = ScriptFolder()
+        Dim runner As New ScriptRunner
+        Set runner.Host = host
+        Set runner.Payload = payload
+        DefineStandardVariables runner.Variables
+        If Len(mPath) > 0 Then runner.Variables.SetValue "INST", ScriptFolder()
+
+        SetRunning True
+        Dim exitCode As Long = runner.Run(mScript)
+        runner.Host.ShowProgress ""
+        SetRunning False
+
+        AddMessage "The script ended at line " & runner.LineNumber & " with exit code " & exitCode & ".", runner.LineNumber
+    End Sub
+
+    ' Validates the script, lists its errors and marks their lines.
+    ' Returns True when there are none.
+    Private Function CheckScript(ByVal compiler As ScriptCompiler) As Boolean
+        If compiler.Compile(mScript, ScriptFolder()) Then Return True
+        Dim index As Long
+        For index = 1 To compiler.Errors.Count
+            AddMessage CStr(compiler.Errors(index)), CLng(compiler.ErrorLines(index))
+        Next
+        mView.MarkErrors compiler.ErrorLines
+        MessagesList.ListIndex = 0
+        Return False
+    End Function
+
+    ' While a script runs, the editor must not change it.
+    Private Sub SetRunning(ByVal running As Boolean)
+        mRunning = running
+        mToolbar.Enabled = Not running
+        ActionsList.Enabled = Not running
+        FilterText.Enabled = Not running
+        ScriptCanvas.Enabled = Not running
+    End Sub
+
+    Private Function WithoutExtension(ByVal path As String) As String
+        Dim dot As Long = InStrRev(path, ".")
+        If dot > InStrRev(path, "\") Then Return Left$(path, dot - 1)
+        Return path
+    End Function
+
+    ' ------------------------------------------------------------ messages
+
+    Private Sub ClearMessages()
+        MessagesList.Clear
+        Set mMessageLines = New Collection
+    End Sub
+
+    Private Sub AddMessage(ByVal text As String, ByVal scriptLine As Long)
+        MessagesList.AddItem text
+        mMessageLines.Add scriptLine
+    End Sub
+
+    ' Selecting a message selects the script line it is about.
+    Private Sub MessagesList_Click()
+        If MessagesList.ListIndex < 0 Then Exit Sub
+        Dim scriptLine As Long = CLng(mMessageLines(MessagesList.ListIndex + 1))
+        If scriptLine >= 1 Then mView.SelectedLine = scriptLine
+    End Sub
+End Class

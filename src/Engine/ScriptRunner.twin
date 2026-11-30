@@ -1,0 +1,152 @@
+Class ScriptRunner
+    ' The script interpreter. Runs a script from its first line, following the
+    ' block structure, and dispatches each line to its action handler.
+
+    Public Variables As ScriptVariables
+    Public Host As ISetupHost
+    Public Payload As IPayloadSource
+
+    Public ExitCode As Long
+    Public LineNumber As Long       ' the line being run, from 1
+
+    Private mStopped As Boolean
+
+    Private Sub Class_Initialize()
+        Set Variables = New ScriptVariables
+    End Sub
+
+    ' Runs the script and returns the exit code: the code given to Exit
+    ' Installation, 0 when the script runs off its end, 1 after an error.
+    Public Function Run(ByVal script As InstallScript) As Long
+        Dim layout As New ScriptLayout
+        layout.Analyze script
+        If Not layout.IsValid Then
+            Host.ReportError layout.ErrorLine, DescribeItem(script.Item(layout.ErrorLine)), layout.ErrorText
+            ExitCode = 1
+            Return ExitCode
+        End If
+
+        mStopped = False
+        ExitCode = 0
+        Dim line As Long = 1
+        Do While line <= script.Count And Not mStopped
+            LineNumber = line
+            Select Case layout.Role(line)
+                Case brOpen, brLoop
+                    If RunLine(script.Item(line)) Then
+                        line = line + 1
+                    Else
+                        line = SkipToNextBranch(script, layout, line)
+                    End If
+                Case brElseIf, brElse
+                    ' Reached by running off the end of the branch above it.
+                    line = layout.BlockEnd(line) + 1
+                Case brClose
+                    If layout.Role(layout.Opener(line)) = brLoop Then
+                        line = layout.Opener(line)
+                    Else
+                        line = line + 1
+                    End If
+                Case Else
+                    RunLine script.Item(line)
+                    line = line + 1
+            End Select
+        Loop
+        Return ExitCode
+    End Function
+
+    ' Ends the script after the current line.
+    Public Sub StopScript(ByVal code As Long)
+        ExitCode = code
+        mStopped = True
+    End Sub
+
+    ' A field's value with variables expanded.
+    Public Function Arg(ByVal item As ScriptItem, ByVal key As String) As String
+        Return Variables.Expand(ItemValue(item, key))
+    End Function
+
+    ' A multi-line field's text with variables expanded.
+    Public Function ArgLines(ByVal item As ScriptItem, ByVal key As String) As String
+        Return Variables.Expand(item.GetLines(key))
+    End Function
+
+    ' A field that names a variable. It holds the bare name: percent signs
+    ' are only for using a variable's value inside text.
+    Public Function VariableName(ByVal item As ScriptItem, ByVal key As String) As String
+        Return ItemValue(item, key)
+    End Function
+
+    ' The condition of the branch that opens at 'line' did not hold. Returns
+    ' the line to continue from: inside the first later branch whose condition
+    ' holds, or after the block's End.
+    Private Function SkipToNextBranch(ByVal script As InstallScript, ByVal layout As ScriptLayout, ByVal line As Long) As Long
+        Dim branch As Long = layout.NextBranch(line)
+        Do
+            Select Case layout.Role(branch)
+                Case brElseIf
+                    LineNumber = branch
+                    If RunLine(script.Item(branch)) Then Return branch + 1
+                    If mStopped Then Return branch + 1
+                    branch = layout.NextBranch(branch)
+                Case Else
+                    ' Else: run its lines. End: continue after the block.
+                    Return branch + 1
+            End Select
+        Loop
+    End Function
+
+    ' Runs one line. For a line that opens a block, returns whether the block
+    ' should run. An error stops the script.
+    Private Function RunLine(ByVal item As ScriptItem) As Boolean
+        On Error GoTo Failed
+        Return Execute(item)
+    Failed:
+        Dim message As String = Err.Description
+        On Error GoTo 0
+        Host.ReportError LineNumber, DescribeItem(item), message
+        StopScript 1
+        Return False
+    End Function
+
+    Private Function Execute(ByVal item As ScriptItem) As Boolean
+        Select Case LCase$(item.Action)
+            Case "remark", "else statement", "end statement"
+                ' Nothing to do.
+            Case "if statement", "elseif statement", "while statement"
+                Return EvaluateCondition(Me, item)
+            Case "exit installation": DoExitInstallation Me, item
+            Case "pause": DoPause Me, item
+
+            Case "set variable": DoSetVariable Me, item
+            Case "get environment variable": DoGetEnvironmentVariable Me, item
+            Case "get registry key value": DoGetRegistryKeyValue Me, item
+            Case "read ini value": DoReadIniValue Me, item
+            Case "get temporary filename": DoGetTemporaryFilename Me, item
+            Case "parse string": DoParseString Me, item
+            Case "check if file/dir exists"
+                Return DoCheckIfExists(Me, item)
+
+            Case "install file(s)": DoInstallFile Me, item
+            Case "copy local file(s)": DoCopyLocalFile Me, item
+            Case "create directory": DoCreateDirectory Me, item
+            Case "delete file(s)": DoDeleteFiles Me, item
+            Case "rename file/directory": DoRename Me, item
+            Case "edit ini file": DoEditIniFile Me, item
+
+            Case "edit registry": DoEditRegistry Me, item
+            Case "create shortcut": DoCreateShortcut Me, item
+            Case "execute program": DoExecuteProgram Me, item
+
+            Case "display message"
+                Return DoDisplayMessage(Me, item)
+            Case "prompt for text": DoPromptForText Me, item
+            Case "browse for directory": DoBrowseForDirectory Me, item
+            Case "display progress message": DoDisplayProgressMessage Me, item
+
+            Case Else
+                Err.Raise vbObjectError + 1030, "ScriptRunner", "Unknown action '" & item.Action & "'."
+        End Select
+        Return True
+    End Function
+End Class

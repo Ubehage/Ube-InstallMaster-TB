@@ -1,0 +1,95 @@
+Class ScriptVariables
+    ' The script's variable table and %NAME% expansion.
+    ' Names are not case-sensitive.
+
+    Private mNames As Collection    ' variable names as first written, keyed by upper-case name
+    Private mValues As Collection   ' values, keyed by upper-case name
+
+    Private Sub Class_Initialize()
+        Set mNames = New Collection
+        Set mValues = New Collection
+    End Sub
+
+    Public Function Exists(ByVal name As String) As Boolean
+        On Error GoTo Missing
+        Dim value As String = mValues(UCase$(name))
+        Return True
+    Missing:
+        Return False
+    End Function
+
+    ' The variable's value, or "" when it has not been set.
+    Public Function GetValue(ByVal name As String) As String
+        On Error GoTo Missing
+        Return mValues(UCase$(name))
+    Missing:
+        Return ""
+    End Function
+
+    Public Sub SetValue(ByVal name As String, ByVal value As String)
+        Dim key As String = UCase$(name)
+        If Len(key) = 0 Then Err.Raise vbObjectError + 1010, "ScriptVariables", "A variable name is required."
+        If Not IsValidName(key) Then Err.Raise vbObjectError + 1011, "ScriptVariables", "'" & name & "' is not a valid variable name. " & VariableNameRule
+        If Exists(key) Then
+            mValues.Remove key
+        Else
+            mNames.Add name, key
+        End If
+        mValues.Add value, key
+    End Sub
+
+    ' The names of all variables, in the order they were first set.
+    Public Function Names() As Collection
+        Return mNames
+    End Function
+
+    ' Replaces each %NAME% that names an existing variable with its value.
+    ' %% becomes one percent sign. Anything else is left as written.
+    Public Function Expand(ByVal text As String) As String
+        Dim start As Long = InStr(text, "%")
+        If start = 0 Then Return text
+
+        Dim result As String
+        Dim position As Long = 1
+        Dim finish As Long
+        Dim name As String
+        Do While start > 0
+            result = result & Mid$(text, position, start - position)
+            finish = InStr(start + 1, text, "%")
+            If finish = 0 Then
+                position = start
+                Exit Do
+            End If
+            name = Mid$(text, start + 1, finish - start - 1)
+            If Len(name) = 0 Then
+                result = result & "%"
+                position = finish + 1
+            ElseIf IsValidName(name) AndAlso Exists(name) Then
+                result = result & GetValue(name)
+                position = finish + 1
+            Else
+                ' Not a variable: keep this percent sign and let the next one
+                ' start a reference of its own.
+                result = result & "%"
+                position = start + 1
+            End If
+            start = InStr(position, text, "%")
+        Loop
+        Return result & Mid$(text, position)
+    End Function
+
+    Public Function IsValidName(ByVal name As String) As Boolean
+        If Len(name) = 0 Then Return False
+        Dim index As Long
+        Dim code As Long
+        For index = 1 To Len(name)
+            code = AscW(Mid$(name, index, 1))
+            Select Case code
+                Case 48 To 57, 65 To 90, 97 To 122, 95
+                Case Else
+                    Return False
+            End Select
+        Next
+        Return True
+    End Function
+End Class

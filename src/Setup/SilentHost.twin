@@ -1,0 +1,25 @@
+Class SilentHost
+    ' The host for "Setup.exe /S": shows nothing. Messages answer with their
+    ' first button (OK or Yes), and prompts keep their default values.
+
+    Implements ISetupHost
+
+    Private Function ISetupHost_ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
+        If LCase$(Left$(buttons, 3)) = "yes" Then Return "Yes"
+        Return "OK"
+    End Function
+
+    Private Function ISetupHost_PromptText(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
+        Return True
+    End Function
+
+    Private Function ISetupHost_BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
+        Return True
+    End Function
+
+    Private Sub ISetupHost_ShowProgress(ByVal text As String)
+    End Sub
+
+    Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
+    End Sub
+End Class

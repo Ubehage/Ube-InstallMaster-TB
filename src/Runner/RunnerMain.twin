@@ -1,0 +1,150 @@
+Module RunnerMain
+    ' UbeRunner: runs, lists, checks or builds a script from the command line.
+    '
+    '   UbeRunner run   <script.uis> [--no] [NAME=value ...]
+    '   UbeRunner list  <script.uis>
+    '   UbeRunner check <script.uis>
+    '   UbeRunner build <script.uis> <SetupStub.exe> <output.exe>
+    '
+    ' "run" interprets the script with no user present: screens are printed
+    ' and questions get their default answer (--no answers No to Yes/No
+    ' messages). NAME=value sets a variable before the first line runs.
+    '
+    ' Exit codes: the script's own exit code for "run"; otherwise 0 for
+    ' success, 1 when the script has errors, 2 for a bad command line.
+
+    Private Declare PtrSafe Sub ExitProcess Lib "kernel32" (ByVal exitCode As Long)
+
+    Public Sub Main()
+        Dim exitCode As Long
+        On Error GoTo Failed
+        exitCode = RunCommand(SplitCommandLine(Command$()))
+        ExitProcess exitCode
+        Exit Sub
+    Failed:
+        PrintLine "Error: " & Err.Description
+        ExitProcess 2
+    End Sub
+
+    Private Function RunCommand(ByVal arguments As Collection) As Long
+        If arguments.Count < 2 Then Return Usage()
+        Dim scriptPath As String = FullPath(CStr(arguments(2)))
+        Dim script As New InstallScript
+        script.LoadFile scriptPath
+
+        Select Case LCase$(CStr(arguments(1)))
+            Case "run"
+                Return RunScript(script, scriptPath, arguments)
+            Case "list"
+                Return ListScript(script)
+            Case "check"
+                Dim checker As New ScriptCompiler
+                checker.Compile script, ParentPath(scriptPath)
+                Return PrintErrors(checker)
+            Case "build"
+                If arguments.Count <> 4 Then Return Usage()
+                Dim compiler As New ScriptCompiler
+                If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
+                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles
+                PrintLine "Built " & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
+                Return 0
+        End Select
+        Return Usage()
+    End Function
+
+    Private Function RunScript(ByVal script As InstallScript, ByVal scriptPath As String, ByVal arguments As Collection) As Long
+        Dim host As New ConsoleHost
+        Dim payload As New DiskPayload
+        payload.ScriptFolder = ParentPath(scriptPath)
+
+        Dim runner As New ScriptRunner
+        Set runner.Host = host
+        Set runner.Payload = payload
+        DefineStandardVariables runner.Variables
+        runner.Variables.SetValue "INST", ParentPath(scriptPath)
+
+        Dim index As Long
+        Dim argument As String
+        Dim separator As Long
+        For index = 3 To arguments.Count
+            argument = CStr(arguments(index))
+            separator = InStr(argument, "=")
+            If argument = "--no" Then
+                host.AnswerYes = False
+            ElseIf separator > 1 Then
+                runner.Variables.SetValue Left$(argument, separator - 1), Mid$(argument, separator + 1)
+            Else
+                Return Usage()
+            End If
+        Next
+        Return runner.Run(script)
+    End Function
+
+    ' Prints the script as Studio lists it: one indented summary per line.
+    Private Function ListScript(ByVal script As InstallScript) As Long
+        Dim layout As New ScriptLayout
+        layout.Analyze script
+        Dim index As Long
+        For index = 1 To script.Count
+            PrintLine Format$(index, "000") & "  " & Space$(layout.Depth(index) * 3) & DescribeItem(script.Item(index))
+        Next
+        If Not layout.IsValid Then
+            PrintLine "Line " & layout.ErrorLine & ": " & layout.ErrorText
+            Return 1
+        End If
+        Return 0
+    End Function
+
+    Private Function PrintErrors(ByVal compiler As ScriptCompiler) As Long
+        Dim message As Variant
+        For Each message In compiler.Errors
+            PrintLine CStr(message)
+        Next
+        If compiler.Errors.Count = 0 Then
+            PrintLine "No errors."
+            Return 0
+        End If
+        Return 1
+    End Function
+
+    Private Function Usage() As Long
+        PrintLine "Usage:"
+        PrintLine "  UbeRunner run   <script.uis> [--no] [NAME=value ...]"
+        PrintLine "  UbeRunner list  <script.uis>"
+        PrintLine "  UbeRunner check <script.uis>"
+        PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe>"
+        Return 2
+    End Function
+
+    Private Function FullPath(ByVal path As String) As String
+        path = Replace(path, "/", "\")
+        If IsAbsolutePath(path) Then Return path
+        Return WithoutTrailingBackslash(CurDir$()) & "\" & path
+    End Function
+
+    ' Splits a command line into arguments. Double quotes group words.
+    Private Function SplitCommandLine(ByVal commandLine As String) As Collection
+        Dim arguments As New Collection
+        Dim current As String
+        Dim quoted As Boolean
+        Dim started As Boolean
+        Dim index As Long
+        Dim character As String
+        For index = 1 To Len(commandLine)
+            character = Mid$(commandLine, index, 1)
+            If character = """" Then
+                quoted = Not quoted
+                started = True
+            ElseIf character = " " And Not quoted Then
+                If started Then arguments.Add current
+                current = ""
+                started = False
+            Else
+                current = current & character
+                started = True
+            End If
+        Next
+        If started Then arguments.Add current
+        Return arguments
+    End Function
+End Module

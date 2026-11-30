@@ -1,0 +1,36 @@
+Document Type: UIS
+item: If Statement
+  Variable=A
+  Value=1
+end
+item: Else Statement
+end
+item: Bogus Action
+  Thing=1
+end
+item: Set Variable
+  Value=no name
+  Operation=Sideways
+end
+item: Install File(s)
+  Source=payload\missing.bin
+  Destination=%TEMP%\x
+end
+item: Set Variable
+  Variable=bad name
+  Colour=blue
+end
+item: Set Variable
+  Variable=%WRAPPED%
+  Value=names are written bare
+end
+item: Display Message
+  Text=An answer variable must be a bare name too
+  Variable= SPACED
+end
+item: If Statement
+  Variable=%ALSO_WRAPPED%
+  Value=1
+end
+item: End Statement
+end

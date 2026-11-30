@@ -1,0 +1,13 @@
+[Message] Install: installed
+[Message] Rename: new name exists
+[Message] Rename: old name gone
+[Message] Results: gone=Yes still there=No
+[Message] Directory: created
+[Message] INI: [some value] [default]
+[Message] Replace Never: [some value]
+[Message] Temp: got a name
+[Message] Execute: exit code 5
+[Message] Execute: the program ran
+[Message] Delete: wildcard delete worked
+[Message] Cleanup: clean
+exit 0

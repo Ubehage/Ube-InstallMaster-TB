@@ -1,0 +1,123 @@
+Class ScriptItem
+    ' One script line: an action name and its fields.
+    ' Fields keep their order and a key may repeat. Repeated keys are how a
+    ' multi-line text field stores its lines.
+
+    Public Action As String
+
+    Private mKeys() As String
+    Private mValues() As String
+    Private mCount As Long
+
+    Public Property Get FieldCount() As Long
+        Return mCount
+    End Property
+
+    ' index runs from 0 to FieldCount - 1.
+    Public Function FieldKey(ByVal index As Long) As String
+        Return mKeys(index)
+    End Function
+
+    Public Function FieldValue(ByVal index As Long) As String
+        Return mValues(index)
+    End Function
+
+    Public Function HasField(ByVal key As String) As Boolean
+        Return FindField(key) >= 0
+    End Function
+
+    ' The first value stored under key, or defaultValue when the key is absent.
+    Public Function GetField(ByVal key As String, Optional ByVal defaultValue As String = "") As String
+        Dim index As Long = FindField(key)
+        If index < 0 Then Return defaultValue
+        Return mValues(index)
+    End Function
+
+    ' Every value stored under key, joined with line breaks.
+    Public Function GetLines(ByVal key As String) As String
+        Dim text As String
+        Dim found As Boolean
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If StrComp(mKeys(index), key, vbTextCompare) = 0 Then
+                If found Then text = text & vbCrLf
+                text = text & mValues(index)
+                found = True
+            End If
+        Next
+        Return text
+    End Function
+
+    Public Function GetFlag(ByVal key As String, Optional ByVal defaultValue As Boolean = False) As Boolean
+        Dim index As Long = FindField(key)
+        If index < 0 Then Return defaultValue
+        Return StrComp(mValues(index), "Yes", vbTextCompare) = 0
+    End Function
+
+    ' Replaces the first value stored under key, or appends the field.
+    Public Sub SetField(ByVal key As String, ByVal value As String)
+        Dim index As Long = FindField(key)
+        If index < 0 Then
+            AddField key, value
+        Else
+            mValues(index) = value
+        End If
+    End Sub
+
+    ' Appends a field even when the key already exists.
+    Public Sub AddField(ByVal key As String, ByVal value As String)
+        If mCount = 0 Then
+            ReDim mKeys(0 To 7)
+            ReDim mValues(0 To 7)
+        ElseIf mCount > UBound(mKeys) Then
+            ReDim Preserve mKeys(0 To mCount * 2 - 1)
+            ReDim Preserve mValues(0 To mCount * 2 - 1)
+        End If
+        mKeys(mCount) = key
+        mValues(mCount) = value
+        mCount = mCount + 1
+    End Sub
+
+    ' Stores text under key, one field per line. Empty text removes the key.
+    Public Sub SetLines(ByVal key As String, ByVal text As String)
+        RemoveField key
+        If Len(text) = 0 Then Exit Sub
+        Dim lines() As String = Split(Replace(text, vbCrLf, vbLf), vbLf)
+        Dim index As Long
+        For index = 0 To UBound(lines)
+            AddField key, lines(index)
+        Next
+    End Sub
+
+    ' Removes every field stored under key.
+    Public Sub RemoveField(ByVal key As String)
+        Dim kept As Long
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If StrComp(mKeys(index), key, vbTextCompare) <> 0 Then
+                mKeys(kept) = mKeys(index)
+                mValues(kept) = mValues(index)
+                kept = kept + 1
+            End If
+        Next
+        mCount = kept
+    End Sub
+
+    Public Function Clone() As ScriptItem
+        Dim copy As New ScriptItem
+        copy.Action = Action
+        Dim index As Long
+        For index = 0 To mCount - 1
+            copy.AddField mKeys(index), mValues(index)
+        Next
+        Return copy
+    End Function
+
+    Private Function FindField(ByVal key As String) As Long
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If StrComp(mKeys(index), key, vbTextCompare) = 0 Then Return index
+        Next
+        Return -1
+    End Function
+End Class

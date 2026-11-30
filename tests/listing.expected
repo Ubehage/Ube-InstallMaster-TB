@@ -1,0 +1,43 @@
+001  Rem  Flow control: If, ElseIf, Else, While, nesting, block-opening messages, Exit
+002  Set Variable COLOR to green
+003  If COLOR Equals "red" then
+004     Display Message "Branch"
+005  ElseIf COLOR Equals (Ignore Case) "GREEN" then
+006     Display Message "Branch"
+007  ElseIf COLOR Contains "ree" then
+008     Display Message "Branch"
+009  Else
+010     Display Message "Branch"
+011  End
+012  Set Variable COUNT to 0
+013  While COUNT Less Than "3" loop
+014     Set Variable COUNT to COUNT + 1
+015     If COUNT Equals "2" then
+016        Display Message "Loop"
+017     Else
+018        Display Message "Loop"
+019     End
+020  End
+021  If COUNT Greater Than "10" then
+022     Display Message "Skip"
+023  End
+024  If COUNT Equals "99" then
+025     Display Message "Skip"
+026  ElseIf COUNT Equals "98" then
+027     Display Message "Skip"
+028  End
+029  Display Message "Ask" answer into ANSWER (start block)
+030     Display Message "Ask"
+031  Else
+032     Display Message "Ask"
+033  End
+034  Display Message "Answer"
+035  Display Message "Three" answer into THREE
+036  Display Message "Two" answer into TWO (start block)
+037     Display Message "Two"
+038  End
+039  Display Message "Plain" answer into PLAIN
+040  Display Message "Answers"
+041  Exit Installation with code 7
+042  Display Message "After"
+exit 0

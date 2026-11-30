@@ -1,0 +1,82 @@
+Module ScriptConditions
+    ' The comparisons used by If, ElseIf and While.
+
+    Public Const ComparisonChoices As String = "Equals|Not Equal|Equals (Ignore Case)|Not Equal (Ignore Case)|Contains|Does Not Contain|Greater Than|Greater Than or Equal|Less Than|Less Than or Equal"
+
+    Public Function IsKnownComparison(ByVal comparison As String) As Boolean
+        Return InStr(1, "|" & ComparisonChoices & "|", "|" & comparison & "|", vbTextCompare) > 0
+    End Function
+
+    Public Function Compare(ByVal leftValue As String, ByVal comparison As String, ByVal rightValue As String) As Boolean
+        Select Case LCase$(comparison)
+            Case "equals"
+                Return leftValue = rightValue
+            Case "not equal"
+                Return leftValue <> rightValue
+            Case "equals (ignore case)"
+                Return StrComp(leftValue, rightValue, vbTextCompare) = 0
+            Case "not equal (ignore case)"
+                Return StrComp(leftValue, rightValue, vbTextCompare) <> 0
+            Case "contains"
+                Return InStr(1, leftValue, rightValue, vbTextCompare) > 0
+            Case "does not contain"
+                Return InStr(1, leftValue, rightValue, vbTextCompare) = 0
+            Case "greater than"
+                Return Order(leftValue, rightValue) > 0
+            Case "greater than or equal"
+                Return Order(leftValue, rightValue) >= 0
+            Case "less than"
+                Return Order(leftValue, rightValue) < 0
+            Case "less than or equal"
+                Return Order(leftValue, rightValue) <= 0
+        End Select
+        Err.Raise vbObjectError + 1020, "ScriptConditions", "Unknown comparison '" & comparison & "'."
+    End Function
+
+    ' True when text is a plain number such as 12, -3 or 4.5. The decimal
+    ' separator is always a full stop, whatever the Windows region.
+    Public Function IsNumber(ByVal text As String) As Boolean
+        text = Trim$(text)
+        If Len(text) = 0 Then Return False
+        Dim digits As Long
+        Dim points As Long
+        Dim index As Long
+        Dim character As String
+        For index = 1 To Len(text)
+            character = Mid$(text, index, 1)
+            Select Case character
+                Case "0" To "9"
+                    digits = digits + 1
+                Case "."
+                    points = points + 1
+                Case "-", "+"
+                    If index <> 1 Then Return False
+                Case Else
+                    Return False
+            End Select
+        Next
+        Return digits > 0 And points <= 1
+    End Function
+
+    Public Function ToNumber(ByVal text As String) As Double
+        Return Val(Trim$(text))
+    End Function
+
+    ' Writes a number the way scripts expect: no exponent, full stop separator,
+    ' and no decimals for whole numbers.
+    Public Function NumberToText(ByVal value As Double) As String
+        If value = Fix(value) And Abs(value) < 1E+15 Then Return Format$(value, "0")
+        Return Trim$(Str$(value))
+    End Function
+
+    ' Negative, zero or positive, comparing as numbers when both sides are.
+    Private Function Order(ByVal leftValue As String, ByVal rightValue As String) As Long
+        If IsNumber(leftValue) And IsNumber(rightValue) Then
+            Dim difference As Double = ToNumber(leftValue) - ToNumber(rightValue)
+            If difference > 0 Then Return 1
+            If difference < 0 Then Return -1
+            Return 0
+        End If
+        Return StrComp(leftValue, rightValue, vbTextCompare)
+    End Function
+End Module

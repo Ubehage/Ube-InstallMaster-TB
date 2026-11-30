@@ -1,0 +1,140 @@
+Class InstallScript
+    ' An ordered list of script lines, and the .uis text format.
+    ' The format is specified in docs/script-format.md.
+
+    Private Const DocumentHeader As String = "Document Type: UIS"
+
+    Private mItems As Collection
+
+    Private Sub Class_Initialize()
+        Set mItems = New Collection
+    End Sub
+
+    Public Property Get Count() As Long
+        Return mItems.Count
+    End Property
+
+    ' index runs from 1 to Count.
+    Public Function Item(ByVal index As Long) As ScriptItem
+        Return mItems(index)
+    End Function
+
+    Public Sub Clear()
+        Set mItems = New Collection
+    End Sub
+
+    Public Sub Append(ByVal newItem As ScriptItem)
+        mItems.Add newItem
+    End Sub
+
+    ' Inserts before the line at index. An index past the end appends.
+    Public Sub Insert(ByVal newItem As ScriptItem, ByVal index As Long)
+        If index < 1 Then index = 1
+        If index > mItems.Count Then
+            mItems.Add newItem
+        Else
+            mItems.Add newItem, , index
+        End If
+    End Sub
+
+    Public Sub Remove(ByVal index As Long)
+        mItems.Remove index
+    End Sub
+
+    Public Sub ReplaceAt(ByVal index As Long, ByVal newItem As ScriptItem)
+        mItems.Remove index
+        Insert newItem, index
+    End Sub
+
+    ' Moves one line up (offset -1) or down (offset 1). Returns its new index.
+    Public Function Move(ByVal index As Long, ByVal offset As Long) As Long
+        Dim target As Long = index + offset
+        If target < 1 Or target > mItems.Count Then Return index
+        Dim moved As ScriptItem = mItems(index)
+        mItems.Remove index
+        Insert moved, target
+        Return target
+    End Function
+
+    Public Sub LoadFile(ByVal path As String)
+        Parse ReadTextFile(path)
+    End Sub
+
+    Public Sub SaveFile(ByVal path As String)
+        WriteTextFile path, Serialize()
+    End Sub
+
+    Public Function Serialize() As String
+        Dim parts() As String
+        Dim used As Long
+        ReDim parts(0 To 63)
+        AppendLine parts, used, DocumentHeader
+        Dim current As ScriptItem
+        Dim index As Long
+        For Each current In mItems
+            AppendLine parts, used, "item: " & current.Action
+            For index = 0 To current.FieldCount - 1
+                AppendLine parts, used, "  " & current.FieldKey(index) & "=" & current.FieldValue(index)
+            Next
+            AppendLine parts, used, "end"
+        Next
+        ReDim Preserve parts(0 To used - 1)
+        Return Join(parts, vbCrLf) & vbCrLf
+    End Function
+
+    ' Replaces the script with the one described by text. Raises an error that
+    ' names the offending line when the text is not a valid script.
+    Public Sub Parse(ByVal text As String)
+        Dim parsed As New Collection
+        Dim lines() As String = Split(Replace(text, vbCr, ""), vbLf)
+        Dim current As ScriptItem
+        Dim headerSeen As Boolean
+        Dim lineNumber As Long
+        Dim line As String
+        Dim trimmed As String
+        Dim separator As Long
+
+        For lineNumber = 0 To UBound(lines)
+            line = lines(lineNumber)
+            trimmed = Trim$(line)
+            If Not headerSeen Then
+                If Len(trimmed) > 0 Then
+                    If StrComp(trimmed, DocumentHeader, vbTextCompare) <> 0 Then
+                        ParseError lineNumber, "This is not an Ube InstallMaster script. The first line must be '" & DocumentHeader & "'."
+                    End If
+                    headerSeen = True
+                End If
+            ElseIf current Is Nothing Then
+                If Len(trimmed) > 0 Then
+                    If StrComp(Left$(trimmed, 5), "item:", vbTextCompare) <> 0 Then ParseError lineNumber, "Expected 'item: <action>'."
+                    Set current = New ScriptItem
+                    current.Action = Trim$(Mid$(trimmed, 6))
+                    If Len(current.Action) = 0 Then ParseError lineNumber, "The item has no action name."
+                End If
+            ElseIf StrComp(trimmed, "end", vbTextCompare) = 0 Then
+                parsed.Add current
+                Set current = Nothing
+            Else
+                ' A field. Only the indentation is removed; the value is literal.
+                If Left$(line, 2) = "  " Then line = Mid$(line, 3) Else line = LTrim$(line)
+                separator = InStr(line, "=")
+                If separator < 2 Then ParseError lineNumber, "Expected 'Key=Value' or 'end'."
+                current.AddField Left$(line, separator - 1), Mid$(line, separator + 1)
+            End If
+        Next
+
+        If Not headerSeen Then ParseError 0, "The script is empty."
+        If Not current Is Nothing Then ParseError UBound(lines), "The last item has no 'end'."
+        Set mItems = parsed
+    End Sub
+
+    Private Sub ParseError(ByVal zeroBasedLine As Long, ByVal message As String)
+        Err.Raise vbObjectError + 1001, "InstallScript", "Line " & (zeroBasedLine + 1) & ": " & message
+    End Sub
+
+    Private Sub AppendLine(ByRef parts() As String, ByRef used As Long, ByVal line As String)
+        If used > UBound(parts) Then ReDim Preserve parts(0 To used * 2 - 1)
+        parts(used) = line
+        used = used + 1
+    End Sub
+End Class

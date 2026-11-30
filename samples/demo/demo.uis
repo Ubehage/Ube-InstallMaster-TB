@@ -1,0 +1,82 @@
+Document Type: UIS
+item: Remark
+  Text=Demo installer: installs one file for the current user and adds a Start menu shortcut.
+end
+item: Set Variable
+  Variable=APPTITLE
+  Value=Ube Demo
+end
+item: Remark
+  Text=MAINDIR is the directory the application is installed to.
+end
+item: Set Variable
+  Variable=MAINDIR
+  Value=%LOCALAPPDATA%\Programs\UbeDemo
+end
+item: Display Message
+  Title=%APPTITLE%
+  Text=This will install %APPTITLE% on your computer.
+  Text=
+  Text=Do you want to continue?
+  Icon=Question
+  Buttons=Yes/No
+  Start Block=Yes
+end
+item: Else Statement
+end
+item: Exit Installation
+  Exit Code=1
+end
+item: End Statement
+end
+item: Browse for Directory
+  Title=%APPTITLE%
+  Description=Choose the directory to install %APPTITLE% to.
+  Variable=MAINDIR
+  Default=%MAINDIR%
+end
+item: Check If File/Dir Exists
+  Path=%MAINDIR%\Readme.txt
+  Test=File Exists
+end
+item: Display Message
+  Title=%APPTITLE%
+  Text=%APPTITLE% is already installed in %MAINDIR%.
+  Text=
+  Text=Replace it?
+  Icon=Warning
+  Buttons=Yes/No
+  Start Block=Yes
+end
+item: Else Statement
+end
+item: Exit Installation
+  Exit Code=1
+end
+item: End Statement
+end
+item: End Statement
+end
+item: Display Progress Message
+  Text=Installing %APPTITLE%...
+end
+item: Install File(s)
+  Source=Readme.txt
+  Destination=%MAINDIR%\Readme.txt
+end
+item: Create Shortcut
+  Shortcut=%PROGRAMS%\%APPTITLE% Readme.lnk
+  Target=%MAINDIR%\Readme.txt
+  Description=Read about %APPTITLE%
+end
+item: Edit Registry
+  Key=Software\UbeDemo
+  Value Name=InstallDir
+  Data=%MAINDIR%
+end
+item: Display Progress Message
+end
+item: Display Message
+  Title=%APPTITLE%
+  Text=%APPTITLE% has been installed to %MAINDIR%.
+end

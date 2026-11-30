@@ -1,0 +1,177 @@
+Module SetupPackage
+    ' The compiled script and its files, stored as resources in Setup.exe.
+    '
+    '   RCDATA 1        the compiled script, UTF-8 text
+    '   RCDATA 1000..   one installed file each: a 4-byte original length,
+    '                   then the MSZIP-compressed data (nothing for an empty file)
+    '
+    ' Studio writes the resources into a copy of the Setup stub. Setup reads
+    ' them from its own executable. Sign the executable after packaging.
+
+    Public Const ScriptResourceId As Long = 1
+    Public Const FirstPayloadId As Long = 1000
+
+    Private Const ResourceTypeData As Long = 10
+    Private Const MsZip As Long = 2
+    Private Const HeaderBytes As Long = 4
+
+    Private Declare PtrSafe Function BeginUpdateResourceW Lib "kernel32" (ByVal fileName As LongPtr, ByVal deleteExisting As Long) As LongPtr
+    Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
+    Private Declare PtrSafe Function EndUpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal discard As Long) As Long
+    Private Declare PtrSafe Function FindResourceW Lib "kernel32" (ByVal moduleHandle As LongPtr, ByVal resourceName As LongPtr, ByVal resourceType As LongPtr) As LongPtr
+    Private Declare PtrSafe Function LoadResource Lib "kernel32" (ByVal moduleHandle As LongPtr, ByVal resource As LongPtr) As LongPtr
+    Private Declare PtrSafe Function LockResource Lib "kernel32" (ByVal resourceData As LongPtr) As LongPtr
+    Private Declare PtrSafe Function SizeofResource Lib "kernel32" (ByVal moduleHandle As LongPtr, ByVal resource As LongPtr) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+    Private Declare PtrSafe Function CreateCompressor Lib "cabinet" (ByVal algorithm As Long, ByVal allocator As LongPtr, ByRef handle As LongPtr) As Long
+    Private Declare PtrSafe Function Compress Lib "cabinet" (ByVal handle As LongPtr, ByVal source As LongPtr, ByVal sourceBytes As LongPtr, ByVal target As LongPtr, ByVal targetCapacity As LongPtr, ByRef targetBytes As LongPtr) As Long
+    Private Declare PtrSafe Function CloseCompressor Lib "cabinet" (ByVal handle As LongPtr) As Long
+    Private Declare PtrSafe Function CreateDecompressor Lib "cabinet" (ByVal algorithm As Long, ByVal allocator As LongPtr, ByRef handle As LongPtr) As Long
+    Private Declare PtrSafe Function Decompress Lib "cabinet" (ByVal handle As LongPtr, ByVal source As LongPtr, ByVal sourceBytes As LongPtr, ByVal target As LongPtr, ByVal targetCapacity As LongPtr, ByRef targetBytes As LongPtr) As Long
+    Private Declare PtrSafe Function CloseDecompressor Lib "cabinet" (ByVal handle As LongPtr) As Long
+
+    ' ------------------------------------------------------------ writing
+
+    ' Builds outputPath from the Setup stub, the compiled script and the
+    ' files it installs. payloadFiles holds full source paths; the first is
+    ' stored as resource FirstPayloadId, the next as FirstPayloadId + 1, and
+    ' so on. An existing output is replaced only when the build succeeds.
+    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection)
+        If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1080, "Package", "The Setup stub '" & stubPath & "' does not exist."
+        Dim stagedPath As String = outputPath & ".building"
+        FileCopy stubPath, stagedPath
+        SetAttr stagedPath, vbNormal
+
+        Dim update As LongPtr = BeginUpdateResourceW(StrPtr(stagedPath), 0)
+        If update = 0 Then
+            Kill stagedPath
+            Err.Raise vbObjectError + 1081, "Package", "Cannot open '" & stagedPath & "' to add the script."
+        End If
+
+        On Error GoTo Failed
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = TextToUtf8(compiledScript.Serialize(), byteCount)
+        AddResource update, ScriptResourceId, bytes, byteCount
+
+        Dim index As Long
+        For index = 1 To payloadFiles.Count
+            bytes = PackFile(CStr(payloadFiles(index)), byteCount)
+            AddResource update, FirstPayloadId + index - 1, bytes, byteCount
+        Next
+
+        If EndUpdateResourceW(update, 0) = 0 Then
+            update = 0
+            Err.Raise vbObjectError + 1082, "Package", "Cannot write the resources to '" & stagedPath & "' (Windows error " & Err.LastDllError & ")."
+        End If
+        update = 0
+
+        If FileExists(outputPath) Then
+            SetAttr outputPath, vbNormal
+            Kill outputPath
+        End If
+        Name stagedPath As outputPath
+        Exit Sub
+
+    Failed:
+        Dim number As Long = Err.Number
+        Dim message As String = Err.Description
+        On Error Resume Next
+        If update <> 0 Then EndUpdateResourceW update, 1
+        Kill stagedPath
+        On Error GoTo 0
+        Err.Raise number, "Package", message
+    End Sub
+
+    Private Sub AddResource(ByVal update As LongPtr, ByVal id As Long, ByRef bytes() As Byte, ByVal byteCount As Long)
+        If UpdateResourceW(update, ResourceTypeData, id, 0, VarPtr(bytes(0)), byteCount) = 0 Then
+            Err.Raise vbObjectError + 1083, "Package", "Cannot add resource " & id & " (Windows error " & Err.LastDllError & ")."
+        End If
+    End Sub
+
+    ' Returns the resource bytes for one file: its length, then its
+    ' compressed data.
+    Private Function PackFile(ByVal path As String, ByRef packedBytes As Long) As Byte()
+        Dim originalBytes As Long
+        Dim original() As Byte
+        original = ReadFileBytes(path, originalBytes)
+
+        Dim packed() As Byte
+        If originalBytes = 0 Then
+            ReDim packed(0 To HeaderBytes - 1)
+            packedBytes = HeaderBytes
+            Return packed
+        End If
+
+        Dim compressor As LongPtr
+        If CreateCompressor(MsZip, 0, compressor) = 0 Then Err.Raise vbObjectError + 1084, "Package", "Cannot start the compressor."
+        Dim capacity As LongPtr
+        Compress compressor, VarPtr(original(0)), originalBytes, 0, 0, capacity
+        If capacity <= 0 Then
+            CloseCompressor compressor
+            Err.Raise vbObjectError + 1085, "Package", "Cannot compress '" & path & "'."
+        End If
+        ReDim packed(0 To HeaderBytes + CLng(capacity) - 1)
+        Dim used As LongPtr
+        Dim succeeded As Long = Compress(compressor, VarPtr(original(0)), originalBytes, VarPtr(packed(HeaderBytes)), capacity, used)
+        CloseCompressor compressor
+        If succeeded = 0 Then Err.Raise vbObjectError + 1085, "Package", "Cannot compress '" & path & "'."
+
+        CopyMemory VarPtr(packed(0)), VarPtr(originalBytes), HeaderBytes
+        packedBytes = HeaderBytes + CLng(used)
+        Return packed
+    End Function
+
+    ' ------------------------------------------------------------ reading
+
+    ' True when the running executable carries a compiled script.
+    Public Function HasPackage() As Boolean
+        Return FindResourceW(0, ScriptResourceId, ResourceTypeData) <> 0
+    End Function
+
+    ' The compiled script carried by the running executable.
+    Public Function ReadPackageScript() As String
+        Dim address As LongPtr
+        Dim byteCount As Long
+        LocateResource ScriptResourceId, address, byteCount
+        If byteCount = 0 Then Return ""
+        Dim bytes() As Byte
+        ReDim bytes(0 To byteCount - 1)
+        CopyMemory VarPtr(bytes(0)), address, byteCount
+        Return Utf8ToText(bytes, byteCount)
+    End Function
+
+    ' Writes the file stored as resource 'id' to destination.
+    Public Sub ExtractPayload(ByVal id As Long, ByVal destination As String)
+        Dim address As LongPtr
+        Dim byteCount As Long
+        LocateResource id, address, byteCount
+        If byteCount < HeaderBytes Then Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged."
+
+        Dim originalBytes As Long
+        CopyMemory VarPtr(originalBytes), address, HeaderBytes
+        If originalBytes < 0 Then Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged."
+
+        Dim original() As Byte
+        If originalBytes = 0 Then
+            ReDim original(0 To 0)
+        Else
+            ReDim original(0 To originalBytes - 1)
+            Dim decompressor As LongPtr
+            If CreateDecompressor(MsZip, 0, decompressor) = 0 Then Err.Raise vbObjectError + 1087, "Package", "Cannot start the decompressor."
+            Dim written As LongPtr
+            Dim succeeded As Long = Decompress(decompressor, address + HeaderBytes, byteCount - HeaderBytes, VarPtr(original(0)), originalBytes, written)
+            CloseDecompressor decompressor
+            If succeeded = 0 Or written <> originalBytes Then Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged."
+        End If
+        WriteFileBytes destination, original, originalBytes
+    End Sub
+
+    Private Sub LocateResource(ByVal id As Long, ByRef address As LongPtr, ByRef byteCount As Long)
+        Dim resource As LongPtr = FindResourceW(0, id, ResourceTypeData)
+        If resource = 0 Then Err.Raise vbObjectError + 1088, "Package", "This Setup does not contain packed item " & id & "."
+        byteCount = SizeofResource(0, resource)
+        address = LockResource(LoadResource(0, resource))
+        If address = 0 Then Err.Raise vbObjectError + 1088, "Package", "Cannot read packed item " & id & "."
+    End Sub
+End Module

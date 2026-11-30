@@ -1,0 +1,77 @@
+Module FileDialogs
+    ' The Windows Open and Save As dialogs.
+
+    Private Const PathMustExist As Long = &H800
+    Private Const FileMustExist As Long = &H1000
+    Private Const OverwritePrompt As Long = &H2
+    Private Const HideReadOnly As Long = &H4
+    Private Const NoChangeDirectory As Long = &H8
+    Private Const Explorer As Long = &H80000
+
+    Private Type OpenFileName
+        Size As Long
+        Owner As LongPtr
+        Instance As LongPtr
+        Filter As LongPtr
+        CustomFilter As LongPtr
+        MaxCustomFilter As Long
+        FilterIndex As Long
+        File As LongPtr
+        MaxFile As Long
+        FileTitle As LongPtr
+        MaxFileTitle As Long
+        InitialDirectory As LongPtr
+        Title As LongPtr
+        Flags As Long
+        FileOffset As Integer
+        FileExtension As Integer
+        DefaultExtension As LongPtr
+        CustomData As LongPtr
+        Hook As LongPtr
+        TemplateName As LongPtr
+        Reserved1 As LongPtr
+        Reserved2 As Long
+        FlagsEx As Long
+    End Type
+
+    Private Declare PtrSafe Function GetOpenFileNameW Lib "comdlg32" (ByRef dialog As OpenFileName) As Long
+    Private Declare PtrSafe Function GetSaveFileNameW Lib "comdlg32" (ByRef dialog As OpenFileName) As Long
+
+    ' filter pairs a description with a pattern, separated by |, for example
+    ' "Scripts (*.uis)|*.uis|All files|*.*". Returns "" when the user cancels.
+    Public Function ChooseFileToOpen(ByVal owner As LongPtr, ByVal title As String, ByVal filter As String, Optional ByVal initialDirectory As String = "") As String
+        Return ShowDialog(False, owner, title, filter, initialDirectory, "", "")
+    End Function
+
+    Public Function ChooseFileToSave(ByVal owner As LongPtr, ByVal title As String, ByVal filter As String, ByVal defaultExtension As String, Optional ByVal initialDirectory As String = "", Optional ByVal suggestedName As String = "") As String
+        Return ShowDialog(True, owner, title, filter, initialDirectory, defaultExtension, suggestedName)
+    End Function
+
+    Private Function ShowDialog(ByVal saving As Boolean, ByVal owner As LongPtr, ByVal title As String, ByVal filter As String, ByVal initialDirectory As String, ByVal defaultExtension As String, ByVal suggestedName As String) As String
+        Dim filterText As String = Replace(filter, "|", vbNullChar) & vbNullChar & vbNullChar
+        Dim buffer As String = suggestedName & String$(32768 - Len(suggestedName), vbNullChar)
+
+        Dim dialog As OpenFileName
+        dialog.Size = LenB(dialog)
+        dialog.Owner = owner
+        dialog.Filter = StrPtr(filterText)
+        dialog.FilterIndex = 1
+        dialog.File = StrPtr(buffer)
+        dialog.MaxFile = Len(buffer)
+        dialog.Title = StrPtr(title)
+        If Len(initialDirectory) > 0 Then dialog.InitialDirectory = StrPtr(initialDirectory)
+        If Len(defaultExtension) > 0 Then dialog.DefaultExtension = StrPtr(defaultExtension)
+        dialog.Flags = Explorer Or HideReadOnly Or NoChangeDirectory Or PathMustExist
+
+        Dim chosen As Long
+        If saving Then
+            dialog.Flags = dialog.Flags Or OverwritePrompt
+            chosen = GetSaveFileNameW(dialog)
+        Else
+            dialog.Flags = dialog.Flags Or FileMustExist
+            chosen = GetOpenFileNameW(dialog)
+        End If
+        If chosen = 0 Then Return ""
+        Return Left$(buffer, InStr(buffer, vbNullChar) - 1)
+    End Function
+End Module

@@ -1,0 +1,14 @@
+Class FieldDef
+    ' One field of an action, as the properties dialog presents it.
+
+    Public Key As String            ' the key written to the script file
+    Public Label As String          ' the caption shown beside the editor
+    Public Kind As FieldKind
+    Public DefaultValue As String
+    Public Choices As String        ' fkChoice: the allowed values, separated by |
+    Public Required As Boolean
+
+    Public Function ChoiceList() As String()
+        Return Split(Choices, "|")
+    End Function
+End Class

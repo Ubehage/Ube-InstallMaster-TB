@@ -1,0 +1,12 @@
+[Message] Branch: green
+[Message] Loop: pass 1
+[Message] Loop: two
+[Message] Loop: pass 3
+[Question] Ask: Continue? -> No
+[Message] Ask: answered no
+[Message] Answer: The answer was No
+[Question] Three: Yes, No or Cancel? -> No
+[Question] Two: OK or Cancel? -> Cancel
+[Message] Plain: An OK message stores OK
+[Message] Answers: No Cancel OK
+exit 7

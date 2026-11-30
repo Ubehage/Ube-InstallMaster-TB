@@ -1,0 +1,59 @@
+Class DialogHost
+    ' Shows real message boxes and dialogs. The host for an interactive Setup,
+    ' and for scripts run from Studio.
+
+    Implements ISetupHost
+
+    Private Const DefaultTitle As String = "Setup"
+
+    Private Function ISetupHost_ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
+        Dim style As Long
+        Select Case LCase$(icon)
+            Case "information": style = vbInformation
+            Case "warning": style = vbExclamation
+            Case "question": style = vbQuestion
+            Case "error": style = vbCritical
+        End Select
+        Select Case LCase$(buttons)
+            Case "yes/no": style = style Or vbYesNo
+            Case "ok/cancel": style = style Or vbOKCancel
+            Case "yes/no/cancel": style = style Or vbYesNoCancel
+        End Select
+        Select Case MsgBox(text, style, TitleOrDefault(title))
+            Case vbYes: Return "Yes"
+            Case vbNo: Return "No"
+            Case vbCancel: Return "Cancel"
+        End Select
+        Return "OK"
+    End Function
+
+    Private Function ISetupHost_PromptText(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
+        Return PromptForm.Ask(TitleOrDefault(title), description, value)
+    End Function
+
+    Private Function ISetupHost_BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
+        Dim prompt As String = description
+        If Len(prompt) = 0 Then prompt = title
+        Return BrowseForFolder(prompt, path)
+    End Function
+
+    Private Sub ISetupHost_ShowProgress(ByVal text As String)
+        If Len(text) = 0 Then
+            Unload ProgressForm
+        Else
+            ProgressForm.StatusText.Caption = text
+            If Not ProgressForm.Visible Then ProgressForm.Show
+            DoEvents
+        End If
+    End Sub
+
+    Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
+        MsgBox "Setup could not continue." & vbCrLf & vbCrLf & message & vbCrLf & vbCrLf & _
+               "Script line " & lineNumber & ": " & lineText, vbCritical, DefaultTitle
+    End Sub
+
+    Private Function TitleOrDefault(ByVal title As String) As String
+        If Len(title) = 0 Then Return DefaultTitle
+        Return title
+    End Function
+End Class

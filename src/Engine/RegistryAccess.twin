@@ -1,0 +1,124 @@
+Module RegistryAccess
+    ' Reading and writing the Windows registry.
+
+    Private Const KeyWrite As Long = &H20006
+    Private Const KeySetValue As Long = &H2
+    Private Const TypeString As Long = 1
+    Private Const TypeExpandString As Long = 2
+    Private Const TypeDword As Long = 4
+    Private Const AnyType As Long = &HFFFF&
+    Private Const ErrorFileNotFound As Long = 2
+
+    Private Declare PtrSafe Function RegCreateKeyExW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr, ByVal reserved As Long, ByVal className As LongPtr, ByVal options As Long, ByVal access As Long, ByVal security As LongPtr, ByRef result As LongPtr, ByVal disposition As LongPtr) As Long
+    Private Declare PtrSafe Function RegOpenKeyExW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr, ByVal options As Long, ByVal access As Long, ByRef result As LongPtr) As Long
+    Private Declare PtrSafe Function RegSetValueExW Lib "advapi32" (ByVal key As LongPtr, ByVal valueName As LongPtr, ByVal reserved As Long, ByVal valueType As Long, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
+    Private Declare PtrSafe Function RegGetValueW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr, ByVal valueName As LongPtr, ByVal flags As Long, ByRef valueType As Long, ByVal data As LongPtr, ByRef dataBytes As Long) As Long
+    Private Declare PtrSafe Function RegDeleteValueW Lib "advapi32" (ByVal key As LongPtr, ByVal valueName As LongPtr) As Long
+    Private Declare PtrSafe Function RegDeleteTreeW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr) As Long
+    Private Declare PtrSafe Function RegDeleteKeyW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr) As Long
+    Private Declare PtrSafe Function RegCloseKey Lib "advapi32" (ByVal key As LongPtr) As Long
+
+    ' Reads a string or DWORD value. Returns False when it does not exist or
+    ' has another type.
+    Public Function ReadRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String) As Boolean
+        Dim root As LongPtr = RootHandle(rootName)
+        Dim valueType As Long
+        Dim dataBytes As Long
+        If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), AnyType, valueType, 0, dataBytes) <> 0 Then Return False
+
+        Select Case valueType
+            Case TypeString, TypeExpandString
+                If dataBytes < 2 Then
+                    value = ""
+                    Return True
+                End If
+                ' Expanding an expandable string can need more room than the
+                ' first call reported, so ask again with the real buffer.
+                dataBytes = dataBytes + 2048
+                Dim buffer As String = String$(dataBytes \ 2, vbNullChar)
+                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), AnyType, valueType, StrPtr(buffer), dataBytes) <> 0 Then Return False
+                Dim terminator As Long = InStr(buffer, vbNullChar)
+                If terminator > 0 Then buffer = Left$(buffer, terminator - 1)
+                value = buffer
+                Return True
+            Case TypeDword
+                Dim number As Long
+                dataBytes = 4
+                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), AnyType, valueType, VarPtr(number), dataBytes) <> 0 Then Return False
+                value = CStr(number)
+                Return True
+        End Select
+        Return False
+    End Function
+
+    Public Sub WriteRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
+        ' Check the data before the key is created, so a bad line changes nothing.
+        If LCase$(typeName) = "dword" And Not IsNumber(data) Then
+            Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is not a number, so it cannot be stored as a DWORD."
+        End If
+
+        Dim key As LongPtr = CreateKeyHandle(rootName, subKey)
+        Dim status As Long
+        Select Case LCase$(typeName)
+            Case "dword"
+                Dim number As Long = CLng(ToNumber(data))
+                status = RegSetValueExW(key, StrPtr(valueName), 0, TypeDword, VarPtr(number), 4)
+            Case "expandable string"
+                status = RegSetValueExW(key, StrPtr(valueName), 0, TypeExpandString, StrPtr(data & vbNullChar), (Len(data) + 1) * 2)
+            Case Else
+                status = RegSetValueExW(key, StrPtr(valueName), 0, TypeString, StrPtr(data & vbNullChar), (Len(data) + 1) * 2)
+        End Select
+        RegCloseKey key
+        CheckStatus status, "write the value '" & valueName & "' in " & rootName & "\" & subKey
+    End Sub
+
+    Public Sub CreateRegistryKey(ByVal rootName As String, ByVal subKey As String)
+        RegCloseKey CreateKeyHandle(rootName, subKey)
+    End Sub
+
+    ' Deleting a value or key that does not exist is not an error.
+    Public Sub DeleteRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String)
+        Dim key As LongPtr
+        Dim status As Long = RegOpenKeyExW(RootHandle(rootName), StrPtr(subKey), 0, KeySetValue, key)
+        If status = ErrorFileNotFound Then Exit Sub
+        CheckStatus status, "open " & rootName & "\" & subKey
+        status = RegDeleteValueW(key, StrPtr(valueName))
+        RegCloseKey key
+        If status <> ErrorFileNotFound Then CheckStatus status, "delete the value '" & valueName & "'"
+    End Sub
+
+    Public Sub DeleteRegistryKey(ByVal rootName As String, ByVal subKey As String)
+        If Len(Trim$(subKey)) = 0 Then Err.Raise vbObjectError + 1061, "Edit Registry", "A key name is required to delete a key."
+        Dim root As LongPtr = RootHandle(rootName)
+        Dim status As Long = RegDeleteTreeW(root, StrPtr(subKey))
+        If status = ErrorFileNotFound Then Exit Sub
+        CheckStatus status, "delete " & rootName & "\" & subKey
+        RegDeleteKeyW root, StrPtr(subKey)
+    End Sub
+
+    Private Function CreateKeyHandle(ByVal rootName As String, ByVal subKey As String) As LongPtr
+        Dim key As LongPtr
+        CheckStatus RegCreateKeyExW(RootHandle(rootName), StrPtr(subKey), 0, 0, 0, KeyWrite, 0, key, 0), "create " & rootName & "\" & subKey
+        Return key
+    End Function
+
+    Private Function RootHandle(ByVal rootName As String) As LongPtr
+        ' The predefined keys are the 32-bit value &H80000000 and the three
+        ' after it, sign-extended to pointer size.
+        Const FirstPredefinedKey As LongPtr = -2147483647 - 1
+        Select Case UCase$(Trim$(rootName))
+            Case "HKEY_CLASSES_ROOT", "HKCR": Return FirstPredefinedKey
+            Case "HKEY_CURRENT_USER", "HKCU": Return FirstPredefinedKey + 1
+            Case "HKEY_LOCAL_MACHINE", "HKLM": Return FirstPredefinedKey + 2
+            Case "HKEY_USERS", "HKU": Return FirstPredefinedKey + 3
+        End Select
+        Err.Raise vbObjectError + 1062, "Registry", "Unknown registry root '" & rootName & "'."
+    End Function
+
+    Private Sub CheckStatus(ByVal status As Long, ByVal activity As String)
+        If status = 0 Then Exit Sub
+        Dim reason As String = "Windows error " & status
+        If status = 5 Then reason = "access is denied"
+        Err.Raise vbObjectError + 1063, "Registry", "Cannot " & activity & ": " & reason & "."
+    End Sub
+End Module

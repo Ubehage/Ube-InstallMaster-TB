@@ -1,0 +1,13 @@
+Class PackagePayload
+    ' Supplies Install File(s) with the files packed into the running
+    ' executable. Used by Setup.
+
+    Implements IPayloadSource
+
+    Private Sub IPayloadSource_ExtractTo(ByVal source As String, ByVal destination As String)
+        If Left$(source, 1) <> "#" Or Not IsNumber(Mid$(source, 2)) Then
+            Err.Raise vbObjectError + 1091, "Install File(s)", "'" & source & "' is not a packed file. Compile the script again."
+        End If
+        ExtractPayload CLng(ToNumber(Mid$(source, 2))), destination
+    End Sub
+End Class

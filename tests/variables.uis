@@ -1,0 +1,123 @@
+Document Type: UIS
+item: Set Variable
+  Variable=NAME
+  Value=World
+end
+item: Display Message
+  Title=Expand
+  Text=Hello %NAME%, 100%% sure, %UNDEFINED% stays, lone % stays, %name% too
+end
+item: Set Variable
+  Variable=NAME
+  Value=!
+  Append=Yes
+end
+item: Set Variable
+  Variable=UP
+  Value=%NAME%
+  Operation=Uppercase
+end
+item: Set Variable
+  Variable=LOW
+  Value=%NAME%
+  Operation=Lowercase
+end
+item: Set Variable
+  Variable=DIR
+  Value=C:\Program Files\Demo\demo.exe
+  Operation=Remove File Name
+end
+item: Set Variable
+  Variable=N
+  Value=10
+end
+item: Set Variable
+  Variable=N
+  Value=5
+  Operation=Increment
+end
+item: Set Variable
+  Variable=N
+  Operation=Decrement
+end
+item: Display Message
+  Title=Operations
+  Text=%NAME% %UP% %LOW% %DIR% %N%
+end
+item: Parse String
+  Source=key = value = more
+  Pattern==
+  Variable1=LEFT
+  Variable2=RIGHT
+  Trim=Yes
+end
+item: Parse String
+  Source=C:\a\b\c.txt
+  Pattern=\
+  Variable1=FOLDER
+  Variable2=FILE
+  Split At=Last
+end
+item: Parse String
+  Source=no match here
+  Pattern=#
+  Variable1=WHOLE
+  Variable2=NOTHING
+end
+item: Display Message
+  Title=Parse
+  Text=[%LEFT%] [%RIGHT%] [%FOLDER%] [%FILE%] [%WHOLE%] [%NOTHING%]
+end
+item: Get Environment Variable
+  Variable=MISSING
+  Name=UBE_NO_SUCH_VARIABLE
+  Default=fallback
+end
+item: Get Environment Variable
+  Variable=OS
+  Name=OS
+end
+item: Display Message
+  Title=Environment
+  Text=%MISSING% %OS%
+end
+item: Display Message
+  Title=Command line
+  Text=%GIVEN%
+end
+item: Display Message
+  Title=Lines
+  Text=first
+  Text=second %N%
+end
+item: Set Variable
+  Variable=TEN
+  Value=10
+end
+item: If Statement
+  Variable=TEN
+  Comparison=Greater Than
+  Value=9
+end
+item: Display Message
+  Title=Compare
+  Text=10 is greater than 9 as numbers
+end
+item: End Statement
+end
+item: Prompt for Text
+  Title=Prompt
+  Description=Your name
+  Variable=TYPED
+  Default=default text
+end
+item: Browse for Directory
+  Title=Browse
+  Description=Where
+  Variable=CHOSEN
+  Default=C:\Chosen\
+end
+item: Display Message
+  Title=Answers
+  Text=%TYPED% | %CHOSEN%
+end

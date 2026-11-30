@@ -1,0 +1,311 @@
+Module ActionCatalog
+    ' Every script action is defined here, once. Studio builds its palette,
+    ' its properties dialog and its script listing from these definitions, and
+    ' the compiler validates scripts against them. The handlers that run the
+    ' actions are in the Actions* modules, dispatched by ScriptRunner.
+    '
+    ' docs/script-format.md documents the same actions for script authors.
+    ' Keep the two in step.
+
+    Public Enum FieldKind
+        fkText          ' one line of text; may contain %VARIABLES%
+        fkMultiLine     ' several lines of text
+        fkVariable      ' the name of a variable, without percent signs
+        fkChoice        ' one of a fixed list of values
+        fkFlag          ' Yes or No
+        fkSourceFile    ' a file on the author's machine, packed at compile time
+        fkPath          ' a file or directory path on the target machine
+    End Enum
+
+    Public Enum BlockRole
+        brNone
+        brOpen          ' opens a block that runs when its condition holds
+        brLoop          ' opens a block that repeats while its condition holds
+        brElseIf
+        brElse
+        brClose
+    End Enum
+
+    Public Const MessageButtons As String = "OK|Yes/No|OK/Cancel|Yes/No/Cancel"
+    Public Const VariableNameRule As String = "Write the bare name, without % signs or spaces, using letters, digits and underscores."
+    Public Const RegistryRoots As String = "HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKEY_CLASSES_ROOT|HKEY_USERS"
+
+    Private mActions As Collection
+
+    ' All action definitions, in palette order.
+    Public Function Actions() As Collection
+        If mActions Is Nothing Then BuildCatalog
+        Return mActions
+    End Function
+
+    ' The definition of the named action, or Nothing when there is none.
+    Public Function FindAction(ByVal name As String) As ActionDef
+        On Error GoTo Missing
+        Return Actions()(UCase$(name))
+    Missing:
+        Return Nothing
+    End Function
+
+    ' The value of a field, falling back to the catalog default when the
+    ' script line does not store it.
+    Public Function ItemValue(ByVal item As ScriptItem, ByVal key As String) As String
+        If item.HasField(key) Then Return item.GetField(key)
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Return ""
+        Dim field As FieldDef = definition.FindField(key)
+        If field Is Nothing Then Return ""
+        Return field.DefaultValue
+    End Function
+
+    Public Function ItemFlag(ByVal item As ScriptItem, ByVal key As String) As Boolean
+        Return StrComp(ItemValue(item, key), "Yes", vbTextCompare) = 0
+    End Function
+
+    ' The part this script line plays in the block structure.
+    Public Function ItemRole(ByVal item As ScriptItem) As BlockRole
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Return brNone
+        If Len(definition.BlockField) > 0 Then
+            If StrComp(ItemValue(item, definition.BlockField), definition.BlockValue, vbTextCompare) = 0 Then Return brOpen
+            Return brNone
+        End If
+        Return definition.Role
+    End Function
+
+    ' The one-line text shown for a script line in the listing.
+    Public Function DescribeItem(ByVal item As ScriptItem) As String
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Return item.Action & " (unknown action)"
+
+        Dim text As String = definition.Summary
+        If StrComp(item.Action, "Set Variable", vbTextCompare) = 0 Then text = SetVariableSummary(item)
+        ' An optional result variable is worth showing only when it is used.
+        If Len(definition.ResultNote) > 0 And Len(ItemValue(item, "Variable")) > 0 Then text = text & " " & definition.ResultNote
+        Dim field As FieldDef
+        Dim value As String
+        For Each field In definition.Fields
+            If InStr(text, "{" & field.Key & "}") > 0 Then
+                If field.Kind = fkMultiLine Then
+                    value = Replace(item.GetLines(field.Key), vbCrLf, " ")
+                Else
+                    value = ItemValue(item, field.Key)
+                End If
+                text = Replace(text, "{" & field.Key & "}", value)
+            End If
+        Next
+        If ItemRole(item) = brOpen And definition.Role = brNone Then text = text & " (start block)"
+        Return RTrim$(text)
+    End Function
+
+    ' Set Variable reads differently for each operation.
+    Private Function SetVariableSummary(ByVal item As ScriptItem) As String
+        Dim amount As String = ItemValue(item, "Value")
+        If Len(amount) = 0 Then amount = "1"
+        Select Case LCase$(ItemValue(item, "Operation"))
+            Case "increment": Return "Set Variable {Variable} to {Variable} + " & amount
+            Case "decrement": Return "Set Variable {Variable} to {Variable} - " & amount
+            Case "uppercase": Return "Set Variable {Variable} to uppercase of {Value}"
+            Case "lowercase": Return "Set Variable {Variable} to lowercase of {Value}"
+            Case "remove file name": Return "Set Variable {Variable} to the directory of {Value}"
+        End Select
+        If ItemFlag(item, "Append") Then Return "Set Variable {Variable} to {Variable} followed by {Value}"
+        Return "Set Variable {Variable} to {Value}"
+    End Function
+
+    Private Sub BuildCatalog()
+        Set mActions = New Collection
+        DefineFlowActions
+        DefineVariableActions
+        DefineFileActions
+        DefineSystemActions
+        DefineUserInterfaceActions
+    End Sub
+
+    Private Function Define(ByVal name As String, ByVal category As String, ByVal summary As String, ByVal description As String, Optional ByVal role As BlockRole = brNone) As ActionDef
+        Dim definition As New ActionDef
+        definition.Name = name
+        definition.Category = category
+        definition.Summary = summary
+        definition.Description = description
+        definition.Role = role
+        mActions.Add definition, UCase$(name)
+        Return definition
+    End Function
+
+    Private Sub AddConditionFields(ByVal definition As ActionDef)
+        definition.AddField "Variable", "Variable", fkVariable, , , True
+        definition.AddField "Comparison", "Comparison", fkChoice, "Equals", ComparisonChoices
+        definition.AddField "Value", "Value", fkText
+    End Sub
+
+    Private Sub DefineFlowActions()
+        Const Category As String = "Flow"
+        Dim action As ActionDef
+
+        Set action = Define("Remark", Category, "Rem  {Text}", "A comment for the script author. It does nothing when the script runs.")
+        action.AddField "Text", "Comment", fkText
+
+        Set action = Define("If Statement", Category, "If {Variable} {Comparison} ""{Value}"" then", "Runs the lines up to the matching Else or End when the comparison holds.", brOpen)
+        AddConditionFields action
+
+        Set action = Define("ElseIf Statement", Category, "ElseIf {Variable} {Comparison} ""{Value}"" then", "Inside an If block: runs the following lines when no earlier branch ran and this comparison holds.", brElseIf)
+        AddConditionFields action
+
+        Define "Else Statement", Category, "Else", "Inside an If block: runs the following lines when no earlier branch ran.", brElse
+
+        Define "End Statement", Category, "End", "Closes the innermost If or While block.", brClose
+
+        Set action = Define("While Statement", Category, "While {Variable} {Comparison} ""{Value}"" loop", "Repeats the lines up to the matching End while the comparison holds.", brLoop)
+        AddConditionFields action
+
+        Set action = Define("Exit Installation", Category, "Exit Installation with code {Exit Code}", "Stops the script and ends Setup.")
+        action.AddField "Exit Code", "Exit code", fkText, "0"
+
+        Set action = Define("Pause", Category, "Pause {Milliseconds} ms", "Waits before running the next line.")
+        action.AddField "Milliseconds", "Milliseconds", fkText, "1000", , True
+    End Sub
+
+    Private Sub DefineVariableActions()
+        Const Category As String = "Variables"
+        Dim action As ActionDef
+
+        Set action = Define("Set Variable", Category, "Set Variable {Variable} to {Value}", "Gives a variable a value, or changes the value it has.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Value", "New value", fkText
+        action.AddField "Operation", "Operation", fkChoice, "None", "None|Increment|Decrement|Uppercase|Lowercase|Remove File Name"
+        action.AddField "Append", "Append to the existing value", fkFlag
+
+        Set action = Define("Get Environment Variable", Category, "Get Environment Variable {Name} into {Variable}", "Reads a Windows environment variable.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Name", "Environment variable", fkText, , , True
+        action.AddField "Default", "Default value", fkText
+
+        Set action = Define("Get Registry Key Value", Category, "Get Registry Key Value {Key} into {Variable}", "Reads a value from the registry.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Root", "Root", fkChoice, "HKEY_CURRENT_USER", RegistryRoots
+        action.AddField "Key", "Key", fkText, , , True
+        action.AddField "Value Name", "Value name", fkText
+        action.AddField "Default", "Default value", fkText
+
+        Set action = Define("Read INI Value", Category, "Read INI Value [{Section}] {Key} into {Variable}", "Reads one value from an INI file.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "File", "INI file", fkPath, , , True
+        action.AddField "Section", "Section", fkText, , , True
+        action.AddField "Key", "Key", fkText, , , True
+        action.AddField "Default", "Default value", fkText
+
+        Set action = Define("Get Temporary Filename", Category, "Get Temporary Filename into {Variable}", "Sets a variable to a file name that does not exist in the temporary directory.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+
+        Set action = Define("Parse String", Category, "Parse String ""{Source}"" into {Variable1} and {Variable2}", "Splits text at a pattern into two variables.")
+        action.AddField "Source", "Text to parse", fkText
+        action.AddField "Pattern", "Pattern", fkText, , , True
+        action.AddField "Variable1", "Variable for the first part", fkVariable
+        action.AddField "Variable2", "Variable for the second part", fkVariable
+        action.AddField "Split At", "Split at", fkChoice, "First", "First|Last"
+        action.AddField "Trim", "Trim spaces", fkFlag
+
+        Set action = Define("Check If File/Dir Exists", Category, "Check If {Test}: {Path}", "Tests for a file or directory, then starts a block, shows a message or aborts. The result can be stored in a variable as Yes or No.")
+        action.BlockField = "Action"
+        action.BlockValue = "Start Block"
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Path", "Path", fkPath, , , True
+        action.AddField "Test", "Test", fkChoice, "File Exists", "File Exists|File Does Not Exist|Directory Exists|Directory Does Not Exist"
+        action.AddField "Variable", "Variable for the result", fkVariable
+        action.AddField "Action", "When the test holds", fkChoice, "Start Block", "Start Block|Display Message|Abort Installation"
+        action.AddField "Title", "Message title", fkText
+        action.AddField "Text", "Message text", fkMultiLine
+    End Sub
+
+    Private Sub DefineFileActions()
+        Const Category As String = "Files"
+        Dim action As ActionDef
+
+        Set action = Define("Install File(s)", Category, "Install File {Source} to {Destination}", "Installs a file that is packed into Setup.exe when the script is compiled.")
+        action.AddField "Source", "Source file", fkSourceFile, , , True
+        action.AddField "Destination", "Destination", fkPath, , , True
+        action.AddField "Replace", "Replace existing file", fkChoice, "Always", "Always|Never"
+
+        Set action = Define("Copy Local File(s)", Category, "Copy Local File {Source} to {Destination}", "Copies a file that is already on the target machine.")
+        action.AddField "Source", "Source", fkPath, , , True
+        action.AddField "Destination", "Destination", fkPath, , , True
+        action.AddField "Replace", "Replace existing file", fkChoice, "Always", "Always|Never"
+
+        Set action = Define("Create Directory", Category, "Create Directory {Path}", "Creates a directory and any missing parent directories.")
+        action.AddField "Path", "Directory", fkPath, , , True
+
+        Set action = Define("Delete File(s)", Category, "Delete File(s) {Path}", "Deletes a file, or every file matching a wildcard.")
+        action.AddField "Path", "File", fkPath, , , True
+
+        Set action = Define("Rename File/Directory", Category, "Rename {Path} to {New Name}", "Renames a file or directory in place.")
+        action.AddField "Path", "Existing path", fkPath, , , True
+        action.AddField "New Name", "New name", fkText, , , True
+
+        Set action = Define("Edit INI File", Category, "Edit INI File {File} [{Section}] {Key}={Value}", "Writes one value to an INI file.")
+        action.AddField "File", "INI file", fkPath, , , True
+        action.AddField "Section", "Section", fkText, , , True
+        action.AddField "Key", "Key", fkText, , , True
+        action.AddField "Value", "Value", fkText
+    End Sub
+
+    Private Sub DefineSystemActions()
+        Const Category As String = "System"
+        Dim action As ActionDef
+
+        Set action = Define("Edit Registry", Category, "Edit Registry: {Operation} {Root}\{Key} {Value Name}", "Writes or removes a registry key or value.")
+        action.AddField "Operation", "Operation", fkChoice, "Set Value", "Set Value|Create Key|Delete Value|Delete Key"
+        action.AddField "Root", "Root", fkChoice, "HKEY_CURRENT_USER", RegistryRoots
+        action.AddField "Key", "Key", fkText, , , True
+        action.AddField "Value Name", "Value name", fkText
+        action.AddField "Data", "Data", fkText
+        action.AddField "Type", "Data type", fkChoice, "String", "String|Expandable String|DWORD"
+
+        Set action = Define("Create Shortcut", Category, "Create Shortcut {Shortcut} to {Target}", "Creates a shortcut (.lnk) file.")
+        action.AddField "Shortcut", "Shortcut file (.lnk)", fkPath, , , True
+        action.AddField "Target", "Target", fkPath, , , True
+        action.AddField "Arguments", "Arguments", fkText
+        action.AddField "Working Directory", "Working directory", fkPath
+        action.AddField "Description", "Description", fkText
+        action.AddField "Icon", "Icon file", fkPath
+        action.AddField "Icon Index", "Icon index", fkText, "0"
+
+        Set action = Define("Execute Program", Category, "Execute Program {Path} {Command Line}", "Runs a program or opens a document.")
+        action.AddField "Path", "Program or document", fkPath, , , True
+        action.AddField "Command Line", "Command line", fkText
+        action.AddField "Working Directory", "Working directory", fkPath
+        action.AddField "Window", "Window", fkChoice, "Normal", "Normal|Minimized|Maximized|Hidden"
+        action.AddField "Wait", "Wait for the program to exit", fkFlag
+        action.AddField "Exit Code Variable", "Variable for the exit code", fkVariable
+    End Sub
+
+    Private Sub DefineUserInterfaceActions()
+        Const Category As String = "User Interface"
+        Dim action As ActionDef
+
+        Set action = Define("Display Message", Category, "Display Message ""{Title}""", "Shows a message box. The button the user chooses (OK, Yes, No or Cancel) can be stored in a variable, and can start a block.")
+        action.BlockField = "Start Block"
+        action.BlockValue = "Yes"
+        action.ResultNote = "answer into {Variable}"
+        action.AddField "Title", "Title", fkText
+        action.AddField "Text", "Message", fkMultiLine
+        action.AddField "Icon", "Icon", fkChoice, "Information", "None|Information|Warning|Question|Error"
+        action.AddField "Buttons", "Buttons", fkChoice, "OK", MessageButtons
+        action.AddField "Variable", "Variable for the answer", fkVariable
+        action.AddField "Start Block", "Start a block that runs for Yes or OK", fkFlag
+
+        Set action = Define("Prompt for Text", Category, "Prompt for Text into {Variable}", "Asks the user to type a value.")
+        action.AddField "Title", "Title", fkText
+        action.AddField "Description", "Description", fkMultiLine
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Default", "Default value", fkText
+
+        Set action = Define("Browse for Directory", Category, "Browse for Directory into {Variable}", "Asks the user to choose a directory.")
+        action.AddField "Title", "Title", fkText
+        action.AddField "Description", "Description", fkMultiLine
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Default", "Default directory", fkPath
+
+        Set action = Define("Display Progress Message", Category, "Display Progress Message ""{Text}""", "Shows a line of status text. Empty text hides the progress window.")
+        action.AddField "Text", "Text", fkText
+    End Sub
+End Module

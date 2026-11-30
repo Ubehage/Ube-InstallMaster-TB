@@ -1,0 +1,5 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000102")]
+[PredeclaredId]
+Class ProgressForm
+    ' Shows the status text set by Display Progress Message.
+End Class
