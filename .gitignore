@@ -1,3 +1,9 @@
 /.build/
+
+# Build, test and release scripts, and the test scripts they run. They are
+# tied to the owner's machine and stay local.
+/tools/
+/tests/
+
 /media/*
 !/media/studio.png

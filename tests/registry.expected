@@ -1,4 +1,0 @@
-[Message] Read: [hello from Software\UbeInstallMasterTest\Sub] [42] [none]
-[Message] Delete: [value deleted] [key deleted]
-[Error] Line 14 (Edit Registry: Set Value HKEY_CURRENT_USER\%KEY% Bad): 'not a number' is not a number, so it cannot be stored as a DWORD.
-exit 1
