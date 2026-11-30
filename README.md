@@ -34,6 +34,8 @@ End
 
 **Test runs** come in two kinds, besides running a script for real. *Simulate* carries out every action but sends all changes to a sandbox that is deleted afterwards, so you see what the installer would do without installing anything. *Walk through* skips everything that changes the computer, so you can check messages and branching in seconds.
 
+**Stepping** works with all three: switch on Pause and the run stops before each line, with the line marked in the script and the variables and their values shown in a panel beside it.
+
 **Administrator rights** are asked for only when the script needs them. Compile sees whether the script writes to Program Files, the Windows folders, or the machine-wide registry, and only then does the installer show the Windows consent prompt when it starts.
 
 **Uninstall** works from a log. A script that opens an install log has everything it creates recorded, and one more action lists the program in Windows with an uninstaller that undoes those records. Each file can be set to be removed always, kept when the user has changed it, or kept.
@@ -100,7 +102,6 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- Step-by-step debugging of scripts.
 - Custom dialogs and wizard pages, with a dialog editor.
 - More actions: services, fonts, text file editing, system information, and others.
 

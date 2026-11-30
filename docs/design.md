@@ -112,6 +112,10 @@ Each installed file is recorded with the uninstall rule of its script line: remo
 
 A simulation carries them out through `Sandbox`. Every handler passes the paths and registry keys it touches through that module: `DiskPath` gives where to write, `SeenPath` and its relatives give where to read, laying what the simulation wrote over the real machine. Outside a simulation each of those functions returns what it was given, which is why the handlers need no second code path and a real installation is unaffected. The sandbox is a directory under `%TEMP%` and a registry key under the current user, both deleted when the run ends.
 
+### Stepping
+
+A runner that has a `Stepper` calls its `BeforeLine` before each line. Studio's main form is that stepper. With the Pause switch on, it marks the line in `ScriptView`, fills the Variables panel, and waits, handling window messages, until the user chooses Next, Run, or Stop. The runner knows nothing about windows, and Setup and the console runner simply have no stepper.
+
 ## Administrator rights
 
 Setup's manifest asks for no special rights, so an ordinary installer starts without a consent prompt. `ScriptCompiler` reads the script for lines that write to protected locations and stores the result as a resource in the installer. Setup checks that resource before running the first line and, when it lacks the rights, starts itself again through the Windows consent prompt and passes on the exit code. The decision cannot be made later: restarting half way through would run the first half of the script twice. `docs/script-format.md` lists what counts.

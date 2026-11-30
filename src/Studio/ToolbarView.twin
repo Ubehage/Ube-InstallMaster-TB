@@ -38,6 +38,8 @@ Class ToolbarView
     Private mTips() As String
     Private mLeft() As Long
     Private mWidth() As Long
+    Private mUsable() As Boolean        ' False for a command that cannot be used just now
+    Private mChecked() As Boolean       ' True for a switch that is on
     Private mCount As Long
 
     Private mEnabled As Boolean
@@ -95,6 +97,29 @@ Class ToolbarView
         Draw
     End Property
 
+    ' Makes the commands named in 'keys' (separated by |) usable and the
+    ' others not, or the other way round.
+    Public Sub SetUsable(ByVal keys As String, ByVal listedAreUsable As Boolean)
+        Dim index As Long
+        Dim listed As Boolean
+        For index = 0 To mCount - 1
+            listed = InStr(1, "|" & keys & "|", "|" & mKeys(index) & "|", vbTextCompare) > 0
+            mUsable(index) = (listed = listedAreUsable)
+        Next
+        mHover = -1
+        mPressed = -1
+        Draw
+    End Sub
+
+    ' Shows a command as switched on or off.
+    Public Sub SetChecked(ByVal key As String, ByVal checked As Boolean)
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If StrComp(mKeys(index), key, vbTextCompare) = 0 Then mChecked(index) = checked
+        Next
+        Draw
+    End Sub
+
     Public Sub Resized()
         If Not mCanvas Is Nothing Then Draw
     End Sub
@@ -106,6 +131,9 @@ Class ToolbarView
         ReDim Preserve mTips(0 To mCount)
         ReDim Preserve mLeft(0 To mCount)
         ReDim Preserve mWidth(0 To mCount)
+        ReDim Preserve mUsable(0 To mCount)
+        ReDim Preserve mChecked(0 To mCount)
+        mUsable(mCount) = True
         mKeys(mCount) = key
         mCaptions(mCount) = caption
         mGlyphs(mCount) = glyph
@@ -126,21 +154,22 @@ Class ToolbarView
             If Len(mKeys(index)) = 0 Then
                 mCanvas.Line (x + SeparatorWidth \ 2, top + 3)-(x + SeparatorWidth \ 2, bottom - 3), SeparatorColor
             Else
-                If mEnabled And index = mPressed And index = mHover Then
+                Dim usable As Boolean = mEnabled And mUsable(index)
+                If mChecked(index) Or (usable And index = mPressed And index = mHover) Then
                     mCanvas.Line (x, top)-(x + mWidth(index) - 1, bottom), PressedColor, BF
-                ElseIf mEnabled And index = mHover And mPressed < 0 Then
+                ElseIf usable And index = mHover And mPressed < 0 Then
                     mCanvas.Line (x, top)-(x + mWidth(index) - 1, bottom), HoverColor, BF
                 End If
 
                 UseIconFont
-                mCanvas.ForeColor = IIf(mEnabled, IconColor, DisabledColor)
+                mCanvas.ForeColor = IIf(usable, IconColor, DisabledColor)
                 mCanvas.CurrentX = x + ButtonPadding
                 mCanvas.CurrentY = (height - mCanvas.TextHeight(mGlyphs(index))) \ 2 + 1
                 mCanvas.Print mGlyphs(index);
                 Dim textLeft As Long = mCanvas.CurrentX + IconGap
 
                 UseTextFont
-                mCanvas.ForeColor = IIf(mEnabled, TextColor, DisabledColor)
+                mCanvas.ForeColor = IIf(usable, TextColor, DisabledColor)
                 mCanvas.CurrentX = textLeft
                 mCanvas.CurrentY = (height - mCanvas.TextHeight(mCaptions(index))) \ 2
                 mCanvas.Print mCaptions(index);
@@ -164,7 +193,7 @@ Class ToolbarView
         If y < 0 Or y >= mCanvas.ScaleHeight Then Return -1
         Dim index As Long
         For index = 0 To mCount - 1
-            If Len(mKeys(index)) > 0 And x >= mLeft(index) And x < mLeft(index) + mWidth(index) Then Return index
+            If Len(mKeys(index)) > 0 And mUsable(index) And x >= mLeft(index) And x < mLeft(index) + mWidth(index) Then Return index
         Next
         Return -1
     End Function

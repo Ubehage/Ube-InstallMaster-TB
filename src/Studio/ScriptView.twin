@@ -37,6 +37,8 @@ Class ScriptView
     Private Const ErrorColor As Long = &H3030E0
     Private Const SelectionColor As Long = &HF7E4CC
     Private Const InactiveSelectionColor As Long = &HEDEAE8
+    Private Const RunningLineColor As Long = &HC4F4FF
+    Private Const RunningMarkColor As Long = &HA0E0&
 
     Private Const RowPadding As Long = 6
     Private Const WheelRows As Long = 3
@@ -52,6 +54,7 @@ Class ScriptView
     Private mTopRow As Long             ' first row on screen, from 0
     Private mSelectedRow As Long        ' the current row, from 0
     Private mAnchorRow As Long          ' the other end of the selected run
+    Private mRunningRow As Long         ' the line a paused run is about to run, -1 for none
     Private mRowHeight As Long
     Private mGutterWidth As Long
     Private mIndentWidth As Long
@@ -67,6 +70,7 @@ Class ScriptView
         mRowHeight = mCanvas.TextHeight("Ag") + RowPadding
         mIndentWidth = mCanvas.TextWidth("0000")
         mRowCount = 1
+        mRunningRow = -1
         ReDim mText(0 To 0)
         ReDim mDepth(0 To 0)
         ReDim mKind(0 To 0)
@@ -121,6 +125,26 @@ Class ScriptView
 
     Public Property Let SelectedLine(ByVal line As Long)
         SelectRange line, line
+    End Property
+
+    ' The line a paused run is about to carry out, from 1, or 0 for none.
+    ' It is shown with a mark of its own and brought into view; the
+    ' selection is left alone.
+    Public Property Get RunningLine() As Long
+        Return mRunningRow + 1
+    End Property
+
+    Public Property Let RunningLine(ByVal line As Long)
+        mRunningRow = line - 1
+        If mRunningRow >= 0 And mRunningRow <= mRowCount - 1 Then
+            If mRunningRow < mTopRow Or mRunningRow > mTopRow + VisibleRows() - 1 Then
+                mTopRow = mRunningRow - VisibleRows() \ 3
+                If mTopRow < 0 Then mTopRow = 0
+                If mTopRow > LastTopRow() Then mTopRow = LastTopRow()
+            End If
+            SyncScrollBar
+        End If
+        Draw
     End Property
 
     ' The first and last line of the selected run, from 1.
@@ -187,6 +211,10 @@ Class ScriptView
             If y > height Then Exit For
             If row >= FirstSelectedLine - 1 And row <= LastSelectedLine - 1 Then
                 mCanvas.Line (mGutterWidth, y)-(width, y + mRowHeight - 1), IIf(mFocused, SelectionColor, InactiveSelectionColor), BF
+            End If
+            If row = mRunningRow Then
+                mCanvas.Line (mGutterWidth, y)-(width, y + mRowHeight - 1), RunningLineColor, BF
+                mCanvas.Line (0, y)-(4, y + mRowHeight - 1), RunningMarkColor, BF
             End If
             If row < mRowCount - 1 Then DrawRow row, y
         Next

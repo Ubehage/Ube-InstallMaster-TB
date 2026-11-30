@@ -10,6 +10,9 @@ Class ScriptRunner
     ' How the script is run: for real, as a simulation, or as a walk-through.
     Public Mode As RunMode
 
+    ' Set by a debugger to be told about each line before it runs.
+    Public Stepper As IStepControl
+
     ' Set by Setup when the installer was compiled as needing administrator
     ' rights. The install log passes it on to the uninstaller.
     Public NeedsAdministrator As Boolean
@@ -41,6 +44,10 @@ Class ScriptRunner
         Dim line As Long = 1
         Do While line <= script.Count And Not mStopped
             LineNumber = line
+            If Not Stepper Is Nothing Then
+                Stepper.BeforeLine Me
+                If mStopped Then Exit Do
+            End If
             Select Case layout.Role(line)
                 Case brOpen, brLoop
                     If RunLine(script.Item(line)) Then
@@ -116,6 +123,10 @@ Class ScriptRunner
             Select Case layout.Role(branch)
                 Case brElseIf
                     LineNumber = branch
+                    If Not Stepper Is Nothing Then
+                        Stepper.BeforeLine Me
+                        If mStopped Then Return branch + 1
+                    End If
                     If RunLine(script.Item(branch)) Then Return branch + 1
                     If mStopped Then Return branch + 1
                     branch = layout.NextBranch(branch)

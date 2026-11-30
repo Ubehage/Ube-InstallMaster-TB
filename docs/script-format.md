@@ -221,6 +221,14 @@ The actions that count as changing the machine are those of the Files, System, a
 
 A simulation has two limits. It does not start programs: `Execute Program` is listed as not simulated, and its exit code variable is not set. `Require Administrator` is passed over in the same way. And it cannot hide something real: a real file that the script deletes or renames is left where it is, so a later line still finds it.
 
+### Stepping through a run
+
+Studio can pause a run before each line. Turn on **Pause** (F9) and start the script with Run, Simulate, or Walk; it stops before the first line. The line about to run is marked in the script, and a Variables panel beside it lists the script's variables with their values, newest first, followed by the ones every script starts with.
+
+While the run is paused, **Next** (F10) carries out the marked line and pauses at the following one, **Run** (F5) carries on without pausing, and **Stop** (Esc) ends the run. A stopped run ends with exit code 1.
+
+Stepping through a simulation is the safe way to watch an installer work: every line really runs, the variables show what it found, and nothing on the machine changes.
+
 ## Compiled scripts
 
 Compile writes the script that Setup runs. It differs from the source script in one way: each `Install File(s)` line gains one `Packed` field per file, `Packed=#<resource id>|<path below the destination>`, naming the payload resource that holds the file. The path is empty for a single file.

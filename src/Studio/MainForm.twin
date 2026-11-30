@@ -1,11 +1,14 @@
 [FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000201")]
 [PredeclaredId]
 Class MainForm
+    Implements IStepControl
     ' The Script Editor: a toolbar, the action palette on the left, the
     ' script on the right, and the messages from Compile and Run below.
     '
     ' Keyboard: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, F7 Compile, F5 Run,
-    ' F6 Simulate, F8 Walk through, Ctrl+F filter the actions. In the script: Enter edits, Delete deletes,
+    ' F6 Simulate, F8 Walk through, Ctrl+F filter the actions. F9 switches
+    ' pausing at each line on and off; in a paused run F10 runs the next
+    ' line, F5 carries on without pausing, and Esc stops. In the script: Enter edits, Delete deletes,
     ' Ctrl+Z and Ctrl+Y undo and redo, Ctrl+X, Ctrl+C and Ctrl+V cut, copy
     ' and paste lines, Ctrl+D duplicates, Ctrl+Up and Ctrl+Down move the
     ' lines, and Shift with a click or an arrow key selects several lines.
@@ -14,6 +17,11 @@ Class MainForm
     Private Const ScriptFilter As String = "Ube InstallMaster scripts (*.uis)|*.uis|All files|*.*"
     Private Const StubName As String = "UbeSetup.exe"
     Private Const UndoLimit As Long = 200
+    Private Const VariablesWidth As Long = 280
+    Private Const IdleOnlyCommands As String = "Next|Stop"
+    Private Const PausedCommands As String = "Next|Run|Stop"
+
+    Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
 
     Private WithEvents mToolbar As ToolbarView
     Private WithEvents mView As ScriptView
@@ -22,6 +30,16 @@ Class MainForm
     Private mPath As String                 ' "" until the script is saved
     Private mModified As Boolean
     Private mRunning As Boolean
+
+    ' Stepping. mPauseAtLines is the Pause switch: a run started while it is
+    ' on stops before each line. While a run is stopped at a line, mPaused
+    ' is True and the form waits in BeforeLine for one of the three
+    ' commands, which set mResume.
+    Private mPauseAtLines As Boolean
+    Private mPaused As Boolean
+    Private mResume As Boolean
+    Private mStopAsked As Boolean
+    Private mStandardVariables As Long  ' how many variables Setup defines before the script starts
     Private mMessageLines As Collection     ' the script line of each message, 0 for none
 
     ' Undo and redo keep whole copies of the script as text, newest last,
@@ -37,10 +55,10 @@ Class MainForm
     Private Sub Form_Load()
         Set mToolbar = New ToolbarView
         mToolbar.Attach ToolbarCanvas
-        mToolbar.AddButton "New", "New", &HE7C3&, "New script (Ctrl+N)"
-        mToolbar.AddButton "Open", "Open", &HE8E5&, "Open a script (Ctrl+O)"
-        mToolbar.AddButton "Save", "Save", &HE74E&, "Save the script (Ctrl+S)"
-        mToolbar.AddButton "SaveAs", "Save As", &HE792&, "Save the script under a new name (Ctrl+Shift+S)"
+        mToolbar.AddButton "New", "", &HE7C3&, "New script (Ctrl+N)"
+        mToolbar.AddButton "Open", "", &HE8E5&, "Open a script (Ctrl+O)"
+        mToolbar.AddButton "Save", "", &HE74E&, "Save the script (Ctrl+S)"
+        mToolbar.AddButton "SaveAs", "", &HE792&, "Save the script under a new name (Ctrl+Shift+S)"
         mToolbar.AddSeparator
         mToolbar.AddButton "Undo", "", &HE7A7&, "Undo the last change (Ctrl+Z)"
         mToolbar.AddButton "Redo", "", &HE7A6&, "Redo the change that was undone (Ctrl+Y)"
@@ -54,12 +72,17 @@ Class MainForm
         mToolbar.AddButton "Simulate", "Simulate", &HE7AC&, "Run every action, with all changes sent to a sandbox that is deleted afterwards (F6)"
         mToolbar.AddButton "Walk", "Walk", &HE7B3&, "Run the script, skipping every action that changes the computer (F8)"
         mToolbar.AddSeparator
+        mToolbar.AddButton "Pause", "", &HE769&, "Pause before each line of a run, to step through it (F9)"
+        mToolbar.AddButton "Next", "", &HE72A&, "Run the next line (F10)"
+        mToolbar.AddButton "Stop", "", &HE71A&, "Stop the run (Esc)"
+        mToolbar.AddSeparator
         mToolbar.AddButton "Edit", "", &HE70F&, "Edit the selected line (Enter)"
         mToolbar.AddButton "Duplicate", "", &HF413&, "Duplicate the selected lines (Ctrl+D)"
         mToolbar.AddButton "Delete", "", &HE74D&, "Delete the selected lines (Delete)"
         mToolbar.AddButton "Up", "", &HE74A&, "Move the selected lines up (Ctrl+Up)"
         mToolbar.AddButton "Down", "", &HE74B&, "Move the selected lines down (Ctrl+Down)"
         mToolbar.Layout
+        mToolbar.SetUsable IdleOnlyCommands, False
 
         Set mView = New ScriptView
         mView.Attach ScriptCanvas, ScriptScroll
@@ -86,6 +109,8 @@ Class MainForm
         Dim listHeight As Long = messagesTop - LabelHeight - 6 - listTop
         Dim scriptLeft As Long = Margin + PaletteWidth + Margin
         Dim scriptWidth As Long = Me.ScaleWidth - scriptLeft - Margin
+        ' The variables panel takes its width from the script while it shows.
+        If VariablesList.Visible Then scriptWidth = scriptWidth - VariablesWidth - Margin
         If listHeight < 80 Or scriptWidth < 120 Then Exit Sub
 
         ToolbarCanvas.Move 0, 0, Me.ScaleWidth, ToolbarHeight
@@ -95,6 +120,8 @@ Class MainForm
         ScriptLabel.Move scriptLeft, labelTop
         ScriptCanvas.Move scriptLeft, listTop, scriptWidth - ScriptScroll.Width, listHeight
         ScriptScroll.Move scriptLeft + scriptWidth - ScriptScroll.Width, listTop, ScriptScroll.Width, listHeight
+        VariablesLabel.Move scriptLeft + scriptWidth + Margin, labelTop
+        VariablesList.Move scriptLeft + scriptWidth + Margin, listTop, VariablesWidth, listHeight
         MessagesLabel.Move Margin, messagesTop - LabelHeight
         MessagesList.Move Margin, messagesTop, Me.ScaleWidth - 2 * Margin, MessagesHeight
 
@@ -136,6 +163,9 @@ Class MainForm
                 Case vbKeyF5: key = "Run"
                 Case vbKeyF6: key = "Simulate"
                 Case vbKeyF8: key = "Walk"
+                Case vbKeyF9: key = "Pause"
+                Case vbKeyF10: key = "Next"
+                Case vbKeyEscape: If mPaused Then key = "Stop"
             End Select
         End If
         If Len(key) = 0 Then Exit Sub
@@ -171,6 +201,19 @@ Class MainForm
     End Sub
 
     Private Sub RunCommand(ByVal key As String)
+        If mPaused Then
+            ' A paused run takes three commands; BeforeLine is waiting for them.
+            Select Case key
+                Case "Next": mResume = True
+                Case "Run"
+                    mPauseAtLines = False
+                    mResume = True
+                Case "Stop"
+                    mStopAsked = True
+                    mResume = True
+            End Select
+            Exit Sub
+        End If
         If mRunning Then Exit Sub
         Select Case key
             Case "New": If ConfirmDiscard() Then StartNewScript
@@ -186,6 +229,7 @@ Class MainForm
             Case "Run": RunScript rmInstall
             Case "Simulate": RunScript rmSimulate
             Case "Walk": RunScript rmWalkThrough
+            Case "Pause": SetPauseAtLines Not mPauseAtLines
             Case "Edit": EditSelectedLine
             Case "Duplicate": DuplicateSelectedLines
             Case "Delete": DeleteSelectedLines
@@ -539,13 +583,21 @@ Class MainForm
         Set runner.Host = host
         Set runner.Payload = payload
         runner.Mode = mode
+        Set runner.Stepper = Me
         DefineStandardVariables runner.Variables
         If Len(mPath) > 0 Then runner.Variables.SetValue "INST", ScriptFolder()
+        mStandardVariables = runner.Variables.Names.Count
 
+        ' The Pause switch may be turned off during the run by carrying on
+        ' with Run; it is put back afterwards.
+        Dim pauseWasOn As Boolean = mPauseAtLines
+        mStopAsked = False
         SetRunning True
         Dim exitCode As Long = runner.Run(mScript)
         runner.Host.ShowProgress ""
         SetRunning False
+        mView.RunningLine = 0
+        SetPauseAtLines pauseWasOn
 
         Dim index As Long
         For index = 1 To host.NoteTexts.Count
@@ -554,6 +606,7 @@ Class MainForm
         Dim kind As String = "The script"
         If mode = rmSimulate Then kind = "The simulation"
         If mode = rmWalkThrough Then kind = "The walk-through"
+        If mStopAsked Then kind = kind & " was stopped and"
         AddMessage kind & " ended at line " & runner.LineNumber & " with exit code " & exitCode & ".", runner.LineNumber
     End Sub
 
@@ -570,10 +623,71 @@ Class MainForm
         Return False
     End Function
 
+    ' ------------------------------------------------------------ stepping
+
+    ' The Pause switch. The variables panel shows while it is on.
+    Private Sub SetPauseAtLines(ByVal pause As Boolean)
+        mPauseAtLines = pause
+        mToolbar.SetChecked "Pause", pause
+        If VariablesList.Visible <> pause Then
+            VariablesLabel.Visible = pause
+            VariablesList.Visible = pause
+            If Not pause Then VariablesList.Clear
+            Form_Resize
+        End If
+    End Sub
+
+    ' Called by the runner before each line. With the Pause switch on, shows
+    ' the line and the variables and waits for Next, Run or Stop.
+    Private Sub IStepControl_BeforeLine(ByVal runner As ScriptRunner)
+        If Not mPauseAtLines Then Exit Sub
+        mView.RunningLine = runner.LineNumber
+        ShowVariables runner.Variables
+
+        mPaused = True
+        mResume = False
+        mToolbar.SetUsable PausedCommands, True
+        VariablesList.SetFocus          ' so that F10, F5 and Esc reach the form
+        Do Until mResume
+            DoEvents
+            Sleep 15
+        Loop
+        mPaused = False
+        mToolbar.SetUsable "", True     ' nothing is usable while a line runs
+
+        If mStopAsked Then runner.StopScript 1
+        If Not mPauseAtLines Then mView.RunningLine = 0
+    End Sub
+
+    ' Lists the variables the script has set, newest first, then the ones
+    ' every script starts with.
+    Private Sub ShowVariables(ByVal variables As ScriptVariables)
+        Dim names As Collection = variables.Names
+        Dim index As Long
+        VariablesList.Clear
+        For index = names.Count To mStandardVariables + 1 Step -1
+            VariablesList.AddItem VariableLine(variables, CStr(names(index)))
+        Next
+        If names.Count > mStandardVariables Then VariablesList.AddItem ""
+        For index = 1 To mStandardVariables
+            VariablesList.AddItem VariableLine(variables, CStr(names(index)))
+        Next
+    End Sub
+
+    Private Function VariableLine(ByVal variables As ScriptVariables, ByVal name As String) As String
+        Dim value As String = Replace(Replace(variables.GetValue(name), vbCr, ""), vbLf, " | ")
+        If Len(value) > 200 Then value = Left$(value, 200) & "..."
+        Return name & " = " & value
+    End Function
+
     ' While a script runs, the editor must not change it.
     Private Sub SetRunning(ByVal running As Boolean)
         mRunning = running
-        mToolbar.Enabled = Not running
+        If running Then
+            mToolbar.SetUsable "", True
+        Else
+            mToolbar.SetUsable IdleOnlyCommands, False
+        End If
         ActionsList.Enabled = Not running
         FilterText.Enabled = Not running
         ScriptCanvas.Enabled = Not running

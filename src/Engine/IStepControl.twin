@@ -1,0 +1,10 @@
+Class IStepControl
+    ' Lets a debugger follow a running script. When a runner has one, it
+    ' calls BeforeLine before each line it is about to run; the debugger can
+    ' show the line and the variables, wait for the user, and end the run
+    ' with runner.StopScript.
+    ' Implement this interface; the method here is intentionally empty.
+
+    Public Sub BeforeLine(ByVal runner As ScriptRunner)
+    End Sub
+End Class

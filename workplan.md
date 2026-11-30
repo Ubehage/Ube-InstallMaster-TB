@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `S-04`**, step-through Debug.
+**Next task: `D-01`**, custom dialogs and wizard pages. Its design goes to the owner for review before any code.
 
 | Task | Status |
 | --- | --- |
@@ -16,12 +16,12 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | S-01 · Script view: colours, line numbers, keyboard, icon toolbar | Done |
 | S-02 · Studio editing: undo, clipboard, multi-select | Done |
 | S-03 · Test runs: Simulate and Walk through | Done |
-| S-04 · Step-through Debug | Ready |
+| S-04 · Step-through Debug | Done |
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
 | A-04 · Remaining everyday actions | Pending |
-| D-01 · Custom Dialog and Wizard Loop | Pending |
+| D-01 · Custom Dialog and Wizard Loop | Ready |
 | P-01 · Large payloads | Pending |
 | P-02 · Include Script and compiler variables | Pending |
 | P-03 · Command-line variables, clean-VM verification, signing | Pending |
@@ -68,7 +68,7 @@ Undo and redo. Cut, copy, and paste of script lines, within Studio and as `.uis`
 
 Two kinds, as the owner specified: Simulate, which runs everything with all changes sent to a sandbox, and Walk through, which skips everything that changes the computer.
 
-### S-04 · Step-through Debug
+### S-04 · Step-through Debug (done)
 
 Step one line at a time, show the current line in the script view, and show a live variable list. The owner wants debugging to come in the same two kinds as test runs, so stepping should work in Run, Simulate, and Walk through.
 
@@ -203,9 +203,12 @@ Also: the build's check for IDE changes compared file times, which a git rebase 
 
 Not verified: F6 and F8, and the limits of a simulation on a script that deletes real files.
 
+**2026-12-01 · S-04 done.** The owner chose the main window, with the variables in a side panel. `ScriptRunner` calls an optional `IStepControl` before each line; Studio's main form implements it. A Pause switch (F9) makes Run, Simulate, and Walk stop before each line; Next (F10), Run (F5), and Stop (Esc) drive a paused run. `ScriptView` marks the line about to run, and a Variables panel, shown while Pause is on, lists the script's variables newest first and then the standard ones. `ToolbarView` gained per-button usable and pressed states. To make room, the file commands are icon-only too.
+
+Verified by driving Studio through its toolbar: with Pause on, a simulation of `tests\simulate.uis` stopped at line 1; seven presses of Next reached line 8 with that line marked and `INSTALLED = Yes` in the panel; Run then finished the script, with its 13 notes in Messages and nothing created on the machine. The four test suites pass unchanged. Stop ended a paused run with the message that it was stopped. Not verified: the F9, F10, and Esc keys.
+
 Where the owner's input is needed before going on:
 
-- *S-04, Debug.* Should stepping live in the main window (current line highlighted, variables in a panel) or in a window of its own?
 - *D-01, custom dialogs.* The design needs the owner's review before code, as the task says.
 - *The decisions listed above* under S-02, A-01 and A-03.
 
