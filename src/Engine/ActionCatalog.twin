@@ -17,6 +17,12 @@ Module ActionCatalog
         fkPath          ' a file or directory path on the target machine
     End Enum
 
+    Public Enum RunMode
+        rmInstall       ' every action is carried out
+        rmSimulate      ' every action is carried out, with its changes sent to the sandbox
+        rmWalkThrough   ' actions that change the computer are skipped
+    End Enum
+
     Public Enum BlockRole
         brNone
         brOpen          ' opens a block that runs when its condition holds
@@ -28,6 +34,10 @@ Module ActionCatalog
 
     Public Const MessageButtons As String = "OK|Yes/No|OK/Cancel|Yes/No/Cancel"
     Public Const VariableNameRule As String = "Write the bare name, without % signs or spaces, using letters, digits and underscores."
+    ' What uninstall does with an installed file. Remove deletes it whatever
+    ' has happened to it. Keep If Changed leaves a file that was changed
+    ' after it was installed. Keep leaves it always.
+    Public Const UninstallRules As String = "Remove|Keep If Changed|Keep"
     Public Const RegistryRoots As String = "HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKEY_CLASSES_ROOT|HKEY_USERS"
 
     Private mActions As Collection
@@ -126,6 +136,19 @@ Module ActionCatalog
         DefineRightsActions
         DefineUninstallActions
         DefineUserInterfaceActions
+        MarkChangingActions
+    End Sub
+
+    ' Which actions change the computer, for the two kinds of test run.
+    Private Sub MarkChangingActions()
+        Dim name As Variant
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Edit Registry", "Create Shortcut", "Execute Program", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
+            FindAction(CStr(name)).ChangesComputer = True
+        Next
+        ' A started program does what it likes, and the rights of this
+        ' process cannot be changed, so a simulation leaves these out.
+        FindAction("Execute Program").OutsideSandbox = True
+        FindAction("Require Administrator").OutsideSandbox = True
     End Sub
 
     Private Function Define(ByVal name As String, ByVal category As String, ByVal summary As String, ByVal description As String, Optional ByVal role As BlockRole = brNone) As ActionDef
@@ -235,12 +258,14 @@ Module ActionCatalog
         action.AddField "Destination", "Destination", fkPath, , , True
         action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
         action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
+        action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
 
         Set action = Define("Copy Local File(s)", Category, "Copy Local File(s) {Source} to {Destination}", "Copies files that are already on the target machine. For one file, the destination is the new file. With * or ? in the source name, the destination is the directory that receives the matching files.")
         action.AddField "Source", "Source file or pattern", fkPath, , , True
         action.AddField "Destination", "Destination", fkPath, , , True
         action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
         action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
+        action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
 
         Set action = Define("Create Directory", Category, "Create Directory {Path}", "Creates a directory and any missing parent directories.")
         action.AddField "Path", "Directory", fkPath, , , True

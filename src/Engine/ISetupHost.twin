@@ -22,6 +22,10 @@ Class ISetupHost
     Public Sub ShowProgress(ByVal text As String)
     End Sub
 
+    ' Receives what a test run did with a line that changes the computer.
+    Public Sub Note(ByVal lineNumber As Long, ByVal text As String)
+    End Sub
+
     ' Reports the error that stopped the script.
     Public Sub ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
     End Sub

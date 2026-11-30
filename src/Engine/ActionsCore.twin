@@ -65,14 +65,14 @@ Module ActionsCore
 
     Public Sub DoGetRegistryKeyValue(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim value As String
-        If Not ReadRegistryValue(ItemValue(item, "Root"), runner.Arg(item, "Key"), runner.Arg(item, "Value Name"), value) Then
+        If Not ReadSeenRegistryValue(ItemValue(item, "Root"), runner.Arg(item, "Key"), runner.Arg(item, "Value Name"), value) Then
             value = runner.Arg(item, "Default")
         End If
         runner.Variables.SetValue runner.VariableName(item, "Variable"), value
     End Sub
 
     Public Sub DoReadIniValue(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        Dim fileName As String = runner.Arg(item, "File")
+        Dim fileName As String = SeenPath(runner.Arg(item, "File"))
         Dim section As String = runner.Arg(item, "Section")
         Dim key As String = runner.Arg(item, "Key")
         Dim fallback As String = runner.Arg(item, "Default")
@@ -124,10 +124,10 @@ Module ActionsCore
         Dim path As String = runner.Arg(item, "Path")
         Dim holds As Boolean
         Select Case LCase$(ItemValue(item, "Test"))
-            Case "file exists": holds = FileExists(path)
-            Case "file does not exist": holds = Not FileExists(path)
-            Case "directory exists": holds = DirectoryExists(path)
-            Case "directory does not exist": holds = Not DirectoryExists(path)
+            Case "file exists": holds = SeenFile(path)
+            Case "file does not exist": holds = Not SeenFile(path)
+            Case "directory exists": holds = SeenDirectory(path)
+            Case "directory does not exist": holds = Not SeenDirectory(path)
             Case Else
                 Err.Raise vbObjectError + 1040, "Check If File/Dir Exists", "Unknown test '" & ItemValue(item, "Test") & "'."
         End Select

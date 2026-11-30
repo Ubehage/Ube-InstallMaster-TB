@@ -32,9 +32,11 @@ End
 
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently.
 
+**Test runs** come in two kinds, besides running a script for real. *Simulate* carries out every action but sends all changes to a sandbox that is deleted afterwards, so you see what the installer would do without installing anything. *Walk through* skips everything that changes the computer, so you can check messages and branching in seconds.
+
 **Administrator rights** are asked for only when the script needs them. Compile sees whether the script writes to Program Files, the Windows folders, or the machine-wide registry, and only then does the installer show the Windows consent prompt when it starts.
 
-**Uninstall** works from a log. A script that opens an install log has everything it creates recorded, and one more action lists the program in Windows with an uninstaller that undoes those records. A file the user changed after installing is kept.
+**Uninstall** works from a log. A script that opens an install log has everything it creates recorded, and one more action lists the program in Windows with an uninstaller that undoes those records. Each file can be set to be removed always, kept when the user has changed it, or kept.
 
 ### Variables
 
@@ -98,9 +100,15 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- A test mode and step-by-step debugging of scripts.
+- Step-by-step debugging of scripts.
 - Custom dialogs and wizard pages, with a dialog editor.
 - More actions: services, fonts, text file editing, system information, and others.
+
+## Licence
+
+Ube InstallMaster is released under the [MIT License](LICENSE). You may use it, change it, and share it, including in commercial work, without asking.
+
+If it is useful to you, a voluntary donation is appreciated: use the **Sponsor** button at the top of the repository page.
 
 ## Relation to Wise
 

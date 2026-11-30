@@ -1,7 +1,7 @@
 Module RunnerMain
     ' UbeRunner: runs, lists, checks or builds a script from the command line.
     '
-    '   UbeRunner run   <script.uis> [--no] [NAME=value ...]
+    '   UbeRunner run   <script.uis> [--no] [--simulate | --walk] [NAME=value ...]
     '   UbeRunner list  <script.uis>
     '   UbeRunner check <script.uis>
     '   UbeRunner build <script.uis> <SetupStub.exe> <output.exe>
@@ -13,6 +13,8 @@ Module RunnerMain
     ' "run" interprets the script with no user present: screens are printed
     ' and questions get their default answer (--no answers No to Yes/No
     ' messages). NAME=value sets a variable before the first line runs.
+    ' --simulate sends every change to a sandbox that is deleted afterwards;
+    ' --walk skips the actions that change the computer.
     '
     ' Exit codes: the script's own exit code for "run"; otherwise 0 for
     ' success, 1 when the script has errors, 2 for a bad command line.
@@ -82,6 +84,10 @@ Module RunnerMain
             separator = InStr(argument, "=")
             If argument = "--no" Then
                 host.AnswerYes = False
+            ElseIf argument = "--simulate" Then
+                runner.Mode = rmSimulate
+            ElseIf argument = "--walk" Then
+                runner.Mode = rmWalkThrough
             ElseIf separator > 1 Then
                 runner.Variables.SetValue Left$(argument, separator - 1), Mid$(argument, separator + 1)
             Else
@@ -125,7 +131,7 @@ Module RunnerMain
 
     Private Function Usage() As Long
         PrintLine "Usage:"
-        PrintLine "  UbeRunner run   <script.uis> [--no] [NAME=value ...]"
+        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --walk] [NAME=value ...]"
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe>"

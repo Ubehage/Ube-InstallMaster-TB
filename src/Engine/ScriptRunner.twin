@@ -7,6 +7,9 @@ Class ScriptRunner
     Public Payload As IPayloadSource
     Public Log As InstallLog
 
+    ' How the script is run: for real, as a simulation, or as a walk-through.
+    Public Mode As RunMode
+
     ' Set by Setup when the installer was compiled as needing administrator
     ' rights. The install log passes it on to the uninstaller.
     Public NeedsAdministrator As Boolean
@@ -34,6 +37,7 @@ Class ScriptRunner
 
         mStopped = False
         ExitCode = 0
+        If Mode = rmSimulate Then BeginSandbox
         Dim line As Long = 1
         Do While line <= script.Count And Not mStopped
             LineNumber = line
@@ -58,7 +62,27 @@ Class ScriptRunner
                     line = line + 1
             End Select
         Loop
+        EndSandbox
         Return ExitCode
+    End Function
+
+    ' In a test run, decides whether a line is carried out, and notes what
+    ' happens to a line that changes the computer. Returns False for a line
+    ' that is left out.
+    Private Function CarriedOut(ByVal item As ScriptItem) As Boolean
+        If Mode = rmInstall Then Return True
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing OrElse Not definition.ChangesComputer Then Return True
+        If Mode = rmWalkThrough Then
+            Host.Note LineNumber, "Skipped: " & DescribeItem(item)
+            Return False
+        End If
+        If definition.OutsideSandbox Then
+            Host.Note LineNumber, "Not simulated: " & DescribeItem(item)
+            Return False
+        End If
+        Host.Note LineNumber, "Simulated: " & DescribeItem(item)
+        Return True
     End Function
 
     ' Ends the script after the current line.
@@ -116,6 +140,7 @@ Class ScriptRunner
     End Function
 
     Private Function Execute(ByVal item As ScriptItem) As Boolean
+        If Not CarriedOut(item) Then Return True
         Select Case LCase$(item.Action)
             Case "remark", "else statement", "end statement"
                 ' Nothing to do.

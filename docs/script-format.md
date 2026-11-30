@@ -129,8 +129,8 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 
 | Action | Fields |
 | --- | --- |
-| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (`Always`, `Never`). Compile stores the files in `Setup.exe`. |
-| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`. Copies files that are already on the target machine. |
+| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (`Always`, `Never`), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`). Compile stores the files in `Setup.exe`. |
+| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `On Uninstall`. Copies files that are already on the target machine. |
 | Create Directory | `Path`. Creates missing parent directories. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Rename File/Directory | `Path`, `New Name` |
@@ -193,7 +193,7 @@ Nothing done before the log is opened, or while writing is stopped, is recorded.
 
 The uninstaller is started as `Uninstall.exe /U "<log>"`, with `/S` to skip the question and the report. It reads the log backwards and undoes each record:
 
-- A file is deleted, unless its size or time differs from what was recorded. A changed file is kept and named in the report.
+- A file is treated as its line's `On Uninstall` says. `Remove`, the default, deletes it whatever has happened to it. `Keep If Changed` deletes it unless its size or time differs from what was recorded; a file kept for that reason is named in the report. `Keep` leaves it. Shortcuts and the uninstaller are always removed.
 - A directory is removed when it is empty.
 - A registry value is deleted. A registry key is deleted when it has no keys below it.
 - An INI value is deleted.
@@ -208,6 +208,18 @@ Reopening an existing log continues it, so installing over an earlier installati
 | Prompt for Text | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Browse for Directory | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Display Progress Message | `Text`. Empty text hides the progress window. |
+
+## Test runs
+
+A script can be run in three ways. Studio has a command for each, and the console runner takes `--simulate` or `--walk`.
+
+- **Run** carries out every action.
+- **Simulate** carries out every action, but sends every change to a sandbox: files and directories go to a private directory under `%TEMP%`, and registry values to a private key. Later lines see those changes laid over the real machine, so a file the script installed is found by a later `Check If File/Dir Exists`, and a value it wrote is read back. The sandbox is deleted when the run ends. Use it to see what an installer would do, with its real timing, without installing anything.
+- **Walk through** skips every action that changes the machine. Messages, prompts, variables, and branching work as usual. Use it to check the flow of an installer without waiting for it to do anything.
+
+The actions that count as changing the machine are those of the Files, System, and Uninstall groups. Each one a test run meets is listed in Studio's Messages as simulated or skipped.
+
+A simulation has two limits. It does not start programs: `Execute Program` is listed as not simulated, and its exit code variable is not set. `Require Administrator` is passed over in the same way. And it cannot hide something real: a real file that the script deletes or renames is left where it is, so a later line still finds it.
 
 ## Compiled scripts
 

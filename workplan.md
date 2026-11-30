@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `S-03`**, Test mode and step-through Debug. It needs the owner's input first; see the last handoff entry.
+**Next task: `S-04`**, step-through Debug.
 
 | Task | Status |
 | --- | --- |
@@ -15,7 +15,8 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | F-05 · Studio Script Editor, first version | Done |
 | S-01 · Script view: colours, line numbers, keyboard, icon toolbar | Done |
 | S-02 · Studio editing: undo, clipboard, multi-select | Done |
-| S-03 · Studio Test mode and step-through Debug | Ready |
+| S-03 · Test runs: Simulate and Walk through | Done |
+| S-04 · Step-through Debug | Ready |
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
@@ -63,9 +64,13 @@ Undo and redo. Cut, copy, and paste of script lines, within Studio and as `.uis`
 
 **Done when** each operation round-trips through undo and the saved file.
 
-### S-03 · Test mode and Debug
+### S-03 · Test runs (done)
 
-Wise has Test (run without installing files) and a debugger. Add a Test command that runs the script with file, registry, and program actions reported in Messages instead of performed. Add Debug: step one line at a time, show the current line in the script view, and show a live variable list.
+Two kinds, as the owner specified: Simulate, which runs everything with all changes sent to a sandbox, and Walk through, which skips everything that changes the computer.
+
+### S-04 · Step-through Debug
+
+Step one line at a time, show the current line in the script view, and show a live variable list. The owner wants debugging to come in the same two kinds as test runs, so stepping should work in Run, Simulate, and Walk through.
 
 **Done when** the demo script can be stepped from start to finish while watching `MAINDIR` change.
 
@@ -186,9 +191,21 @@ Not verified, and it cannot be from an unattended session: the consent prompt it
 
 Standing rule from the owner, 2026-12-01: at every milestone or completed plan step, update the README and push to GitHub. It is in CLAUDE.md.
 
+**2026-12-01 · S-03 done, uninstall rules, licence.** Three decisions from the owner.
+
+*Test runs come in two kinds.* `ScriptRunner.Mode` is `rmInstall`, `rmSimulate`, or `rmWalkThrough`. Simulate sends every change to the new `Sandbox` module; Walk through skips the actions the catalog marks as changing the computer. Studio has Simulate (F6) and Walk (F8) beside Run (F5); the runner takes `--simulate` and `--walk`. Every handler now routes its paths and keys through `Sandbox`, which returns them unchanged outside a simulation. Verified: `tests\simulate.uis` and `tests\walk.uis`; `tools\test-modes.ps1` (14 of 14) checks afterwards that no file, registry value, or Windows uninstall entry was created and that the sandbox is gone; a simulation started from Studio's toolbar listed its lines in Messages and created nothing. The full earlier suites still pass, which is the check that routing through `Sandbox` did not change real installations.
+
+*Each file has an uninstall rule.* `Install File(s)` and `Copy Local File(s)` have `On Uninstall`: `Remove` (the default, always), `Keep If Changed`, or `Keep`. The rule is the fifth value of a File record. This replaces the earlier behaviour, where every changed file was kept. Verified in `tools\test-uninstall.ps1` (104 of 104) for all three rules, changed and unchanged.
+
+*MIT licence.* `LICENSE` added; the README says so and points to the Sponsor button for voluntary donations.
+
+Also: the build's check for IDE changes compared file times, which a git rebase resets, so it reported changes that were never made. It now compares content hashes. The toolbar's line-editing buttons are icon-only so that Simulate and Walk fit.
+
+Not verified: F6 and F8, and the limits of a simulation on a script that deletes real files.
+
 Where the owner's input is needed before going on:
 
-- *S-03, Test mode.* What should a test run do with actions that change the machine: skip and report them, or run in a throwaway directory? And should Debug be a separate window or part of the main one?
+- *S-04, Debug.* Should stepping live in the main window (current line highlighted, variables in a panel) or in a window of its own?
 - *D-01, custom dialogs.* The design needs the owner's review before code, as the task says.
 - *The decisions listed above* under S-02, A-01 and A-03.
 

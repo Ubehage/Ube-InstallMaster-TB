@@ -1,0 +1,98 @@
+Module Sandbox
+    ' Where a simulated run puts its changes.
+    '
+    ' In a simulation every action runs for real, but what it writes goes to
+    ' a private place: files to a directory under %TEMP%, registry values to
+    ' a key of their own. Later lines of the script see those changes laid
+    ' over the real machine, so the script behaves as it would in a real
+    ' installation. When the run ends the sandbox is deleted.
+    '
+    ' The action handlers call these functions for every path and key they
+    ' touch. Outside a simulation each function hands back what it was given,
+    ' so a normal installation is not affected.
+    '
+    ' Two things a simulation cannot do: it cannot hide a real file or
+    ' registry value that the script deletes, and it does not start programs.
+
+    Private mFolder As String           ' "" outside a simulation
+    Private mRegistryKey As String
+
+    Public Function SandboxActive() As Boolean
+        Return Len(mFolder) > 0
+    End Function
+
+    Public Sub BeginSandbox()
+        Randomize
+        Dim id As String = Hex$(CLng(Timer * 100)) & Hex$(CLng(Rnd * &HFFFF&))
+        mFolder = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeSimulation-" & id
+        mRegistryKey = "Software\UbeInstallMaster\Simulation-" & id
+        EnsureDirectory mFolder
+    End Sub
+
+    ' Deletes everything the simulation wrote.
+    Public Sub EndSandbox()
+        If Not SandboxActive() Then Exit Sub
+        Dim folder As String = mFolder
+        Dim registryKey As String = mRegistryKey
+        mFolder = ""
+        mRegistryKey = ""
+        On Error Resume Next    ' whatever cannot be removed is left in %TEMP%
+        CreateObject("Scripting.FileSystemObject").DeleteFolder folder, True
+        DeleteRegistryKey "HKEY_CURRENT_USER", registryKey
+        DeleteRegistryKeyIfLeaf "HKEY_CURRENT_USER", "Software\UbeInstallMaster"
+    End Sub
+
+    ' ------------------------------------------------------------ files
+
+    ' Where to write a file or directory: in a simulation, its place in the
+    ' sandbox. C:\a\b becomes <sandbox>\C\a\b.
+    Public Function DiskPath(ByVal path As String) As String
+        If Not SandboxActive() Or Not IsAbsolutePath(path) Then Return path
+        If Left$(path, 2) = "\\" Then Return mFolder & "\UNC\" & Mid$(path, 3)
+        Return mFolder & "\" & Left$(path, 1) & Mid$(path, 3)
+    End Function
+
+    ' Where to read a file from: the sandbox when the simulation has written
+    ' it, otherwise the real file.
+    Public Function SeenPath(ByVal path As String) As String
+        If SandboxActive() AndAlso FileExists(DiskPath(path)) Then Return DiskPath(path)
+        Return path
+    End Function
+
+    Public Function SeenFile(ByVal path As String) As Boolean
+        Return FileExists(SeenPath(path))
+    End Function
+
+    ' Whether a directory exists, on the real machine or in the sandbox.
+    Public Function SeenDirectory(ByVal path As String) As Boolean
+        If DirectoryExists(path) Then Return True
+        Return SandboxActive() AndAlso DirectoryExists(DiskPath(path))
+    End Function
+
+    ' ------------------------------------------------------------ registry
+
+    ' In a simulation every key lives below one key of the current user:
+    ' <simulation key>\<root name>\<key>.
+    Public Function RegistryRoot(ByVal rootName As String) As String
+        If SandboxActive() Then Return "HKEY_CURRENT_USER"
+        Return rootName
+    End Function
+
+    Public Function RegistryKey(ByVal rootName As String, ByVal subKey As String) As String
+        If SandboxActive() Then Return mRegistryKey & "\" & rootName & "\" & subKey
+        Return subKey
+    End Function
+
+    Public Function SeenRegistryKey(ByVal rootName As String, ByVal subKey As String) As Boolean
+        If RegistryKeyExists(rootName, subKey) Then Return True
+        Return SandboxActive() AndAlso RegistryKeyExists(RegistryRoot(rootName), RegistryKey(rootName, subKey))
+    End Function
+
+    ' Reads a value the simulation wrote, or else the real one.
+    Public Function ReadSeenRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String) As Boolean
+        If SandboxActive() Then
+            If ReadRegistryValue(RegistryRoot(rootName), RegistryKey(rootName, subKey), valueName, value) Then Return True
+        End If
+        Return ReadRegistryValue(rootName, subKey, valueName, value)
+    End Function
+End Module

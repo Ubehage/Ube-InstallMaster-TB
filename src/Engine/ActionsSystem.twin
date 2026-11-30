@@ -36,12 +36,12 @@ Module ActionsSystem
             Case "set value"
                 SetLoggedRegistryValue runner, root, key, valueName, runner.Arg(item, "Data"), ItemValue(item, "Type")
             Case "create key"
-                If Not RegistryKeyExists(root, key) Then runner.Log.RecordRegistryKey root, key
-                CreateRegistryKey root, key
+                If Not SeenRegistryKey(root, key) Then runner.Log.RecordRegistryKey root, key
+                CreateRegistryKey RegistryRoot(root), RegistryKey(root, key)
             Case "delete value"
-                DeleteRegistryValue root, key, valueName
+                DeleteRegistryValue RegistryRoot(root), RegistryKey(root, key), valueName
             Case "delete key"
-                DeleteRegistryKey root, key
+                DeleteRegistryKey RegistryRoot(root), RegistryKey(root, key)
             Case Else
                 Err.Raise vbObjectError + 1070, "Edit Registry", "Unknown operation '" & ItemValue(item, "Operation") & "'."
         End Select
@@ -50,8 +50,8 @@ Module ActionsSystem
     ' Writes a registry value and records it, and the key when writing the
     ' value creates it.
     Private Sub SetLoggedRegistryValue(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
-        Dim keyIsNew As Boolean = Not RegistryKeyExists(root, key)
-        WriteRegistryValue root, key, valueName, data, typeName
+        Dim keyIsNew As Boolean = Not SeenRegistryKey(root, key)
+        WriteRegistryValue RegistryRoot(root), RegistryKey(root, key), valueName, data, typeName
         If keyIsNew Then runner.Log.RecordRegistryKey root, key
         runner.Log.RecordRegistryValue root, key, valueName
     End Sub
@@ -63,8 +63,8 @@ Module ActionsSystem
                 If Len(path) = 0 Then Err.Raise vbObjectError + 1072, "Open/Close Install.log", "A log file is required to open a log."
                 ' The log's own directory is created first, unrecorded: the
                 ' log cannot record anything before it exists.
-                Dim logFolderIsNew As Boolean = Not DirectoryExists(ParentPath(path))
-                EnsureDirectory ParentPath(path)
+                Dim logFolderIsNew As Boolean = Not SeenDirectory(ParentPath(path))
+                EnsureDirectory DiskPath(ParentPath(path))
                 runner.Log.OpenLog path
                 If runner.NeedsAdministrator Then runner.Log.RecordAdministrator
                 If logFolderIsNew Then runner.Log.RecordDirectory ParentPath(path)
@@ -101,8 +101,8 @@ Module ActionsSystem
         Dim key As String = "Software\Microsoft\Windows\CurrentVersion\Uninstall\" & runner.Arg(item, "Registry Name")
 
         PrepareDestination runner, uninstaller, "Always"
-        runner.Payload.WriteUninstaller uninstaller
-        runner.Log.RecordFile uninstaller
+        runner.Payload.WriteUninstaller DiskPath(uninstaller)
+        runner.Log.RecordFile uninstaller, "Remove"
 
         Dim uninstallCommand As String = """" & uninstaller & """ /U """ & runner.Log.Path & """"
         SetLoggedRegistryValue runner, root, key, "DisplayName", title, "String"
@@ -123,7 +123,7 @@ Module ActionsSystem
         MakeDirectory runner, ParentPath(path)
 
         Dim shell As Object = CreateObject("WScript.Shell")
-        Dim shortcut As Object = shell.CreateShortcut(path)
+        Dim shortcut As Object = shell.CreateShortcut(DiskPath(path))
         shortcut.TargetPath = runner.Arg(item, "Target")
         shortcut.Arguments = runner.Arg(item, "Arguments")
         shortcut.Description = runner.Arg(item, "Description")
@@ -132,7 +132,7 @@ Module ActionsSystem
         Dim icon As String = runner.Arg(item, "Icon")
         If Len(icon) > 0 Then shortcut.IconLocation = icon & "," & CLng(ToNumber(runner.Arg(item, "Icon Index")))
         shortcut.Save
-        runner.Log.RecordFile path
+        runner.Log.RecordFile path, "Remove"
     End Sub
 
     Public Sub DoExecuteProgram(ByVal runner As ScriptRunner, ByVal item As ScriptItem)

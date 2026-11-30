@@ -10,4 +10,6 @@ These are builds of Ube InstallMaster for 64-bit Windows 10 and 11. Keep the thr
 
 A build is copied here only after it compiles without errors and passes the project's tests.
 
+The programs are free to use and share under the MIT License; see the LICENSE file in the repository.
+
 This is a beta preview. The programs are not code-signed, so Windows may warn before running them, and each shows a short twinBASIC notice at start. See the [main README](../README.md) for what works and what does not.

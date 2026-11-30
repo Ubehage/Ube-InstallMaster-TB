@@ -52,7 +52,7 @@ Module Uninstaller
 
         Dim report As String = title & " has been removed."
         If kept.Count > 0 Then
-            report = report & vbCrLf & vbCrLf & "These files were changed after they were installed, and were kept:"
+            report = report & vbCrLf & vbCrLf & "These files were changed after they were installed. They were kept, as the installer was set to do:"
             Dim path As Variant
             For Each path In kept
                 report = report & vbCrLf & CStr(path)
@@ -81,7 +81,12 @@ Module Uninstaller
         On Error GoTo Skip
         Select Case fields(0)
             Case "File"
-                If UBound(fields) >= 3 Then RemoveFile fields(1), fields(2), fields(3), kept
+                ' A log written before files had an uninstall rule has no fifth value.
+                If UBound(fields) >= 4 Then
+                    RemoveFile fields(1), fields(2), fields(3), fields(4), kept
+                ElseIf UBound(fields) = 3 Then
+                    RemoveFile fields(1), fields(2), fields(3), "Remove", kept
+                End If
             Case "Dir"
                 ' RmDir fails for a directory that is not empty, which keeps
                 ' anything the user put there.
@@ -98,12 +103,20 @@ Module Uninstaller
     Skip:
     End Sub
 
-    Private Sub RemoveFile(ByVal path As String, ByVal sizeText As String, ByVal timeText As String, ByVal kept As Collection)
+    ' Removes an installed file according to its uninstall rule. A file kept
+    ' because it was changed is added to 'kept', to be reported; a file whose
+    ' rule is Keep was never meant to go, and is not reported.
+    Private Sub RemoveFile(ByVal path As String, ByVal sizeText As String, ByVal timeText As String, ByVal uninstallRule As String, ByVal kept As Collection)
         If Not FileExists(path) Then Exit Sub
-        If CStr(FileLen(path)) <> sizeText Or FileTimeText(path) <> timeText Then
-            kept.Add path
-            Exit Sub
-        End If
+        Select Case LCase$(uninstallRule)
+            Case "keep"
+                Exit Sub
+            Case "keep if changed"
+                If CStr(FileLen(path)) <> sizeText Or FileTimeText(path) <> timeText Then
+                    kept.Add path
+                    Exit Sub
+                End If
+        End Select
         SetAttr path, vbNormal
         Kill path
     End Sub

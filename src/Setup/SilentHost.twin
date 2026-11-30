@@ -20,6 +20,9 @@ Class SilentHost
     Private Sub ISetupHost_ShowProgress(ByVal text As String)
     End Sub
 
+    Private Sub ISetupHost_Note(ByVal lineNumber As Long, ByVal text As String)
+    End Sub
+
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
     End Sub
 End Class

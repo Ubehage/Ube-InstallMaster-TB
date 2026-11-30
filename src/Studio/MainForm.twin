@@ -5,7 +5,7 @@ Class MainForm
     ' script on the right, and the messages from Compile and Run below.
     '
     ' Keyboard: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, F7 Compile, F5 Run,
-    ' Ctrl+F filter the actions. In the script: Enter edits, Delete deletes,
+    ' F6 Simulate, F8 Walk through, Ctrl+F filter the actions. In the script: Enter edits, Delete deletes,
     ' Ctrl+Z and Ctrl+Y undo and redo, Ctrl+X, Ctrl+C and Ctrl+V cut, copy
     ' and paste lines, Ctrl+D duplicates, Ctrl+Up and Ctrl+Down move the
     ' lines, and Shift with a click or an arrow key selects several lines.
@@ -51,12 +51,14 @@ Class MainForm
         mToolbar.AddSeparator
         mToolbar.AddButton "Compile", "Compile", &HE7B8&, "Build the installer (F7)"
         mToolbar.AddButton "Run", "Run", &HE768&, "Run the script here, for real (F5)"
+        mToolbar.AddButton "Simulate", "Simulate", &HE7AC&, "Run every action, with all changes sent to a sandbox that is deleted afterwards (F6)"
+        mToolbar.AddButton "Walk", "Walk", &HE7B3&, "Run the script, skipping every action that changes the computer (F8)"
         mToolbar.AddSeparator
-        mToolbar.AddButton "Edit", "Edit", &HE70F&, "Edit the selected line (Enter)"
-        mToolbar.AddButton "Duplicate", "Duplicate", &HF413&, "Duplicate the selected lines (Ctrl+D)"
-        mToolbar.AddButton "Delete", "Delete", &HE74D&, "Delete the selected lines (Delete)"
-        mToolbar.AddButton "Up", "Up", &HE74A&, "Move the selected lines up (Ctrl+Up)"
-        mToolbar.AddButton "Down", "Down", &HE74B&, "Move the selected lines down (Ctrl+Down)"
+        mToolbar.AddButton "Edit", "", &HE70F&, "Edit the selected line (Enter)"
+        mToolbar.AddButton "Duplicate", "", &HF413&, "Duplicate the selected lines (Ctrl+D)"
+        mToolbar.AddButton "Delete", "", &HE74D&, "Delete the selected lines (Delete)"
+        mToolbar.AddButton "Up", "", &HE74A&, "Move the selected lines up (Ctrl+Up)"
+        mToolbar.AddButton "Down", "", &HE74B&, "Move the selected lines down (Ctrl+Down)"
         mToolbar.Layout
 
         Set mView = New ScriptView
@@ -132,6 +134,8 @@ Class MainForm
             Select Case KeyCode
                 Case vbKeyF7: key = "Compile"
                 Case vbKeyF5: key = "Run"
+                Case vbKeyF6: key = "Simulate"
+                Case vbKeyF8: key = "Walk"
             End Select
         End If
         If Len(key) = 0 Then Exit Sub
@@ -179,7 +183,9 @@ Class MainForm
             Case "Copy": CopySelectedLines False
             Case "Paste": PasteLines
             Case "Compile": CompileScript
-            Case "Run": RunScript
+            Case "Run": RunScript rmInstall
+            Case "Simulate": RunScript rmSimulate
+            Case "Walk": RunScript rmWalkThrough
             Case "Edit": EditSelectedLine
             Case "Duplicate": DuplicateSelectedLines
             Case "Delete": DeleteSelectedLines
@@ -518,9 +524,10 @@ Class MainForm
         AddMessage "Compile failed: " & Err.Description, 0
     End Sub
 
-    ' Runs the script here, for real: files are installed and the registry is
-    ' changed exactly as Setup would.
-    Private Sub RunScript()
+    ' Runs the script here. Run does it for real: files are installed and the
+    ' registry is changed exactly as Setup would. Simulate does the same with
+    ' every change sent to a sandbox. Walk through skips the changes.
+    Private Sub RunScript(ByVal mode As RunMode)
         ClearMessages
         Dim compiler As New ScriptCompiler
         If Not CheckScript(compiler) Then Exit Sub
@@ -531,6 +538,7 @@ Class MainForm
         Dim runner As New ScriptRunner
         Set runner.Host = host
         Set runner.Payload = payload
+        runner.Mode = mode
         DefineStandardVariables runner.Variables
         If Len(mPath) > 0 Then runner.Variables.SetValue "INST", ScriptFolder()
 
@@ -539,7 +547,14 @@ Class MainForm
         runner.Host.ShowProgress ""
         SetRunning False
 
-        AddMessage "The script ended at line " & runner.LineNumber & " with exit code " & exitCode & ".", runner.LineNumber
+        Dim index As Long
+        For index = 1 To host.NoteTexts.Count
+            AddMessage "Line " & CLng(host.NoteLines(index)) & ": " & CStr(host.NoteTexts(index)), CLng(host.NoteLines(index))
+        Next
+        Dim kind As String = "The script"
+        If mode = rmSimulate Then kind = "The simulation"
+        If mode = rmWalkThrough Then kind = "The walk-through"
+        AddMessage kind & " ended at line " & runner.LineNumber & " with exit code " & exitCode & ".", runner.LineNumber
     End Sub
 
     ' Validates the script, lists its errors and marks their lines.

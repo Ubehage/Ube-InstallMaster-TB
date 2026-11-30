@@ -6,6 +6,16 @@ Class DialogHost
 
     Private Const DefaultTitle As String = "Setup"
 
+    ' What a test run noted, for Studio to list: the script line of each
+    ' note, and its text.
+    Public NoteLines As Collection
+    Public NoteTexts As Collection
+
+    Private Sub Class_Initialize()
+        Set NoteLines = New Collection
+        Set NoteTexts = New Collection
+    End Sub
+
     Private Function ISetupHost_ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
         Dim style As Long
         Select Case LCase$(icon)
@@ -45,6 +55,11 @@ Class DialogHost
             If Not ProgressForm.Visible Then ProgressForm.Show
             DoEvents
         End If
+    End Sub
+
+    Private Sub ISetupHost_Note(ByVal lineNumber As Long, ByVal text As String)
+        NoteLines.Add lineNumber
+        NoteTexts.Add text
     End Sub
 
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)

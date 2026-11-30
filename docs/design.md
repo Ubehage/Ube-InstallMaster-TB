@@ -104,7 +104,13 @@ Uninstall follows Wise's model: the installation is recorded in a log, and remov
 - `Register Uninstall` writes the uninstaller and lists the program under Installed apps. The uninstaller is the Setup program with its script and files removed, so there is no second program to build or ship.
 - `Setup.exe /U <log>` removes the installation. Windows cannot delete a running program, and the uninstaller is one of the files to remove, so it copies itself to the temporary directory, starts the copy, and ends. The copy waits for the uninstaller to end, replays the log, and has a command prompt delete it afterwards.
 
-A file whose size or time no longer matches its record was changed after installation, and is kept and reported. A directory is removed only when empty, and a registry key only when it has no keys below it. `docs/script-format.md` lists exactly what is recorded.
+Each installed file is recorded with the uninstall rule of its script line: remove always (the default), keep when changed, or keep. A directory is removed only when empty, and a registry key only when it has no keys below it. `docs/script-format.md` lists exactly what is recorded.
+
+## Test runs
+
+`ScriptRunner.Mode` selects a real run, a simulation, or a walk-through. The catalog marks the actions that change the computer. A walk-through leaves those out.
+
+A simulation carries them out through `Sandbox`. Every handler passes the paths and registry keys it touches through that module: `DiskPath` gives where to write, `SeenPath` and its relatives give where to read, laying what the simulation wrote over the real machine. Outside a simulation each of those functions returns what it was given, which is why the handlers need no second code path and a real installation is unaffected. The sandbox is a directory under `%TEMP%` and a registry key under the current user, both deleted when the run ends.
 
 ## Administrator rights
 

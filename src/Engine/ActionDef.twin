@@ -14,6 +14,14 @@ Class ActionDef
     ' field is filled in, for example "answer into {Variable}".
     Public ResultNote As String
 
+    ' True for an action that changes the computer: files, registry, the
+    ' install log, starting a program. A walk-through skips these.
+    Public ChangesComputer As Boolean
+
+    ' True for an action whose effect cannot be kept inside the sandbox, so
+    ' that a simulation leaves it out as well.
+    Public OutsideSandbox As Boolean
+
     ' Set when one of the action's fields can make it open a block.
     ' The action opens a block when BlockField holds BlockValue.
     Public BlockField As String

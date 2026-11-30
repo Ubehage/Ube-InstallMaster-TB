@@ -39,6 +39,10 @@ Class ConsoleHost
         PrintLine "[Progress] " & text
     End Sub
 
+    Private Sub ISetupHost_Note(ByVal lineNumber As Long, ByVal text As String)
+        PrintLine "[Test] Line " & lineNumber & ": " & text
+    End Sub
+
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
         PrintLine "[Error] Line " & lineNumber & " (" & lineText & "): " & message
     End Sub

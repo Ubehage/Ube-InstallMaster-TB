@@ -16,8 +16,8 @@ Module ActionsFiles
         For Each entry In runner.Payload.FilesOf(item)
             target = EntryDestination(destination, CStr(entry))
             If PrepareDestination(runner, target, replacePolicy) Then
-                runner.Payload.ExtractTo EntryToken(CStr(entry)), target
-                runner.Log.RecordFile target
+                runner.Payload.ExtractTo EntryToken(CStr(entry)), DiskPath(target)
+                runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
             End If
         Next
     End Sub
@@ -29,15 +29,22 @@ Module ActionsFiles
         Dim destination As String = runner.Arg(item, "Destination")
         Dim replacePolicy As String = ItemValue(item, "Replace")
         If Not IsAbsolutePath(source) Then Err.Raise vbObjectError + 1054, "Copy Local File(s)", "The source '" & source & "' is not a full path."
-        If Not HasWildcard(source) And Not FileExists(source) Then Err.Raise vbObjectError + 1050, "Copy Local File(s)", "The file '" & source & "' does not exist."
+        If Not HasWildcard(source) And Not SeenFile(source) Then Err.Raise vbObjectError + 1050, "Copy Local File(s)", "The file '" & source & "' does not exist."
+
+        ' In a simulation, files the script installed earlier are in the
+        ' sandbox, so that is where a pattern is matched and a file is read.
+        Dim readFrom As String = SeenPath(source)
+        If HasWildcard(source) And SandboxActive() Then
+            If DirectoryExists(DiskPath(ParentPath(source))) Then readFrom = DiskPath(source)
+        End If
 
         Dim entry As Variant
         Dim target As String
-        For Each entry In ExpandSource("", source, ItemFlag(item, "Include Subdirectories"))
+        For Each entry In ExpandSource("", readFrom, ItemFlag(item, "Include Subdirectories"))
             target = EntryDestination(destination, CStr(entry))
             If PrepareDestination(runner, target, replacePolicy) Then
-                FileCopy EntryToken(CStr(entry)), target
-                runner.Log.RecordFile target
+                FileCopy EntryToken(CStr(entry)), DiskPath(target)
+                runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
             End If
         Next
     End Sub
@@ -47,7 +54,8 @@ Module ActionsFiles
     End Sub
 
     Public Sub DoDeleteFiles(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        Dim path As String = runner.Arg(item, "Path")
+        ' In a simulation only what is in the sandbox can be deleted.
+        Dim path As String = DiskPath(runner.Arg(item, "Path"))
         Dim folder As String = ParentPath(path)
         If InStr(FileNamePart(path), "*") = 0 And InStr(FileNamePart(path), "?") = 0 Then
             If FileExists(path) Then DeleteOneFile path
@@ -71,7 +79,20 @@ Module ActionsFiles
         Dim path As String = WithoutTrailingBackslash(runner.Arg(item, "Path"))
         Dim newName As String = runner.Arg(item, "New Name")
         If InStr(newName, "\") > 0 Then Err.Raise vbObjectError + 1051, "Rename File/Directory", "The new name must not contain a path."
-        Name path As ParentPath(path) & "\" & newName
+        Dim renamed As String = ParentPath(path) & "\" & newName
+        If Not SandboxActive() Then
+            Name path As renamed
+        ElseIf FileExists(DiskPath(path)) Or DirectoryExists(DiskPath(path)) Then
+            Name DiskPath(path) As DiskPath(renamed)
+        ElseIf FileExists(path) Then
+            ' A real file is left alone; the sandbox gets it under the new name.
+            EnsureDirectory ParentPath(DiskPath(renamed))
+            FileCopy path, DiskPath(renamed)
+        ElseIf DirectoryExists(path) Then
+            EnsureDirectory DiskPath(renamed)
+        Else
+            Err.Raise 53, "Rename File/Directory", "'" & path & "' does not exist."
+        End If
     End Sub
 
     Public Sub DoEditIniFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
@@ -80,7 +101,13 @@ Module ActionsFiles
         Dim key As String = runner.Arg(item, "Key")
         Dim value As String = runner.Arg(item, "Value")
         MakeDirectory runner, ParentPath(fileName)
-        If WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(fileName)) = 0 Then
+        ' In a simulation an existing real file is copied to the sandbox
+        ' first, so that the edit is made to a copy that has its contents.
+        Dim target As String = DiskPath(fileName)
+        If SandboxActive() Then
+            If Not FileExists(target) And FileExists(fileName) Then FileCopy fileName, target
+        End If
+        If WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(target)) = 0 Then
             Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
         End If
         runner.Log.RecordIniValue fileName, section, key
@@ -91,10 +118,15 @@ Module ActionsFiles
     Public Sub MakeDirectory(ByVal runner As ScriptRunner, ByVal path As String)
         path = WithoutTrailingBackslash(path)
         If Len(path) = 0 Then Exit Sub
-        If DirectoryExists(path) Then Exit Sub
+        If SeenDirectory(path) Then
+            ' In a simulation a directory that exists for real still needs
+            ' its place in the sandbox before anything is written into it.
+            If SandboxActive() Then EnsureDirectory DiskPath(path)
+            Exit Sub
+        End If
         Dim parent As String = ParentPath(path)
         If Len(parent) > 0 And parent <> path And Right$(parent, 1) <> ":" Then MakeDirectory runner, parent
-        MkDir path
+        EnsureDirectory DiskPath(path)
         runner.Log.RecordDirectory path
     End Sub
 
@@ -102,12 +134,9 @@ Module ActionsFiles
     ' existing file must be kept.
     Public Function PrepareDestination(ByVal runner As ScriptRunner, ByVal destination As String, ByVal replacePolicy As String) As Boolean
         If Not IsAbsolutePath(destination) Then Err.Raise vbObjectError + 1053, "Install File(s)", "The destination '" & destination & "' is not a full path."
-        If FileExists(destination) Then
-            If StrComp(replacePolicy, "Never", vbTextCompare) = 0 Then Return False
-            DeleteOneFile destination
-        Else
-            MakeDirectory runner, ParentPath(destination)
-        End If
+        If SeenFile(destination) And StrComp(replacePolicy, "Never", vbTextCompare) = 0 Then Return False
+        MakeDirectory runner, ParentPath(destination)
+        If FileExists(DiskPath(destination)) Then DeleteOneFile DiskPath(destination)
         Return True
     End Function
 

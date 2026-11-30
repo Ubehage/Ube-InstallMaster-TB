@@ -7,7 +7,7 @@ Class InstallLog
     ' line is one record: a kind and its values, separated by tabs.
     '
     '   Title     <name shown when uninstalling>
-    '   File      <path>  <size>  <time last written>
+    '   File      <path>  <size>  <time last written>  <Remove, Keep If Changed or Keep>
     '   Dir       <path>
     '   RegKey    <root>  <key>
     '   RegValue  <root>  <key>  <value name>
@@ -37,7 +37,7 @@ Class InstallLog
         If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1100, "Install log", "The install log '" & path & "' is not a full path."
         mPath = path
         mWriting = True
-        If Not FileExists(path) Then AppendTextFile path, InstallLogHeader & vbCrLf
+        If Not FileExists(DiskPath(path)) Then AppendTextFile DiskPath(path), InstallLogHeader & vbCrLf
     End Sub
 
     Public Sub StopWriting()
@@ -58,10 +58,11 @@ Class InstallLog
     End Sub
 
     ' Call after the file was written: its size and time are how uninstall
-    ' recognises a file that was changed afterwards.
-    Public Sub RecordFile(ByVal path As String)
+    ' recognises a file that was changed afterwards. uninstallRule says what
+    ' uninstall does with the file: Remove, Keep If Changed or Keep.
+    Public Sub RecordFile(ByVal path As String, ByVal uninstallRule As String)
         If Not Recording() Then Exit Sub
-        Record "File", path, CStr(FileLen(path)), FileTimeText(path)
+        Record "File", path, CStr(FileLen(DiskPath(path))), FileTimeText(DiskPath(path)), uninstallRule
     End Sub
 
     Public Sub RecordDirectory(ByVal path As String)
@@ -96,6 +97,6 @@ Class InstallLog
             ' A tab or line break inside a value would break the record apart.
             line = line & vbTab & Replace(Replace(Replace(CStr(value), vbTab, " "), vbCr, " "), vbLf, " ")
         Next
-        AppendTextFile mPath, line & vbCrLf
+        AppendTextFile DiskPath(mPath), line & vbCrLf
     End Sub
 End Class
