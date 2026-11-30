@@ -177,10 +177,14 @@ Module DialogControls
 
         Set control = DefineType("Group Box", "A frame with a caption around related controls.", 300, 120)
         control.AddField "Text", "Caption", fkText
+
+        For Each control In mTypes
+            control.AddField "Show When", "Show when (an expression; empty for always)", fkText
+        Next
     End Sub
 
-    ' Every control has a position, a size, and may have a Show When
-    ' expression; a type adds its own properties after these.
+    ' Every control has a position and a size; a type adds its own
+    ' properties after these, and BuildTypes ends each with Show When.
     Private Function DefineType(ByVal name As String, ByVal description As String, ByVal width As Long, ByVal height As Long) As ActionDef
         Dim definition As New ActionDef
         definition.Name = name
@@ -189,7 +193,6 @@ Module DialogControls
         definition.AddField "Top", "Top", fkText, "20"
         definition.AddField "Width", "Width", fkText, CStr(width)
         definition.AddField "Height", "Height", fkText, CStr(height)
-        definition.AddField "Show When", "Show when (expression)", fkText
         mTypes.Add definition, UCase$(name)
         Return definition
     End Function

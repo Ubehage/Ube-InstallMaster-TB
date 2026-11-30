@@ -382,9 +382,7 @@ Class MainForm
         If definition Is Nothing Then Exit Sub
         Dim item As New ScriptItem
         item.Action = definition.Name
-        If definition.Fields.Count > 0 Then
-            If Not ItemForm.EditItem(item, definition, ScriptFolder()) Then Exit Sub
-        End If
+        If Not EditLine(item, definition, True) Then Exit Sub
         Dim line As Long = mView.FirstSelectedLine
         RememberForUndo
         mScript.Insert item, line
@@ -401,12 +399,39 @@ Class MainForm
             MsgBox "'" & mScript.Item(line).Action & "' is not an action this version of Studio knows.", vbInformation, AppTitle
             Exit Sub
         End If
-        If definition.Fields.Count = 0 Then Exit Sub
         Dim edited As ScriptItem = mScript.Item(line).Clone()
-        If Not ItemForm.EditItem(edited, definition, ScriptFolder()) Then Exit Sub
+        If Not EditLine(edited, definition, False) Then Exit Sub
         RememberForUndo
         mScript.ReplaceAt line, edited
         ScriptChanged line, line
+    End Sub
+
+    ' Opens the editor for a line: the designer for a Custom Dialog, the
+    ' properties dialog for the others. A line without properties needs no
+    ' editor: a new one is accepted as it is, an existing one has nothing
+    ' to change. Returns False when the line is to be left as it was.
+    Private Function EditLine(ByVal item As ScriptItem, ByVal definition As ActionDef, ByVal isNew As Boolean) As Boolean
+        If StrComp(item.Action, "Custom Dialog", vbTextCompare) = 0 Then
+            If isNew Then StartDialog item
+            Return DesignerForm.EditDialog(item)
+        End If
+        If definition.Fields.Count = 0 Then Return isNew
+        Return ItemForm.EditItem(item, definition, ScriptFolder())
+    End Function
+
+    ' Gives a new dialog a name, a title and an OK button to begin with.
+    Private Sub StartDialog(ByVal dialog As ScriptItem)
+        dialog.SetField "Name", "Dialog"
+        dialog.SetField "Title", "Setup"
+        Dim button As New ScriptItem
+        button.Action = "Push Button"
+        button.SetField "Left", CStr(CLng(ToNumber(ItemValue(dialog, "Width"))) - 108)
+        button.SetField "Top", CStr(CLng(ToNumber(ItemValue(dialog, "Height"))) - 48)
+        button.SetField "Width", "88"
+        button.SetField "Height", "28"
+        button.SetField "Text", "OK"
+        button.SetField "Default Button", "Yes"
+        dialog.Controls.Add button
     End Sub
 
     Private Sub DuplicateSelectedLines()

@@ -1,0 +1,633 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000203")]
+[PredeclaredId]
+Class DesignerForm
+    ' The dialog designer. The surface in the middle shows a Custom Dialog
+    ' at its real size. A control is selected by clicking it, moved by
+    ' dragging it, and resized by dragging one of its eight handles. The
+    ' panel on the right shows the selected control's properties, or the
+    ' dialog's own when nothing is selected, and edits made there show on
+    ' the surface at once.
+    '
+    ' The surface is a drawing, not the real dialog: each control is drawn
+    ' the way it will look, which keeps selecting and dragging in this form's
+    ' hands. Preview shows the real thing, with the code Setup uses.
+    '
+    ' The designer works on a copy of the script line and hands it back only
+    ' when the author chooses OK.
+
+    Private Const OriginX As Long = 20          ' where the dialog's client area is drawn on the surface
+    Private Const OriginY As Long = 46
+    Private Const TitleBarHeight As Long = 26
+    Private Const GridSize As Long = 4
+    Private Const HandleSize As Long = 7
+    Private Const MinimumSize As Long = 8
+    Private Const RowCount As Long = 12         ' property rows available
+
+    Private Const SurfaceColor As Long = &HE0DAD6
+    Private Const DialogColor As Long = &HF0F0F0
+    Private Const TitleBarColor As Long = &HFFFFFF
+    Private Const BorderColor As Long = &HA0A0A0
+    Private Const FrameColor As Long = &HD0D0D0
+    Private Const ButtonColor As Long = &HE1E1E1
+    Private Const InkColor As Long = &H202020
+    Private Const FaintInkColor As Long = &H808080
+    Private Const SelectionColor As Long = &HD47800
+
+    Private Enum DragKind
+        dkNone
+        dkMove
+        dkResize
+        dkResizeDialog
+    End Enum
+
+    Private mDialog As ScriptItem           ' the copy being edited
+    Private mSelected As Long               ' index into mDialog.Controls, 0 for the dialog itself
+    Private mAccepted As Boolean
+    Private mFilling As Boolean             ' True while the panel is being filled, so its events are ignored
+    Private mRowFields As Collection        ' the FieldDef shown by each property row
+
+    Private mDrag As DragKind
+    Private mDragHandle As Long
+    Private mDragStartX As Long
+    Private mDragStartY As Long
+    Private mDragLeft As Long               ' the rectangle when the drag began
+    Private mDragTop As Long
+    Private mDragWidth As Long
+    Private mDragHeight As Long
+
+    ' Opens the designer on a Custom Dialog line. Returns False when the
+    ' author cancels, leaving the line unchanged.
+    Public Function EditDialog(ByVal dialog As ScriptItem) As Boolean
+        Set mDialog = dialog.Clone()
+        mSelected = 0
+        mAccepted = False
+        FillProperties
+        DrawSurface
+        Me.Show vbModal
+        If mAccepted Then
+            Dim index As Long
+            For index = dialog.FieldCount - 1 To 0 Step -1
+                dialog.RemoveField dialog.FieldKey(index)
+            Next
+            For index = 0 To mDialog.FieldCount - 1
+                dialog.AddField mDialog.FieldKey(index), mDialog.FieldValue(index)
+            Next
+            dialog.SetControls mDialog.Controls
+        End If
+        EditDialog = mAccepted
+        Unload Me
+    End Function
+
+    Private Sub Form_Load()
+        Dim controlType As ActionDef
+        For Each controlType In ControlTypes()
+            TypesList.AddItem controlType.Name
+        Next
+        TypesList.ListIndex = 0
+
+        ' The property rows are made once and shown as needed.
+        ' twinBASIC Beta 1046 raises a harmless error 380 when it loads some
+        ' controls into an array (see ItemForm), hence the guard.
+        Dim row As Long
+        On Error Resume Next
+        For row = 1 To RowCount - 1
+            Load PropLabel(row)
+            Load PropText(row)
+            Load PropMemo(row)
+            Load PropChoice(row)
+            Load PropFlag(row)
+        Next
+        On Error GoTo 0
+        Surface.AutoRedraw = True
+        Surface.ScaleMode = vbPixels
+    End Sub
+
+    ' ------------------------------------------------------------ commands
+
+    Private Sub OkButton_Click()
+        If Len(Trim$(ItemValue(mDialog, "Name"))) = 0 Then
+            MsgBox "The dialog needs a name.", vbExclamation, Me.Caption
+            Exit Sub
+        End If
+        mAccepted = True
+        Me.Hide
+    End Sub
+
+    Private Sub CancelButton_Click()
+        Me.Hide
+    End Sub
+
+    Private Sub AddButton_Click()
+        AddControl
+    End Sub
+
+    Private Sub TypesList_DblClick()
+        AddControl
+    End Sub
+
+    ' Puts a new control of the chosen type on the dialog, a little below
+    ' and to the right of the last one so that it does not hide it.
+    Private Sub AddControl()
+        If TypesList.ListIndex < 0 Then Exit Sub
+        Dim controlType As ActionDef = FindControlType(TypesList.List(TypesList.ListIndex))
+        Dim added As New ScriptItem
+        added.Action = controlType.Name
+        Dim offset As Long = 20 + (mDialog.Controls.Count Mod 8) * 12
+        added.SetField "Left", CStr(offset)
+        added.SetField "Top", CStr(offset)
+        added.SetField "Width", controlType.FindField("Width").DefaultValue
+        added.SetField "Height", controlType.FindField("Height").DefaultValue
+        If Not controlType.FindField("Text") Is Nothing And controlType.Name <> "Long Text" Then added.SetField "Text", controlType.Name
+        mDialog.Controls.Add added
+        SelectControl mDialog.Controls.Count
+        Surface.SetFocus
+    End Sub
+
+    Private Sub DeleteButton_Click()
+        DeleteSelected
+    End Sub
+
+    Private Sub DeleteSelected()
+        If mSelected = 0 Then Exit Sub
+        mDialog.Controls.Remove mSelected
+        SelectControl 0
+    End Sub
+
+    ' The order of the controls is the order the Tab key visits them in, and
+    ' the order they are drawn in: a later control is drawn over an earlier.
+    Private Sub EarlierButton_Click()
+        MoveInOrder -1
+    End Sub
+
+    Private Sub LaterButton_Click()
+        MoveInOrder 1
+    End Sub
+
+    Private Sub MoveInOrder(ByVal offset As Long)
+        Dim target As Long = mSelected + offset
+        If mSelected = 0 Or target < 1 Or target > mDialog.Controls.Count Then Exit Sub
+        Dim moved As ScriptItem = mDialog.Controls(mSelected)
+        mDialog.Controls.Remove mSelected
+        If target > mDialog.Controls.Count Then
+            mDialog.Controls.Add moved
+        Else
+            mDialog.Controls.Add moved, , target
+        End If
+        SelectControl target
+    End Sub
+
+    ' Shows the dialog as Setup will. Its inputs go to a throwaway set of
+    ' variables.
+    Private Sub PreviewButton_Click()
+        Dim variables As New ScriptVariables
+        DefineStandardVariables variables
+        On Error GoTo Failed
+        DialogForm.ShowDialogItem mDialog.Clone(), variables, True
+        Exit Sub
+    Failed:
+        MsgBox "The dialog cannot be shown: " & Err.Description, vbExclamation, Me.Caption
+    End Sub
+
+    Private Sub SelectControl(ByVal index As Long)
+        mSelected = index
+        FillProperties
+        DrawSurface
+    End Sub
+
+    ' The script item the panel is showing: the selected control, or the dialog.
+    Private Function Target() As ScriptItem
+        If mSelected = 0 Then Return mDialog
+        Return mDialog.Controls(mSelected)
+    End Function
+
+    Private Function TargetDefinition() As ActionDef
+        If mSelected = 0 Then Return FindAction(mDialog.Action)
+        Return FindControlType(Target().Action)
+    End Function
+
+    ' A property of the target, with its definition's default when unset.
+    Private Function TargetValue(ByVal key As String) As String
+        If mSelected = 0 Then Return ItemValue(mDialog, key)
+        Return ControlValue(Target(), key)
+    End Function
+
+    ' ------------------------------------------------------------ the surface
+
+    Private Sub DrawSurface()
+        Dim dialogWidth As Long = CLng(ToNumber(ItemValue(mDialog, "Width")))
+        Dim dialogHeight As Long = CLng(ToNumber(ItemValue(mDialog, "Height")))
+        Surface.BackColor = SurfaceColor
+        Surface.Cls
+        Surface.FillStyle = vbFSTransparent
+
+        ' The window: a title bar, and the client area the controls sit in.
+        Surface.Line (OriginX, OriginY - TitleBarHeight)-(OriginX + dialogWidth - 1, OriginY - 1), TitleBarColor, BF
+        Surface.Line (OriginX, OriginY)-(OriginX + dialogWidth - 1, OriginY + dialogHeight - 1), DialogColor, BF
+        Surface.Line (OriginX - 1, OriginY - TitleBarHeight - 1)-(OriginX + dialogWidth, OriginY + dialogHeight), BorderColor, B
+        PrintAt OriginX + 8, OriginY - TitleBarHeight + 5, Fit(ItemValue(mDialog, "Title"), dialogWidth - 16), InkColor
+
+        Dim index As Long
+        For index = 1 To mDialog.Controls.Count
+            DrawControl mDialog.Controls(index)
+        Next
+
+        If mSelected = 0 Then
+            ' The dialog is resized by the handle at its bottom right corner.
+            DrawHandle OriginX + dialogWidth, OriginY + dialogHeight
+        Else
+            DrawSelection mDialog.Controls(mSelected)
+        End If
+        Surface.Refresh
+    End Sub
+
+    Private Sub DrawControl(ByVal part As ScriptItem)
+        Dim x As Long = OriginX + ControlNumber(part, "Left")
+        Dim y As Long = OriginY + ControlNumber(part, "Top")
+        Dim w As Long = ControlNumber(part, "Width")
+        Dim h As Long = ControlNumber(part, "Height")
+        Dim caption As String = ControlValue(part, "Text")
+        Dim textHeight As Long = Surface.TextHeight("Ag")
+        Dim middle As Long = y + (h - textHeight) \ 2
+
+        Select Case LCase$(part.Action)
+            Case "label"
+                PrintLines x, y, w, h, part.GetLines("Text"), InkColor
+            Case "text box"
+                DrawBox x, y, w, h, vbWhite, BorderColor
+                PrintAt x + 5, middle, Fit(ControlValue(part, "Default"), w - 10), FaintInkColor
+            Case "long text"
+                DrawBox x, y, w, h, vbWhite, BorderColor
+                PrintLines x + 5, y + 4, w - 10, h - 8, part.GetLines("Text"), InkColor
+            Case "check box"
+                DrawBox x, y + (h - 13) \ 2, 13, 13, vbWhite, BorderColor
+                If StrComp(ControlValue(part, "Default"), "Yes", vbTextCompare) = 0 Then DrawBox x + 3, y + (h - 13) \ 2 + 3, 7, 7, SelectionColor, SelectionColor
+                PrintAt x + 19, middle, Fit(caption, w - 19), InkColor
+            Case "radio button"
+                Surface.FillStyle = vbFSSolid
+                Surface.FillColor = vbWhite
+                Surface.Circle (x + 6, y + h \ 2), 6, BorderColor
+                If StrComp(ControlValue(part, "Default"), "Yes", vbTextCompare) = 0 Then
+                    Surface.FillColor = SelectionColor
+                    Surface.Circle (x + 6, y + h \ 2), 3, SelectionColor
+                End If
+                Surface.FillStyle = vbFSTransparent
+                PrintAt x + 19, middle, Fit(caption, w - 19), InkColor
+            Case "drop-down list"
+                DrawBox x, y, w, h, vbWhite, BorderColor
+                PrintAt x + 5, middle, Fit(ControlValue(part, "Default"), w - 26), InkColor
+                PrintAt x + w - 16, middle, "v", FaintInkColor
+            Case "push button"
+                DrawBox x, y, w, h, ButtonColor, IIf(StrComp(ControlValue(part, "Default Button"), "Yes", vbTextCompare) = 0, SelectionColor, BorderColor)
+                caption = Fit(caption, w - 8)
+                PrintAt x + (w - Surface.TextWidth(caption)) \ 2, middle, caption, InkColor
+            Case "group box"
+                Surface.Line (x, y + textHeight \ 2)-(x + w - 1, y + h - 1), FrameColor, B
+                If Len(caption) > 0 Then
+                    caption = Fit(caption, w - 24)
+                    Surface.Line (x + 8, y)-(x + 14 + Surface.TextWidth(caption), y + textHeight), DialogColor, BF
+                    PrintAt x + 11, y, caption, InkColor
+                End If
+        End Select
+    End Sub
+
+    Private Sub DrawBox(ByVal x As Long, ByVal y As Long, ByVal w As Long, ByVal h As Long, ByVal fill As Long, ByVal edge As Long)
+        Surface.Line (x, y)-(x + w - 1, y + h - 1), fill, BF
+        Surface.Line (x, y)-(x + w - 1, y + h - 1), edge, B
+    End Sub
+
+    Private Sub PrintAt(ByVal x As Long, ByVal y As Long, ByVal text As String, ByVal color As Long)
+        If Len(text) = 0 Then Exit Sub
+        Surface.CurrentX = x
+        Surface.CurrentY = y
+        Surface.ForeColor = color
+        Surface.Print text;
+    End Sub
+
+    ' Prints several lines, each cut to the width, as many as fit the height.
+    Private Sub PrintLines(ByVal x As Long, ByVal y As Long, ByVal w As Long, ByVal h As Long, ByVal text As String, ByVal color As Long)
+        Dim lines() As String = Split(Replace(text, vbCrLf, vbLf), vbLf)
+        Dim lineHeight As Long = Surface.TextHeight("Ag")
+        Dim index As Long
+        For index = 0 To UBound(lines)
+            If (index + 1) * lineHeight > h And index > 0 Then Exit For
+            PrintAt x, y + index * lineHeight, Fit(lines(index), w), color
+        Next
+    End Sub
+
+    ' The text, shortened until it fits a width.
+    Private Function Fit(ByVal text As String, ByVal availableWidth As Long) As String
+        Do While Len(text) > 0 AndAlso Surface.TextWidth(text) > availableWidth
+            text = Left$(text, Len(text) - 1)
+        Loop
+        Return text
+    End Function
+
+    Private Sub DrawSelection(ByVal part As ScriptItem)
+        Dim x As Long = OriginX + ControlNumber(part, "Left")
+        Dim y As Long = OriginY + ControlNumber(part, "Top")
+        Dim w As Long = ControlNumber(part, "Width")
+        Dim h As Long = ControlNumber(part, "Height")
+        Surface.Line (x - 1, y - 1)-(x + w, y + h), SelectionColor, B
+        Dim handle As Long
+        Dim handleX As Long
+        Dim handleY As Long
+        For handle = 1 To 8
+            HandlePosition handle, x, y, w, h, handleX, handleY
+            DrawHandle handleX, handleY
+        Next
+    End Sub
+
+    Private Sub DrawHandle(ByVal centreX As Long, ByVal centreY As Long)
+        DrawBox centreX - HandleSize \ 2, centreY - HandleSize \ 2, HandleSize, HandleSize, vbWhite, SelectionColor
+    End Sub
+
+    ' Where handle 1 to 8 of a rectangle is: clockwise from the top left.
+    Private Sub HandlePosition(ByVal handle As Long, ByVal x As Long, ByVal y As Long, ByVal w As Long, ByVal h As Long, ByRef handleX As Long, ByRef handleY As Long)
+        Select Case handle
+            Case 1, 7, 8: handleX = x - 1
+            Case 2, 6: handleX = x + w \ 2
+            Case Else: handleX = x + w
+        End Select
+        Select Case handle
+            Case 1, 2, 3: handleY = y - 1
+            Case 4, 8: handleY = y + h \ 2
+            Case Else: handleY = y + h
+        End Select
+    End Sub
+
+    ' ------------------------------------------------------------ the mouse
+
+    Private Sub Surface_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        If Button <> vbLeftButton Then Exit Sub
+        Surface.SetFocus
+        Dim dialogWidth As Long = CLng(ToNumber(ItemValue(mDialog, "Width")))
+        Dim dialogHeight As Long = CLng(ToNumber(ItemValue(mDialog, "Height")))
+        mDragStartX = CLng(X)
+        mDragStartY = CLng(Y)
+        mDrag = dkNone
+
+        ' A handle of the selected control comes first: it may lie over
+        ' another control.
+        If mSelected > 0 Then
+            mDragHandle = HandleAt(mDialog.Controls(mSelected), CLng(X), CLng(Y))
+            If mDragHandle > 0 Then mDrag = dkResize
+        ElseIf Abs(CLng(X) - (OriginX + dialogWidth)) <= HandleSize And Abs(CLng(Y) - (OriginY + dialogHeight)) <= HandleSize Then
+            mDrag = dkResizeDialog
+            mDragWidth = dialogWidth
+            mDragHeight = dialogHeight
+            Exit Sub
+        End If
+
+        If mDrag = dkNone Then
+            Dim hit As Long = ControlAt(CLng(X), CLng(Y))
+            If hit <> mSelected Then SelectControl hit
+            If hit > 0 Then mDrag = dkMove
+        End If
+
+        If mSelected > 0 Then
+            mDragLeft = ControlNumber(Target(), "Left")
+            mDragTop = ControlNumber(Target(), "Top")
+            mDragWidth = ControlNumber(Target(), "Width")
+            mDragHeight = ControlNumber(Target(), "Height")
+        End If
+    End Sub
+
+    Private Sub Surface_MouseMove(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        If mDrag = dkNone Or Button <> vbLeftButton Then Exit Sub
+        Dim deltaX As Long = CLng(X) - mDragStartX
+        Dim deltaY As Long = CLng(Y) - mDragStartY
+
+        Select Case mDrag
+            Case dkResizeDialog
+                mDialog.SetField "Width", CStr(AtLeast(Snap(mDragWidth + deltaX), 80))
+                mDialog.SetField "Height", CStr(AtLeast(Snap(mDragHeight + deltaY), 40))
+            Case dkMove
+                SetRectangle Snap(mDragLeft + deltaX), Snap(mDragTop + deltaY), mDragWidth, mDragHeight
+            Case dkResize
+                ResizeBy deltaX, deltaY
+        End Select
+        DrawSurface
+        ShowPosition
+    End Sub
+
+    Private Sub Surface_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
+        If mDrag = dkNone Then Exit Sub
+        mDrag = dkNone
+        FillProperties          ' the numbers in the panel follow the drag
+    End Sub
+
+    ' Moves the edges that the dragged handle holds, snapping them to the grid.
+    Private Sub ResizeBy(ByVal deltaX As Long, ByVal deltaY As Long)
+        Dim newLeft As Long = mDragLeft
+        Dim newTop As Long = mDragTop
+        Dim newRight As Long = mDragLeft + mDragWidth
+        Dim newBottom As Long = mDragTop + mDragHeight
+        Select Case mDragHandle
+            Case 1, 7, 8: newLeft = Snap(mDragLeft + deltaX)
+            Case 3, 4, 5: newRight = Snap(mDragLeft + mDragWidth + deltaX)
+        End Select
+        Select Case mDragHandle
+            Case 1, 2, 3: newTop = Snap(mDragTop + deltaY)
+            Case 5, 6, 7: newBottom = Snap(mDragTop + mDragHeight + deltaY)
+        End Select
+        If newRight - newLeft < MinimumSize Or newBottom - newTop < MinimumSize Then Exit Sub
+        SetRectangle newLeft, newTop, newRight - newLeft, newBottom - newTop
+    End Sub
+
+    Private Sub SetRectangle(ByVal newLeft As Long, ByVal newTop As Long, ByVal newWidth As Long, ByVal newHeight As Long)
+        Target().SetField "Left", CStr(newLeft)
+        Target().SetField "Top", CStr(newTop)
+        Target().SetField "Width", CStr(newWidth)
+        Target().SetField "Height", CStr(newHeight)
+    End Sub
+
+    Private Function Snap(ByVal value As Long) As Long
+        Return CLng(value / GridSize) * GridSize
+    End Function
+
+    Private Function AtLeast(ByVal value As Long, ByVal minimum As Long) As Long
+        If value < minimum Then Return minimum
+        Return value
+    End Function
+
+    ' The topmost control at a point of the surface, or 0.
+    Private Function ControlAt(ByVal x As Long, ByVal y As Long) As Long
+        Dim index As Long
+        Dim part As ScriptItem
+        Dim partLeft As Long
+        Dim partTop As Long
+        For index = mDialog.Controls.Count To 1 Step -1
+            Set part = mDialog.Controls(index)
+            partLeft = OriginX + ControlNumber(part, "Left")
+            partTop = OriginY + ControlNumber(part, "Top")
+            If x >= partLeft And x < partLeft + ControlNumber(part, "Width") And y >= partTop And y < partTop + ControlNumber(part, "Height") Then
+                ' A Group Box is taken by its frame only, so that the
+                ' controls inside it, drawn earlier, can still be reached.
+                If Not IsControl(part, "Group Box") OrElse OnFrame(part, x, y) Then Return index
+            End If
+        Next
+        Return 0
+    End Function
+
+    Private Function OnFrame(ByVal part As ScriptItem, ByVal x As Long, ByVal y As Long) As Boolean
+        Const Reach As Long = 6
+        Dim partLeft As Long = OriginX + ControlNumber(part, "Left")
+        Dim partTop As Long = OriginY + ControlNumber(part, "Top")
+        Dim partRight As Long = partLeft + ControlNumber(part, "Width")
+        Dim partBottom As Long = partTop + ControlNumber(part, "Height")
+        If y < partTop + Surface.TextHeight("Ag") + Reach Then Return True
+        Return x < partLeft + Reach Or x >= partRight - Reach Or y >= partBottom - Reach
+    End Function
+
+    ' Which handle of a control is at a point, or 0.
+    Private Function HandleAt(ByVal part As ScriptItem, ByVal x As Long, ByVal y As Long) As Long
+        Dim handle As Long
+        Dim handleX As Long
+        Dim handleY As Long
+        For handle = 1 To 8
+            HandlePosition handle, OriginX + ControlNumber(part, "Left"), OriginY + ControlNumber(part, "Top"), ControlNumber(part, "Width"), ControlNumber(part, "Height"), handleX, handleY
+            If Abs(x - handleX) <= HandleSize \ 2 + 1 And Abs(y - handleY) <= HandleSize \ 2 + 1 Then Return handle
+        Next
+        Return 0
+    End Function
+
+    ' ------------------------------------------------------------ the keyboard
+
+    ' Arrow keys move the selected control by one pixel, or resize it with
+    ' Shift held. Delete removes it.
+    Private Sub Surface_KeyDown(KeyCode As Integer, Shift As Integer)
+        If mSelected = 0 Then Exit Sub
+        Dim deltaX As Long
+        Dim deltaY As Long
+        Select Case KeyCode
+            Case vbKeyLeft: deltaX = -1
+            Case vbKeyRight: deltaX = 1
+            Case vbKeyUp: deltaY = -1
+            Case vbKeyDown: deltaY = 1
+            Case vbKeyDelete
+                DeleteSelected
+                Exit Sub
+            Case Else
+                Exit Sub
+        End Select
+        Dim part As ScriptItem = Target()
+        If Shift = vbShiftMask Then
+            part.SetField "Width", CStr(AtLeast(ControlNumber(part, "Width") + deltaX, MinimumSize))
+            part.SetField "Height", CStr(AtLeast(ControlNumber(part, "Height") + deltaY, MinimumSize))
+        Else
+            part.SetField "Left", CStr(ControlNumber(part, "Left") + deltaX)
+            part.SetField "Top", CStr(ControlNumber(part, "Top") + deltaY)
+        End If
+        FillProperties
+        DrawSurface
+    End Sub
+
+    ' ------------------------------------------------------------ the properties panel
+
+    Private Sub ShowPosition()
+        If mSelected = 0 Then
+            StatusText.Caption = "Dialog: " & ItemValue(mDialog, "Width") & " x " & ItemValue(mDialog, "Height")
+        Else
+            StatusText.Caption = Target().Action & " at " & TargetValue("Left") & ", " & TargetValue("Top") & ", size " & TargetValue("Width") & " x " & TargetValue("Height")
+        End If
+    End Sub
+
+    ' Shows one row per property of the target.
+    Private Sub FillProperties()
+        Const RowLeft As Long = 910
+        Const RowWidth As Long = 258
+        Const LabelHeight As Long = 17
+        Dim definition As ActionDef = TargetDefinition()
+        Dim field As FieldDef
+        Dim row As Long
+        Dim top As Long = 34
+        Dim choices() As String
+        Dim index As Long
+
+        mFilling = True
+        Set mRowFields = New Collection
+        For row = 0 To RowCount - 1
+            PropLabel(row).Visible = False
+            PropText(row).Visible = False
+            PropMemo(row).Visible = False
+            PropChoice(row).Visible = False
+            PropFlag(row).Visible = False
+        Next
+
+        PropertiesLabel.Caption = IIf(mSelected = 0, "Dialog", Target().Action)
+        DescriptionText.Caption = definition.Description
+        row = 0
+        For Each field In definition.Fields
+            If row > RowCount - 1 Then Exit For
+            mRowFields.Add field
+            PropLabel(row).Caption = field.Label
+            PropLabel(row).Move RowLeft, top, RowWidth, LabelHeight
+            PropLabel(row).Visible = (field.Kind <> fkFlag)
+            Select Case field.Kind
+                Case fkFlag
+                    PropFlag(row).Caption = field.Label
+                    PropFlag(row).Value = IIf(StrComp(TargetValue(field.Key), "Yes", vbTextCompare) = 0, vbChecked, vbUnchecked)
+                    PropFlag(row).Move RowLeft, top + 4, RowWidth
+                    PropFlag(row).Visible = True
+                    top = top + 28
+                Case fkChoice
+                    choices = field.ChoiceList()
+                    PropChoice(row).Clear
+                    For index = 0 To UBound(choices)
+                        PropChoice(row).AddItem choices(index)
+                        If StrComp(choices(index), TargetValue(field.Key), vbTextCompare) = 0 Then PropChoice(row).ListIndex = index
+                    Next
+                    PropChoice(row).Move RowLeft, top + LabelHeight, RowWidth
+                    PropChoice(row).Visible = True
+                    top = top + 46
+                Case fkMultiLine
+                    PropMemo(row).Text = Target().GetLines(field.Key)
+                    PropMemo(row).Move RowLeft, top + LabelHeight, RowWidth, 58
+                    PropMemo(row).Visible = True
+                    top = top + 82
+                Case Else
+                    PropText(row).Text = TargetValue(field.Key)
+                    PropText(row).Move RowLeft, top + LabelHeight, RowWidth, 23
+                    PropText(row).Visible = True
+                    top = top + 46
+            End Select
+            row = row + 1
+        Next
+        mFilling = False
+        ShowPosition
+    End Sub
+
+    ' Stores what a property row holds, and shows the change on the surface.
+    ' A property left at its default is not stored, except position and
+    ' size, which a control always carries.
+    Private Sub StoreRow(ByVal row As Long, ByVal value As String)
+        If mFilling Then Exit Sub
+        Dim field As FieldDef = mRowFields(row + 1)
+        Dim keepAlways As Boolean = mSelected > 0 And InStr(1, "|Left|Top|Width|Height|", "|" & field.Key & "|", vbTextCompare) > 0
+        If field.Kind = fkMultiLine Then
+            Target().SetLines field.Key, value
+        ElseIf value = field.DefaultValue And Not keepAlways Then
+            Target().RemoveField field.Key
+        Else
+            Target().SetField field.Key, value
+        End If
+        DrawSurface
+        ShowPosition
+    End Sub
+
+    Private Sub PropText_Change(Index As Integer)
+        StoreRow Index, PropText(Index).Text
+    End Sub
+
+    Private Sub PropMemo_Change(Index As Integer)
+        StoreRow Index, PropMemo(Index).Text
+    End Sub
+
+    Private Sub PropChoice_Click(Index As Integer)
+        StoreRow Index, PropChoice(Index).Text
+    End Sub
+
+    Private Sub PropFlag_Click(Index As Integer)
+        StoreRow Index, IIf(PropFlag(Index).Value = vbChecked, "Yes", "No")
+    End Sub
+End Class

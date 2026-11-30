@@ -141,8 +141,8 @@ Double-clicking a `Custom Dialog` line opens the designer:
 +----------------+------------------------------------+----------------------+
 ```
 
-- **The surface** in the middle shows the dialog at its real size. Click a control to select it. Drag it to move it; drag one of its eight handles to resize it. Arrow keys nudge the selected control by one pixel, and Delete removes it. Dragging snaps to a 4-pixel grid.
-- **Add** on the left puts a new control of that kind on the surface.
+- **The surface** in the middle shows the dialog at its real size. Click a control to select it. Drag it to move it; drag one of its eight handles to resize it. Dragging snaps to a 4-pixel grid. Arrow keys move the selected control by one pixel, Shift with an arrow key resizes it by one pixel, and Delete removes it. Click the empty part of the dialog to select the dialog itself, which is resized by the handle at its bottom right corner. A Group Box is selected by its frame or caption, so that the controls inside it can be reached.
+- **Add** on the left puts a new control of that kind on the surface. **Earlier** and **Later** change the selected control's place in the order, which is the order the Tab key follows and the order the controls are drawn in.
 - **Properties** on the right shows the selected control: `Left`, `Top`, `Width`, and `Height` as numbers that can be typed, followed by the control's own properties. With nothing selected it shows the dialog's own properties.
 - **Preview** shows the dialog as Setup will, using the same code.
 
@@ -158,8 +158,8 @@ New in Studio offers a blank script or a template. Templates are ordinary `.uis`
 
 ## Building it
 
-1. **The dialog model and Setup's renderer.** The file format, the control types, `Custom Dialog` shown on its own, checks, and the console tests. *Done, 2026-12-01.* Until the designer exists, a dialog's controls are written in the script file by hand; `tests/dialog.uis` is an example with every control.
-2. **The designer** in Studio.
+1. **The dialog model and Setup's renderer.** The file format, the control types, `Custom Dialog` shown on its own, checks, and the console tests. *Done, 2026-12-01.* `tests/dialog.uis` is an example with every control.
+2. **The designer** in Studio. *Done, 2026-12-01.* `DesignerForm` in `src/Studio`. What it does not have yet: undo inside the designer (Cancel discards everything), selecting several controls at once, alignment commands, and scrolling for a dialog larger than the surface (about 700 by 590 pixels).
 3. **Wizards and the progress bar.**
 4. **Pictures and templates.**
 

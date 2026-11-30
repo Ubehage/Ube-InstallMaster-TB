@@ -10,7 +10,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is an early preview. The core works from end to end: you can write a script in Studio, compile it, and run the resulting installer. It is not ready for shipping real products yet.
 
-- Custom dialogs are half built. Setup can show a dialog you design, with text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons, each placed by pixel position. The visual designer for them is not built yet, so for now a dialog's controls are written in the script file by hand. Wizards with Back and Next come after the designer.
+- Custom dialogs work, but wizards do not yet. You can design a window of your own in Studio's dialog designer and Setup shows it. Several dialogs in one window with Back and Next, a progress bar, and ready-made templates are the next steps.
 - It has only been run on the development machine, not on clean Windows installations.
 - The script format and the actions may still change.
 
@@ -31,6 +31,8 @@ End
 **Compile** checks the script and packs it, together with the files it installs, into one `.exe` next to the script file.
 
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently.
+
+**Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name.
 
 **Test runs** come in two kinds, besides running a script for real. *Simulate* carries out every action but sends all changes to a sandbox that is deleted afterwards, so you see what the installer would do without installing anything. *Walk through* skips everything that changes the computer, so you can check messages and branching in seconds.
 
@@ -102,7 +104,6 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- A visual designer for dialogs: drag controls to move and resize them.
 - Wizards with Back and Next, a progress bar while files install, and templates to start from.
 - More actions: services, fonts, text file editing, system information, and others.
 

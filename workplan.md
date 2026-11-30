@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `D-02`**, the visual dialog designer.
+**Next task: `D-03`**, Wizard Loop and the progress bar.
 
 | Task | Status |
 | --- | --- |
@@ -22,8 +22,8 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-03 · Install log and uninstall | Done |
 | A-04 · Remaining everyday actions | Pending |
 | D-01 · Dialog model and Setup's renderer | Done |
-| D-02 · Visual dialog designer in Studio | Ready |
-| D-03 · Wizard Loop and the progress bar | Pending |
+| D-02 · Visual dialog designer in Studio | Done |
+| D-03 · Wizard Loop and the progress bar | Ready |
 | D-04 · Dialog pictures and templates | Pending |
 | P-01 · Large payloads | Pending |
 | P-02 · Include Script and compiler variables | Pending |
@@ -219,6 +219,12 @@ One thing learned: twinBASIC groups Radio Buttons by container but does not move
 *Labels and jumps*, asked for by the owner: `Label` and `Jump To`. The interpreter finds blocks by position, so a jump may enter or leave any block. `tests\jump.uis` covers forward, backward, out of a loop, and into a branch; Compile reports duplicate labels and missing targets.
 
 Not verified: the Browse buttons of a dialog, Required, Password, and display scaling above 100%.
+
+**2026-12-01 · D-02 done.** `DesignerForm` in `src/Studio` is the dialog designer, opened by editing or inserting a `Custom Dialog` line. Its surface is a drawing of the dialog made by the form itself, which keeps selecting and dragging simple; Preview shows the real dialog through `DialogForm`. The properties panel is generated from the control type definitions, as the action dialogs are from the catalog. A new dialog starts with a name, a title, and an OK button. The designer works on a copy of the line and returns it on OK. `Show When` now comes last among a control's properties.
+
+Verified by driving the designer through its own window on `tests\dialog.uis`, then saving from Studio and comparing files: dragging the Text Box 40 pixels down changed only its `Top` (60 to 100); dragging the right handle of the Install button 40 pixels changed only its `Width` (88 to 128); two presses of the right arrow changed only its `Left` (296 to 298); adding a control and deleting it left nothing behind. Inserting a new Custom Dialog from the action list, adding a Label and dragging it, saved the dialog with its OK button and the Label at the new position. Captures of the designer were inspected.
+
+Not verified: Shift with the arrow keys, resizing the dialog by its corner handle, Earlier and Later, Preview, editing in the properties panel by typing, and the remaining handles.
 
 Where the owner's input is needed before going on:
 
