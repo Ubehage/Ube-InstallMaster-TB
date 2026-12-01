@@ -279,6 +279,10 @@ The rest of A-04 needs the owner: services, fonts and self-registration need adm
 
 Verified: the dialog and wizard tests store the same values and take the same paths as before, and the packaged and uninstall suites pass. The Browse Button and the designer's button properties were looked at in Studio.
 
+**2026-12-01 · Hands-on checks by the owner.** Three scripts under `testsmanual` were written for the areas an unattended session cannot reach, and the owner ran all three and reported no issues. `1-screens.uis`: a dialog with a header picture, a Browse Button of kind File filling a text box while the window stays open, the values a Push Button stores, Prompt for Filename's save chooser, and Display Text File with a long file. `2-restart.uis`, compiled and run with administrator rights: a running program replaced at the next restart (`RESTART` is 1, `busy.exe.new-1` beside it), the restart question, and the swap after a real restart. `3-path.uis`: Add Directory to Path for the current user, for real.
+
+Still not confirmed one by one: the designer's `...` picture button and Preview with a picture (asked for alongside script 1, not reported on separately), display scaling above 100%, and Add Directory to Path for All Users.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.
