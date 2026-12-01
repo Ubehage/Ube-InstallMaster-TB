@@ -10,7 +10,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is version 0.9.1: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
 
-- It has only been run on the development machine, not yet on a clean Windows installation.
+- It has been tested on a clean Windows 11 installation, under an administrator's and a standard user's account, but not yet on Windows 10.
 - The programs are not signed, so Windows warns about them when they are downloaded.
 - The script format is settling, but may still change in small ways.
 
@@ -65,7 +65,7 @@ Variable names are always in capitals, so they stand out in the listing; Studio 
 
 **Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name, and every button stores a value of your choice in a variable of your choice before it closes the window. A dialog can show a picture: a banner across the top, a tall picture down the left side, or one placed anywhere. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
 
-**Templates** give you a head start. New in Studio offers a complete standard installer (a wizard that asks where to install, the file copy, a Start menu shortcut, and an uninstaller) and a set of example dialogs to copy from. They are ordinary scripts in the `templates` folder, so you can add your own.
+**Templates** give you a head start. New in Studio offers a complete standard installer (a wizard that asks where to install, the file copy into Program Files, a Start menu shortcut for all users, and an uninstaller) and a set of example dialogs to copy from. They are ordinary scripts in the `templates` folder, so you can add your own.
 
 **A progress bar** appears by itself while files are installed. It can be switched off for a whole script or for single lines.
 
@@ -103,9 +103,9 @@ When an installer or uninstaller meets a file that is in use, it can install it 
 
 ## Try it
 
-Ready-to-run programs for 64-bit Windows 10 and 11 are in the [dist](dist/) folder, so you do not have to build anything. Download or clone the repository to get them together with the demo script. The programs are not code-signed, so Windows may warn before running them.
+Ready-to-run programs for 64-bit Windows 10 and 11 are on the [Releases](https://github.com/Ubehage/Ube-InstallMaster-TB/releases) page, so you do not have to build anything. Download `Ube-InstallMaster_<version>.zip` from the newest release and unzip it anywhere. The programs are not code-signed, so Windows may warn before running them.
 
-1. Run `dist\UbeStudio.exe`.
+1. Run `UbeStudio.exe`.
 2. Open `samples\demo\demo.uis`. Or choose New and pick the Standard installer template to see a wizard.
 3. Press **Compile**. Studio writes `samples\demo\demo.exe`.
 4. Run `demo.exe`. It installs a readme file under your user profile, adds a Start menu shortcut, and lists itself as "Ube Demo" under Installed apps in Windows.
@@ -119,7 +119,7 @@ There is one twinBASIC project per program in `src`: `Studio.twinproj`, `Setup.t
 
 Each `.twinproj` contains everything it needs. The `.twin` and `.tbform` files in the folders beside them are the same source code as readable text, which is what you see when browsing the repository. The scripts that generate the projects from those files and run the tests are not part of the repository.
 
-Programs built with the twinBASIC Community Edition show a short twinBASIC notice when they start. That includes the installers you compile. A paid twinBASIC licence removes it.
+Programs built with the twinBASIC Community Edition show a twinBASIC notice for about five seconds when they start. That includes the installers you compile. A paid twinBASIC licence removes it.
 
 ### Source layout
 
@@ -131,7 +131,7 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 | `src/Studio` | The script editor. |
 | `src/Runner` | A console program that runs, checks, or compiles a script. |
 | `src/*.twinproj` | The twinBASIC project of each program. |
-| `projects` | The settings and manifest of each project. |
+| `projects` | The settings, manifest and icon of each project. |
 | `samples` | An example installer script. |
 | `templates` | The scripts that New in Studio offers. |
 | `dist` | The released programs, with a copy of the templates. |
@@ -142,7 +142,9 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- A run on clean Windows installations, and signed programs.
+- A test on Windows 10.
+- Signed programs.
+- A progress bar that moves while one very large file is installed.
 
 ## Licence
 
