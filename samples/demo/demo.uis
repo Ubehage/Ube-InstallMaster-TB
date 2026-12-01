@@ -1,4 +1,7 @@
 Document Type: UIS
+settings
+  Administrator Rights=No
+end
 item: Remark
   Text=Demo installer: installs one file for the current user and adds a Start menu shortcut.
 end
@@ -69,7 +72,6 @@ end
 item: Install File(s)
   Source=Readme.txt
   Destination=%MAINDIR%\Readme.txt
-  Replace At Restart=No
 end
 item: Create Shortcut
   Shortcut=%PROGRAMS%\%APPTITLE% Readme.lnk

@@ -1,4 +1,7 @@
 Document Type: UIS
+settings
+  Administrator Rights=No
+end
 item: Remark
   Text=A complete installer: a wizard asks where to install, the files are copied with a progress bar, and the program can be uninstalled from Windows.
 end
@@ -197,7 +200,6 @@ item: Install File(s)
   Source=files\*.*
   Destination=%MAINDIR%
   Include Subdirectories=Yes
-  Replace At Restart=No
 end
 item: If Statement
   Variable=STARTMENU_SHORTCUT

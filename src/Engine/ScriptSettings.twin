@@ -15,6 +15,14 @@ Module ScriptSettings
     ' relative to the script. It is not carried into the compiled script.
     Public Const IconField As String = "Icon"
 
+    ' Whether the installer asks for administrator rights when it starts.
+    ' It does unless this field says No; the field is stored only then.
+    Public Const AdministratorField As String = "Administrator Rights"
+
+    Public Function AsksForAdministrator(ByVal settings As ScriptItem) As Boolean
+        Return StrComp(Trim$(settings.GetField(AdministratorField)), "No", vbTextCompare) <> 0
+    End Function
+
     ' One field per compiler variable, holding NAME=value.
     Public Const CompilerVariableField As String = "Compiler Variable"
 

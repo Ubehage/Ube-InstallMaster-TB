@@ -93,6 +93,8 @@ item: Remark
 
 **Installer details.** `Product Name`, `Company`, `Description`, `Version`, and `Copyright` are written into the installer as its version information, which Windows shows in the file's properties and when it asks for consent. `Icon` names an `.ico` file, relative to the script, that becomes the installer's icon in place of Setup's own; it may contain compiler variables, and the file's name is not carried into the installer. A version is one to four numbers from 0 to 65535 with full stops between them. Without a description the product name is used. An installer whose script gives none of the five keeps the details of the Setup program. The uninstaller written by `Register Uninstall` carries the same details.
 
+**Administrator rights.** `Administrator Rights=No` builds an installer that does not ask for them; see [Administrator rights](#administrator-rights). Without the field the installer asks.
+
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
 - `Compiler Variable If` keeps or leaves out the lines up to its `Compiler Variable Else` or `Compiler Variable End`. Lines that are left out are not in the installer at all, and neither are the files they would have installed. A normal `If` ships both branches and chooses on the user's machine.
@@ -241,7 +243,7 @@ The version number is the file version Windows keeps in a program file, such as 
 
 A file that a running program has open cannot be overwritten. Two fields say what to do then.
 
-- **`Replace At Restart`**, on unless turned off. The new file is written beside the old one as `name.new-1`, and Windows is asked to put it in place when it next starts. This needs administrator rights, and whether a file will be in use is not known until the line runs, so a line with this field on makes the installer ask for the rights. Turn the field off on every file line of an installer that must run without them. A script run from Studio or the console runner without the rights fails at such a line only when the file really is in use, and says why.
+- **`Replace At Restart`**, on unless turned off. The new file is written beside the old one as `name.new-1`, and Windows is asked to put it in place when it next starts. Windows takes that request only from an administrator. An installer without the rights moves the file in use aside instead, as `Force Locked Files` does, and writes the new one at once.
 - **`Force Locked Files`**, off unless turned on. The file in use is renamed to `name.old-1`, which Windows allows for most running programs, and the new file is written at once. The program that is running keeps using the old file until it is closed. The old file is deleted at the next restart when the installer has administrator rights, and otherwise by the uninstaller. When both fields are on, this is tried first.
 
 Either way the installer sets `RESTART` to `1`. With both fields off, a file in use makes the line fail.
@@ -325,23 +327,22 @@ It differs from Wise in leaving out the Wise-specific calling mode, structures, 
 
 ### Administrator rights
 
-An installer asks for administrator rights only when its script needs them. A program cannot gain the rights while it runs, so the need is decided when the script is compiled, and the installer asks once, before the first line runs. An installer that does not need the rights never asks.
+An installer asks for administrator rights when it starts, through the Windows consent prompt, unless its script turns that off. The switch is **Ask for administrator rights when the installer starts** in Settings, stored as `Administrator Rights=No` in the [settings block](#settings) when it is off. A program cannot gain the rights while it runs, so this is settled when the script is compiled, and the installer asks once, before the first line runs.
 
-Compile decides that a script needs them when a line:
+An installer that only writes to the user's own folders and registry works without the rights, and with the switch off it starts without a prompt. Compile then gives a warning for each line that will not work, which is a line that:
 
-- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, or `%SYS32%`: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, or `Rename File/Directory`, the file of `Edit INI File` or of the install log, a shortcut, or the uninstaller;
+- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, or `%SYS32%`: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, or the install log, a shortcut, or the uninstaller;
 - uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
-- uses `Register Uninstall` with `Scope=All Users`;
-- is `Install File(s)` or `Copy Local File(s)` with `Replace At Restart` on, which it is unless turned off;
+- uses `Register Uninstall` or `Add Directory to Path` with `Scope=All Users`;
 - is `Require Administrator`.
 
-Variables are followed: after `Set Variable MAINDIR to %PROGRAM_FILES%\Demo`, a line that writes to `%MAINDIR%\app.exe` counts, and so does one that writes to a variable built from `MAINDIR`. The default of `Browse for Directory` and `Prompt for Text` is followed the same way. Reading from these places does not count. Compile and Studio name the first line that needs the rights.
+Variables are followed: after `Set Variable MAINDIR to %PROGRAM_FILES%\Demo`, a line that writes to `%MAINDIR%\app.exe` counts, and so does one that writes to a variable built from `MAINDIR`. The default of `Browse for Directory` and `Prompt for Text` is followed the same way. Reading from these places does not count. A warning does not stop the build.
 
-What Compile cannot foresee is a location the end user chooses when the default was not a protected one. Add `Require Administrator` for that. It may stand anywhere in the script.
+What Compile cannot foresee is a location the end user chooses when the default was not a protected one.
 
-When an installer that needed the rights opens an install log, the log records it, and the uninstaller asks for the rights in the same way.
+`Require Administrator` stops the script with a message when the rights are missing. In an installer that asks for them it never does; it is of use in a script with the switch off that must still refuse to go on without them, and in a script run from Studio or the console runner, which has the rights of that program.
 
-A script run from Studio or the console runner has the rights of that program. `Require Administrator` stops such a run with a message when they are missing.
+When an installer that asked for the rights opens an install log, the log records it, and the uninstaller asks for the rights in the same way.
 
 ### Uninstall
 

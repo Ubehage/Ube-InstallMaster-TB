@@ -343,6 +343,17 @@ Later the same day the owner put three icons from the 2000s in `media` (`go.ico`
 
 **2026-12-01 · Name, version and signing, decided by the owner.** The owner's name is Ube Hage and the company name is Ubehage; the version is 0.9.0 now and 1.0.0 at release; there is no code-signing certificate yet ("It may come later"), so the programs are released unsigned. The three files under `projects\<Program>\Settings` now carry company `Ubehage`, `Copyright © 2026 Ube Hage`, version 0.9.0.0, and each program's name as product name and description. Verified by reading the details back from the three built programs. Two things to know: twinBASIC writes the version's text as `0.09`, in the manner of VB6, while the numbers are 0.9.0.0; and an installer whose script gives no details of its own shows these, Ubehage's, in its file properties.
 
+**2026-12-01 · Administrator rights become a switch in Settings.** After the demo and the template were found to ask for consent, the owner decided: "I think we should add it as an option. It will be On by default. If the user turns it off, they will be given a warning/info that some features won't work properly." My reading: one switch per script, in Settings, for whether the installer asks for administrator rights. This replaces both the earlier automatic decision and the rule of the same day that a file line with install-at-restart makes the installer ask.
+
+- `ScriptSettings.AsksForAdministrator` reads `Administrator Rights` (only `No` is stored). `ScriptCompiler.SettleAdministratorRights` makes the installer ask when it is on; when it is off, every line found by `NoteAdministratorNeed` becomes a warning (`Warnings`, `WarningLines`), which the runner prints and Studio lists after Compile without stopping the build.
+- `SettingsForm` has the check box; turning it off shows what will not work and asks to confirm.
+- `ActionsFiles.PlaceFile`: when Windows refuses to install a file at the next restart for lack of rights, the file in use is moved aside instead.
+- The demo, the Standard installer template, and the scripts the suites build and run have the switch off: they install for the current user, and a suite must never open the consent prompt. The two `Replace At Restart=No` lines added to the demo and the template earlier the same day are gone again.
+
+Verified: `tests\elevation.uis` (the warning names line 12 and nothing else); `tools\test-package.ps1` (a script that says nothing is built to ask and carries the flag; with the switch off the line is warned about and there is no flag); `tools\test-restart.ps1` 16 of 16, where the default on a running program, without rights, now moves it aside and returns 3010; the uninstall suite. The Settings window was captured with the check box. Not verified: the confirmation shown when the box is unticked, an installer built with the switch on actually asking (that opens the consent prompt), and the swap at restart from such an installer (the owner ran that path by hand earlier with `Require Administrator`).
+
+Also this day, at the owner's request: `media\screenshot.png` was replaced by a new picture of Studio with the Standard installer template open, at 1104 by 892 so that 41 of the actions show (the old picture is kept in the session's scratch folder only); and the README has a Change log section, with 0.9.0 as its first entry.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

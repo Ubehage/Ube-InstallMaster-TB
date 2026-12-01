@@ -9,6 +9,7 @@ Class SettingsForm
     Private mValues As Collection       ' their values, by upper-case name
     Private mAccepted As Boolean
     Private mScriptFolder As String
+    Private mAskedBefore As Boolean     ' whether the installer asked for administrator rights when the window opened
 
     ' Edits the settings in place. Returns False when the author cancels,
     ' leaving them unchanged.
@@ -22,6 +23,8 @@ Class SettingsForm
         VersionText.Text = settings.GetField(VersionField)
         CopyrightText.Text = settings.GetField(CopyrightField)
         IconText.Text = settings.GetField(IconField)
+        mAskedBefore = AsksForAdministrator(settings)
+        AdministratorCheck.Value = IIf(mAskedBefore, vbChecked, vbUnchecked)
 
         Set mNames = New Collection
         Set mValues = New Collection
@@ -117,6 +120,20 @@ Class SettingsForm
             VersionText.SetFocus
             Exit Sub
         End If
+        ' Turning the rights off is allowed, but not without saying what it costs.
+        If mAskedBefore And AdministratorCheck.Value = vbUnchecked Then
+            If MsgBox("Without administrator rights some things an installer does will not work:" & vbCrLf & vbCrLf & _
+                      "  - writing to Program Files or the Windows folders" & vbCrLf & _
+                      "  - changing the registry for all users" & vbCrLf & _
+                      "  - registering the program for all users" & vbCrLf & _
+                      "  - replacing a file in use at the next restart (the old file is moved aside instead)" & vbCrLf & vbCrLf & _
+                      "Compile warns about each line that needs the rights. An installer that only writes to the user's own folders works without them." & vbCrLf & vbCrLf & _
+                      "Turn asking for administrator rights off?", vbExclamation Or vbOKCancel, Me.Caption) <> vbOK Then
+                AdministratorCheck.Value = vbChecked
+                Exit Sub
+            End If
+            mAskedBefore = False
+        End If
         ' A name and value typed but not added would be lost without a word.
         Dim name As String = Trim$(NameText.Text)
         If Len(name) > 0 Then
@@ -142,6 +159,7 @@ Class SettingsForm
         StoreDetail settings, VersionField, VersionText.Text
         StoreDetail settings, CopyrightField, CopyrightText.Text
         StoreDetail settings, IconField, IconText.Text
+        StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
 
         Dim variables As New ScriptVariables
         Dim name As Variant

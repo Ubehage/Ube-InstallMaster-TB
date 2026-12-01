@@ -162,6 +162,10 @@ Module RunnerMain
 
     Private Sub PrintAdministratorNeed(ByVal compiler As ScriptCompiler)
         If compiler.NeedsAdministrator Then PrintLine "The installer will ask for administrator rights: " & compiler.AdministratorReason & "."
+        Dim warning As Variant
+        For Each warning In compiler.Warnings
+            PrintLine "Warning. " & CStr(warning)
+        Next
     End Sub
 
     Private Function Usage() As Long

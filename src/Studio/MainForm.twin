@@ -627,6 +627,10 @@ Class MainForm
         Me.MousePointer = vbDefault
         AddMessage "Built " & outputPath & " (" & CountOf(mScript.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ").", 0
         If compiler.NeedsAdministrator Then AddMessage "The installer will ask for administrator rights: " & compiler.AdministratorReason & ".", 0
+        Dim warning As Long
+        For warning = 1 To compiler.Warnings.Count
+            AddMessage "Warning. " & CStr(compiler.Warnings(warning)), CLng(compiler.WarningLines(warning))
+        Next
         Exit Sub
     Failed:
         Me.MousePointer = vbDefault

@@ -4,7 +4,7 @@ Ube InstallMaster builds Windows installers from a script that you assemble by p
 
 It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script Editor of Wise Installation System 9: the same way of working, with a modern look.
 
-![The Studio script editor with the demo script open](media/screenshot.png)
+![The Studio script editor with the Standard installer template open](media/screenshot.png)
 
 ## Status
 
@@ -31,7 +31,7 @@ End
 
 **Compile** checks the script and packs it, together with the files it installs, into one `.exe` next to the script file.
 
-**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. *Installer details* are the product name, company, description, version, copyright and icon that Windows shows for the installer file. An installer without an icon of its own shows a box with an arrow going into it. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
+**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. A switch says whether the installer asks for administrator rights. *Installer details* are the product name, company, description, version, copyright and icon that Windows shows for the installer file. An installer without an icon of its own shows a box with an arrow going into it. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
 
 Variable names are always in capitals, so they stand out in the listing; Studio fixes a name typed in lower case by itself.
 
@@ -47,7 +47,7 @@ Variable names are always in capitals, so they stand out in the listing; Studio 
 
 **Stepping** works with all three: switch on Pause and the run stops before each line, with the line marked in the script and the variables and their values shown in a panel beside it.
 
-**Administrator rights** are asked for only when the script needs them. Compile sees whether the script writes to Program Files, the Windows folders, or the machine-wide registry, or may have to install a file at the next restart, and only then does the installer show the Windows consent prompt when it starts. Installing at the next restart is on for every file line unless turned off, so an installer that must run without the rights turns it off.
+**Administrator rights** are asked for when the installer starts, as most installers do. An installer that only writes to the user's own folders does not need them: turn the switch off in Settings and it starts without the Windows consent prompt. Compile then warns about any line that would need the rights.
 
 **Uninstall** works from a log. A script that opens an install log has everything it creates recorded, and one more action lists the program in Windows with an uninstaller that undoes those records. Each file can be set to be removed always, kept when the user has changed it, or kept.
 
@@ -116,7 +116,23 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- More actions: services, fonts, registering DLLs, calling DLL functions, and others.
+- More actions: services, fonts, and registering DLL files.
+- A run on clean Windows installations, and signed programs.
+
+## Change log
+
+### 0.9.0 (1 December 2026)
+
+The first numbered release. Since the first preview:
+
+- **Settings** window: the installer's product name, company, version, copyright and icon; whether it asks for administrator rights; compiler variables.
+- **Dialogs**: pictures (banner, left side, or placed freely); every button stores a value of your choice in a variable of your choice; Browse is a control of its own.
+- **New actions**: Call DLL Function, Check Configuration, Check Disk Space, Check In-use File, Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path, Include Script, Compiler Variable If/Else/End, Halt Compilation.
+- **Files**: rules for replacing an existing file by version or size; files in use are replaced at the next restart or moved aside, and the user is asked about restarting.
+- **Large installers**: up to 4 GB of files, built and installed in about 50 MB of memory.
+- **Command line**: `Setup.exe NAME=value` sets a script variable.
+- Variable names are always shown and saved in capitals.
+- Studio and Setup have their own icons.
 
 ## Licence
 

@@ -129,7 +129,7 @@ A runner that has a `Stepper` calls its `BeforeLine` before each line. Studio's 
 
 ## Administrator rights
 
-Setup's manifest asks for no special rights, so an ordinary installer starts without a consent prompt. `ScriptCompiler` reads the script for lines that write to protected locations and stores the result as a resource in the installer. Setup checks that resource before running the first line and, when it lacks the rights, starts itself again through the Windows consent prompt and passes on the exit code. The decision cannot be made later: restarting half way through would run the first half of the script twice. `docs/script-format.md` lists what counts.
+Setup's manifest asks for no special rights; whether an installer asks for them is a resource that Compile puts in it. An installer asks unless its script's Settings turn that off (the owner's decision of 2026-12-01: on by default, with a warning when it is turned off). `ScriptCompiler` reads the script for lines that write to protected locations, and with the switch off warns about each. Setup checks that resource before running the first line and, when it lacks the rights, starts itself again through the Windows consent prompt and passes on the exit code. The decision cannot be made later: restarting half way through would run the first half of the script twice. `docs/script-format.md` lists what counts.
 
 ## Not yet designed
 

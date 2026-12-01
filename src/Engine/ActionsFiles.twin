@@ -99,15 +99,20 @@ Module ActionsFiles
                         staged = StagedName(disk)
                         WriteNewFile runner, token, staged, isPacked
                     End If
-                    If Not ReplaceAtRestart(staged, disk) Then
-                        Kill staged
-                        Err.Raise vbObjectError + 1056, item.Action, "The file '" & target & "' is in use. Installing it at the next restart needs administrator rights, which this installer does not have. Close the program that uses the file, or turn on 'Force the overwrite of a file that is in use' for this line."
+                    If ReplaceAtRestart(staged, disk) Then
+                        runner.Variables.SetValue RestartVariable, "1"
+                        ' The target is recorded although the new file arrives
+                        ' later: after the restart it is this installer's file.
+                        runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
+                        Exit Sub
                     End If
-                    runner.Variables.SetValue RestartVariable, "1"
-                    ' The target is recorded although the new file arrives
-                    ' later: after the restart it is this installer's file.
-                    runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
-                    Exit Sub
+                    ' Windows takes that request only from an administrator.
+                    ' Without the rights the file in use is moved aside
+                    ' instead, and the new one written below.
+                    If Not TryMoveAside(runner, disk) Then
+                        Kill staged
+                        Err.Raise vbObjectError + 1056, item.Action, "The file '" & target & "' is in use. Installing it at the next restart needs administrator rights, which this installer does not have, and the file could not be moved out of the way either. Close the program that uses the file."
+                    End If
                 Else
                     If Len(staged) > 0 Then Kill staged
                     Err.Raise vbObjectError + 1055, item.Action, "The file '" & target & "' is in use and cannot be replaced. Close the program that uses it and try again."
