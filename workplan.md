@@ -383,6 +383,8 @@ Verified: the same silent uninstall now takes 5.1 s, removes its own file and th
 
 **2026-12-01 · The new manifest at the consent prompt; release 0.9.1.** With the owner at the prompt again: an installer with the `requireAdministrator` manifest, accepted, ran with the rights, wrote to Program Files and returned its exit code; declined, Windows did not start it at all, so there is no message from Setup in that case any more, which is how every installer with such a manifest behaves. The owner then pointed out that a new version had been pushed without a release, so the version was raised to 0.9.1 and released.
 
+**2026-12-01 · 0.9.1 on the clean machine; every push is a release.** The owner ran release 0.9.1 in the clean Windows 11 guest, the template test included, with the uninstaller started from Installed apps: "It works, no problems." That settles the uninstaller that no longer copies itself and the manifest that asks for administrator rights. The owner also settled the rule for releases: every push to GitHub is a new version and comes with a release; it is written in `CLAUDE.md`. `tools\publish.ps1` ran from start to finish for 0.9.1 without help.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

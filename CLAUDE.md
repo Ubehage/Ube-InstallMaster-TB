@@ -48,6 +48,11 @@ Reference `SUBAGENTS.md` for detailed rules on spawning new agents
 ## Git and GitHub
 Reference `Github.md` for details on using GitHub.
 
-Releases on GitHub (owner's decision, 2026-12-01): a release is made only when the owner asks for one, never as part of an ordinary push. Raise the version in the three `projects/<Program>/Settings` files (three numbers: 0.9.1 after 0.9.0, 1.0.0 when it leaves beta), add its entry to the README's change log, run `tools/release.ps1`, commit and push, then run `tools/publish.ps1`. It builds `Ube-InstallMaster_<version>.zip` (the programs) and `Ube-InstallMaster_<version>_source.zip`, lists them, and with `-Publish` tags the commit and creates the release. Show the owner what the two files contain before publishing.
+Every push is a release (owner's rule, 2026-12-01: "Pushing to Github is considered a new version (or a fix, whatever). And it must be accompanied by a release."). Nothing is pushed to `main` on its own. When a milestone is reached, a step in `workplan.md` is completed, or a fix is ready and verified:
 
-Standing instruction from the owner (2026-12-01): every time a milestone is reached or a step in `workplan.md` is completed, update `README.md` to match, run `tools/release.ps1`, commit, and push to `main`. This is the authorization `Github.md` asks for, for those pushes. Anything else that changes GitHub still needs to be asked for.
+1. Raise the version in the three `projects/<Program>/Settings` files. It is three numbers: the last one for fixes and small additions (0.9.2 after 0.9.1), the middle one for something larger, 1.0.0 when the program leaves beta.
+2. Add the version's entry at the top of the README's change log, in a few short lines a user understands, each starting with Added, Changed or Fixed. Update the rest of `README.md` to match.
+3. Run `tools/release.ps1`, commit, and push to `main`.
+4. Run `tools/publish.ps1 -Publish`. It builds `Ube-InstallMaster_<version>.zip` (the programs) and `Ube-InstallMaster_<version>_source.zip`, tags the commit and creates the GitHub release with the change log entry as its text.
+
+This is the authorization `Github.md` asks for, for those pushes and releases. Work that is not ready to be a version is committed locally and goes out with the next one. Anything else that changes GitHub still needs to be asked for.
