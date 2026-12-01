@@ -8,6 +8,13 @@ Class ScriptItem
 
     Public Action As String
 
+    ' Set for a line that Include Script brought in: the line of the main
+    ' script that included it, and the file and line it is written in.
+    ' These are not stored in a script file.
+    Public SourceLine As Long
+    Public IncludedFrom As String
+    Public IncludedLine As Long
+
     Private mKeys() As String
     Private mValues() As String
     Private mCount As Long
@@ -128,6 +135,9 @@ Class ScriptItem
     Public Function Clone() As ScriptItem
         Dim copy As New ScriptItem
         copy.Action = Action
+        copy.SourceLine = SourceLine
+        copy.IncludedFrom = IncludedFrom
+        copy.IncludedLine = IncludedLine
         Dim index As Long
         For index = 0 To mCount - 1
             copy.AddField mKeys(index), mValues(index)

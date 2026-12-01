@@ -131,7 +131,16 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Label | `Name` |
 | Jump To | `Label` |
 | Exit Installation | `Exit Code` (default `0`) |
+| Include Script | `File` (another script, relative to this one). See below. |
 | Pause | `Milliseconds` |
+
+#### Include Script
+
+The lines of the named script take the place of the `Include Script` line, as if they had been written there. This happens when the script is compiled or test-run, so the installer carries one script and never looks for the file. An included script may include others, sixteen deep; one that includes itself is an error.
+
+Everything is shared with the including script: variables, labels (a `Jump To` may cross from one into the other), and blocks, though a block is best opened and closed in the same file. A source file or picture that an included line names is looked for beside the included script, not beside the main one, so a script and its files can be kept together and included from anywhere.
+
+An error in an included line is reported at the `Include Script` line of the main script, with the file and line where it is written: `Line 5: In common.uis, line 2: ...`. Stepping through a run in Studio stays on the `Include Script` line while its lines run.
 
 ### Variables and information
 
@@ -157,7 +166,7 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | --- | --- |
 | Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (see below), `Size`, `Force Locked Files` (yes/no), `Replace At Restart` (yes/no, default yes), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`), `Progress Bar` (`Default`, `Off`). Compile stores the files in `Setup.exe`. |
 | Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `Size`, `Force Locked Files`, `Replace At Restart`, `On Uninstall`, `Progress Bar`. Copies files that are already on the target machine. |
-| Create Directory | `Path`. Creates missing parent directories. |
+| Create Directory | `Path`. Creates missing parent directories. Like every path a file action writes to, deletes or renames, it must be a full path; a line whose path is not, as when a variable in it was never set, stops the script. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Rename File/Directory | `Path`, `New Name` |
 | Edit INI File | `File`, `Section`, `Key`, `Value` |

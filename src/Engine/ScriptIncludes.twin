@@ -1,0 +1,133 @@
+Module ScriptIncludes
+    ' Include Script: the lines of another script file take the place of the
+    ' line that names it. This happens before a script is compiled or run,
+    ' so the interpreter and Setup never meet an Include Script line.
+    '
+    ' A line that came from an included file remembers the line of the main
+    ' script that brought it in, and its own file and line there, so that an
+    ' error can be shown where the author can find it. The files such a line
+    ' installs, and the scripts it includes in turn, are found from the
+    ' folder of the file it is written in.
+
+    Public Const IncludeAction As String = "Include Script"
+    Private Const DeepestInclude As Long = 16
+
+    Public Function HasIncludes(ByVal script As InstallScript) As Boolean
+        Dim line As Long
+        For line = 1 To script.Count
+            If StrComp(script.Item(line).Action, IncludeAction, vbTextCompare) = 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' Returns the script with every Include Script line replaced by the
+    ' lines of its file; the script itself when it has none. What cannot be
+    ' included is added to problems, with its line in the main script in
+    ' problemLines, and left out.
+    Public Function ExpandIncludes(ByVal script As InstallScript, ByVal scriptFolder As String, ByVal problems As Collection, ByVal problemLines As Collection) As InstallScript
+        If Not HasIncludes(script) Then Return script
+        Dim result As New InstallScript
+        AppendLines result, script, scriptFolder, 0, "", New Collection, problems, problemLines
+        Return result
+    End Function
+
+    ' mainLine is 0 while the main script itself is read, and otherwise the
+    ' line of the main script whose include led here. 'open' holds the files
+    ' being read, outermost first.
+    Private Sub AppendLines(ByVal result As InstallScript, ByVal source As InstallScript, ByVal folder As String, ByVal mainLine As Long, ByVal file As String, ByVal open As Collection, ByVal problems As Collection, ByVal problemLines As Collection)
+        Dim line As Long
+        Dim item As ScriptItem
+        Dim copy As ScriptItem
+        Dim place As Long
+        For line = 1 To source.Count
+            Set item = source.Item(line)
+            place = IIf(mainLine > 0, mainLine, line)
+            If StrComp(item.Action, IncludeAction, vbTextCompare) = 0 Then
+                Include result, item, folder, place, IIf(mainLine > 0, "In " & FileNamePart(file) & ", line " & line & ": ", ""), open, problems, problemLines
+            Else
+                Set copy = item.Clone()
+                If mainLine > 0 Then
+                    copy.SourceLine = mainLine
+                    copy.IncludedFrom = file
+                    copy.IncludedLine = line
+                    FindSourcesFrom copy, folder
+                End If
+                result.Append copy
+            End If
+        Next
+    End Sub
+
+    Private Sub Include(ByVal result As InstallScript, ByVal item As ScriptItem, ByVal folder As String, ByVal place As Long, ByVal prefix As String, ByVal open As Collection, ByVal problems As Collection, ByVal problemLines As Collection)
+        Dim name As String = Trim$(item.GetField("File"))
+        Dim problem As String
+        Dim path As String = name
+        If Len(name) = 0 Then
+            problem = "'Script file' is required."
+        Else
+            If Not IsAbsolutePath(name) Then path = WithoutTrailingBackslash(folder) & "\" & name
+            If Not FileExists(path) Then
+                problem = "the script '" & name & "' does not exist."
+            ElseIf IsOpen(open, path) Then
+                problem = "the script '" & name & "' includes itself."
+            ElseIf open.Count >= DeepestInclude Then
+                problem = "scripts are included more than " & DeepestInclude & " deep."
+            End If
+        End If
+
+        Dim included As New InstallScript
+        If Len(problem) = 0 Then
+            On Error Resume Next
+            included.LoadFile path
+            If Err.Number <> 0 Then problem = "the script '" & name & "' cannot be read: " & Err.Description
+            On Error GoTo 0
+        End If
+        If Len(problem) > 0 Then
+            problems.Add prefix & IncludeAction & ": " & problem
+            problemLines.Add place
+            Exit Sub
+        End If
+
+        open.Add path
+        AppendLines result, included, ParentPath(path), place, path, open, problems, problemLines
+        open.Remove open.Count
+    End Sub
+
+    Private Function IsOpen(ByVal open As Collection, ByVal path As String) As Boolean
+        Dim other As Variant
+        For Each other In open
+            If StrComp(other, path, vbTextCompare) = 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' A file on the author's machine that an included line names is looked
+    ' for beside the included script, so the name is made a full path.
+    Private Sub FindSourcesFrom(ByVal item As ScriptItem, ByVal folder As String)
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Exit Sub
+        Dim field As FieldDef
+        Dim value As String
+        For Each field In definition.Fields
+            If field.Kind = fkSourceFile AndAlso item.HasField(field.Key) Then
+                value = Trim$(item.GetField(field.Key))
+                If Len(value) > 0 AndAlso Not IsAbsolutePath(value) Then item.SetField field.Key, WithoutTrailingBackslash(folder) & "\" & value
+            End If
+        Next
+    End Sub
+
+    ' Where a line of an expanded script is in the main script.
+    Public Function MainLineOf(ByVal script As InstallScript, ByVal line As Long) As Long
+        If line < 1 Or line > script.Count Then Return line
+        If script.Item(line).SourceLine > 0 Then Return script.Item(line).SourceLine
+        Return line
+    End Function
+
+    ' "In part.uis, line 3: " for a line that came from an included file,
+    ' and nothing for a line of the main script.
+    Public Function IncludedPlace(ByVal script As InstallScript, ByVal line As Long) As String
+        If line < 1 Or line > script.Count Then Return ""
+        Dim item As ScriptItem = script.Item(line)
+        If item.SourceLine = 0 Then Return ""
+        Return "In " & FileNamePart(item.IncludedFrom) & ", line " & item.IncludedLine & ": "
+    End Function
+End Module

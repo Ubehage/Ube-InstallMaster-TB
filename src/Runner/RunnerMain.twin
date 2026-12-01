@@ -48,6 +48,16 @@ Module RunnerMain
 
         Select Case LCase$(CStr(arguments(1)))
             Case "run"
+                Dim problems As New Collection
+                Dim problemLines As New Collection
+                Set script = ExpandIncludes(script, ParentPath(scriptPath), problems, problemLines)
+                If problems.Count > 0 Then
+                    Dim problem As Long
+                    For problem = 1 To problems.Count
+                        PrintLine "Line " & problemLines(problem) & ": " & problems(problem)
+                    Next
+                    Return 1
+                End If
                 Return RunScript(script, scriptPath, arguments)
             Case "list"
                 Return ListScript(script)

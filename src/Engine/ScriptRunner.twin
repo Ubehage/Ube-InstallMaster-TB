@@ -25,6 +25,7 @@ Class ScriptRunner
     Private mLabels As Collection       ' the line of each Label, by upper-case name
     Private mJumpLine As Long           ' set by a line to say which line runs next, when it is not the one below
     Private mLayout As ScriptLayout
+    Private mScript As InstallScript    ' the script being run
 
     ' A wizard is the block of a Wizard Loop line. While the script is
     ' inside one, mWizardLine and mWizardEnd are its first and last line and
@@ -37,6 +38,13 @@ Class ScriptRunner
     ' The progress bar of the file actions. Set Progress Bar switches it.
     Public ProgressBar As Boolean
 
+    ' The line being run as the author sees it: for a line that Include
+    ' Script brought in, the line of the main script that included it.
+    Public Property Get SourceLine() As Long
+        If mScript Is Nothing Then Return LineNumber
+        Return MainLineOf(mScript, LineNumber)
+    End Property
+
     Private Sub Class_Initialize()
         Set Variables = New ScriptVariables
         Set Log = New InstallLog
@@ -46,10 +54,11 @@ Class ScriptRunner
     ' Runs the script and returns the exit code: the code given to Exit
     ' Installation, 0 when the script runs off its end, 1 after an error.
     Public Function Run(ByVal script As InstallScript) As Long
+        Set mScript = script
         Dim layout As New ScriptLayout
         layout.Analyze script
         If Not layout.IsValid Then
-            Host.ReportError layout.ErrorLine, DescribeItem(script.Item(layout.ErrorLine)), layout.ErrorText
+            Host.ReportError MainLineOf(script, layout.ErrorLine), DescribeItem(script.Item(layout.ErrorLine)), IncludedPlace(script, layout.ErrorLine) & layout.ErrorText
             ExitCode = 1
             Return ExitCode
         End If
@@ -109,7 +118,7 @@ Class ScriptRunner
     Private Sub OfferRestart()
         If mFailed Or Not RestartWanted(Variables) Then Exit Sub
         If Mode <> rmInstall Then
-            Host.Note LineNumber, "The installer would now ask to restart the computer, because RESTART is " & Variables.GetValue(RestartVariable) & "."
+            Host.Note SourceLine, "The installer would now ask to restart the computer, because RESTART is " & Variables.GetValue(RestartVariable) & "."
             Exit Sub
         End If
         If ExitCode = 0 Then ExitCode = RestartExitCode
@@ -124,14 +133,14 @@ Class ScriptRunner
         Dim definition As ActionDef = FindAction(item.Action)
         If definition Is Nothing OrElse Not definition.ChangesComputer Then Return True
         If Mode = rmWalkThrough Then
-            Host.Note LineNumber, "Skipped: " & DescribeItem(item)
+            Host.Note SourceLine, "Skipped: " & DescribeItem(item)
             Return False
         End If
         If definition.OutsideSandbox Then
-            Host.Note LineNumber, "Not simulated: " & DescribeItem(item)
+            Host.Note SourceLine, "Not simulated: " & DescribeItem(item)
             Return False
         End If
-        Host.Note LineNumber, "Simulated: " & DescribeItem(item)
+        Host.Note SourceLine, "Simulated: " & DescribeItem(item)
         Return True
     End Function
 
@@ -257,7 +266,7 @@ Class ScriptRunner
     Failed:
         Dim message As String = Err.Description
         On Error GoTo 0
-        Host.ReportError LineNumber, DescribeItem(item), message
+        Host.ReportError SourceLine, DescribeItem(item), IncludedPlace(mScript, LineNumber) & message
         mFailed = True
         StopScript 1
         Return False
@@ -305,6 +314,8 @@ Class ScriptRunner
             Case "edit registry": DoEditRegistry Me, item
             Case "create shortcut": DoCreateShortcut Me, item
             Case "execute program": DoExecuteProgram Me, item
+            Case "include script"
+                Err.Raise vbObjectError + 1030, IncludeAction, "An Include Script line cannot be run as it is. The script must be compiled, or run from Studio, which puts the included lines in its place."
             Case "call dll function": DoCallDllFunction Me, item
             Case "add directory to path": DoAddDirectoryToPath Me, item
             Case "open/close install.log": DoInstallLog Me, item

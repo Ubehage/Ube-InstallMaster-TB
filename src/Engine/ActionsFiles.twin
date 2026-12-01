@@ -188,10 +188,19 @@ Module ActionsFiles
     End Sub
 
     Public Sub DoCreateDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        RequireFullPath item, runner.Arg(item, "Path")
         MakeDirectory runner, runner.Arg(item, "Path")
     End Sub
 
+    ' A path that is not full would be taken from wherever the installer
+    ' happens to have been started, which is never what a script means.
+    ' This is also what stops a line whose variable was never set.
+    Private Sub RequireFullPath(ByVal item As ScriptItem, ByVal path As String)
+        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1057, item.Action, "'" & path & "' is not a full path."
+    End Sub
+
     Public Sub DoDeleteFiles(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        RequireFullPath item, runner.Arg(item, "Path")
         ' In a simulation only what is in the sandbox can be deleted.
         Dim path As String = DiskPath(runner.Arg(item, "Path"))
         Dim folder As String = ParentPath(path)
@@ -223,7 +232,7 @@ Module ActionsFiles
         If ItemFlag(item, "Archive") Then attributes = attributes Or vbArchive
 
         Dim path As String = runner.Arg(item, "Path")
-        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1057, item.Action, "'" & path & "' is not a full path."
+        RequireFullPath item, path
         Dim entry As Variant
         For Each entry In ExpandSource("", DiskPath(path), ItemFlag(item, "Include Subdirectories"))
             If FileExists(EntryToken(CStr(entry))) Then SetAttr EntryToken(CStr(entry)), attributes
@@ -232,6 +241,7 @@ Module ActionsFiles
 
     Public Sub DoRename(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim path As String = WithoutTrailingBackslash(runner.Arg(item, "Path"))
+        RequireFullPath item, path
         Dim newName As String = runner.Arg(item, "New Name")
         If InStr(newName, "\") > 0 Then Err.Raise vbObjectError + 1051, "Rename File/Directory", "The new name must not contain a path."
         Dim renamed As String = ParentPath(path) & "\" & newName

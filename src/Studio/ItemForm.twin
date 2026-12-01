@@ -69,7 +69,7 @@ Class ItemForm
             If ParameterForm.EditParameters(mParameters(Index)) Then FieldMemo(Index).Text = DescribedParameters(mParameters(Index))
             Exit Sub
         End If
-        Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the file to install", SourceFileFilter, mScriptFolder)
+        Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the file", SourceFileFilter, mScriptFolder)
         If Len(path) = 0 Then Exit Sub
         ' A file under the script's folder is stored relative to it, so the
         ' script and its files can be moved together.

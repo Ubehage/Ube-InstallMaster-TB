@@ -640,7 +640,7 @@ Class MainForm
         Dim pauseWasOn As Boolean = mPauseAtLines
         mStopAsked = False
         SetRunning True
-        Dim exitCode As Long = runner.Run(mScript)
+        Dim exitCode As Long = runner.Run(compiler.ExpandedScript)
         runner.Host.ShowProgress ""
         SetRunning False
         mView.RunningLine = 0
@@ -654,7 +654,7 @@ Class MainForm
         If mode = rmSimulate Then kind = "The simulation"
         If mode = rmWalkThrough Then kind = "The walk-through"
         If mStopAsked Then kind = kind & " was stopped and"
-        AddMessage kind & " ended at line " & runner.LineNumber & " with exit code " & exitCode & ".", runner.LineNumber
+        AddMessage kind & " ended at line " & runner.SourceLine & " with exit code " & exitCode & ".", runner.SourceLine
     End Sub
 
     ' Validates the script, lists its errors and marks their lines.
@@ -688,7 +688,7 @@ Class MainForm
     ' the line and the variables and waits for Next, Run or Stop.
     Private Sub IStepControl_BeforeLine(ByVal runner As ScriptRunner)
         If Not mPauseAtLines Then Exit Sub
-        mView.RunningLine = runner.LineNumber
+        mView.RunningLine = runner.SourceLine
         ShowVariables runner.Variables
 
         mPaused = True

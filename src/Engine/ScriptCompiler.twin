@@ -10,6 +10,7 @@ Class ScriptCompiler
     Private mErrorLines As Collection
     Private mPayloadFiles As Collection
     Private mCompiled As InstallScript
+    Private mExpanded As InstallScript
 
     ' Set to check a script without looking for the files it installs. A
     ' walk-through installs nothing, so it can run before the files exist.
@@ -24,6 +25,12 @@ Class ScriptCompiler
     ' One message per problem found, each starting with "Line n:".
     Public Property Get Errors() As Collection
         Return mErrors
+    End Property
+
+    ' The script that was checked, with the lines of included scripts in
+    ' place of their Include Script lines. This is what a test run runs.
+    Public Property Get ExpandedScript() As InstallScript
+        Return mExpanded
     End Property
 
     ' The script line of each entry in Errors.
@@ -60,6 +67,16 @@ Class ScriptCompiler
     ' Returns True when the script has no errors.
     Public Function Compile(ByVal script As InstallScript, ByVal scriptFolder As String) As Boolean
         ClearResults
+        ' Included scripts come first: everything below sees one script.
+        Dim problems As New Collection
+        Dim problemLines As New Collection
+        Set script = ExpandIncludes(script, scriptFolder, problems, problemLines)
+        Set mExpanded = script
+        Dim problem As Long
+        For problem = 1 To problems.Count
+            mErrors.Add "Line " & problemLines(problem) & ": " & problems(problem)
+            mErrorLines.Add problemLines(problem)
+        Next
         Dim layout As New ScriptLayout
         layout.Analyze script
         If Not layout.IsValid Then AddError layout.ErrorLine, layout.ErrorText
@@ -171,7 +188,7 @@ Class ScriptCompiler
             Case "create shortcut"
                 why = ProtectedWrite(item, "Shortcut")
         End Select
-        If Len(why) > 0 Then mAdministratorReason = "line " & line & " (" & item.Action & ") " & why
+        If Len(why) > 0 Then mAdministratorReason = "line " & MainLineOf(mExpanded, line) & " (" & item.Action & ") " & why
     End Sub
 
     Private Function ProtectedWrite(ByVal item As ScriptItem, ByVal key As String) As String
@@ -352,7 +369,9 @@ Class ScriptCompiler
     End Function
 
     Private Sub AddError(ByVal line As Long, ByVal message As String)
-        mErrors.Add "Line " & line & ": " & message
-        mErrorLines.Add line
+        ' A line from an included script is reported at the line that
+        ' included it, with its own file and line in the message.
+        mErrors.Add "Line " & MainLineOf(mExpanded, line) & ": " & IncludedPlace(mExpanded, line) & message
+        mErrorLines.Add MainLineOf(mExpanded, line)
     End Sub
 End Class

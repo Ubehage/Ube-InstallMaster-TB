@@ -205,6 +205,9 @@ Module ActionCatalog
         Set action = Define("Exit Installation", Category, "Exit Installation with code {Exit Code}", "Stops the script and ends Setup.")
         action.AddField "Exit Code", "Exit code", fkText, "0"
 
+        Set action = Define("Include Script", Category, "Include Script {File}", "Runs the lines of another script file at this place. The file is read when the script is compiled or test-run. Files that its lines install are looked for beside it.")
+        action.AddField "File", "Script file", fkSourceFile, , , True
+
         Set action = Define("Pause", Category, "Pause {Milliseconds} ms", "Waits before running the next line.")
         action.AddField "Milliseconds", "Milliseconds", fkText, "1000", , True
     End Sub

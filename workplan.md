@@ -27,7 +27,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-05 · Restart support, replace rules, files in use | Done |
 | D-04 · Dialog pictures and templates | Done |
 | P-01 · Large payloads | Done |
-| P-02 · Include Script and compiler variables | Pending |
+| P-02 · Include Script and compiler variables | In progress: Include Script done; compiler variables need the owner |
 | P-03 · Command-line variables, clean-VM verification, signing | In progress: command-line variables done |
 
 ## How to build and test
@@ -307,6 +307,14 @@ Verified, after the change: 900 MB, 3 x 700 MB, one file of 2.1 GB and one of 3.
 **2026-12-01 · Check Configuration.** In `ActionsInformation`, shaped like Check If File/Dir Exists: a requirement, whether the test holds when it is met or not met, and what to do then. Requirements: administrator rights, a Windows version, Windows Server, memory, screen width and height. Compile asks for a value where the requirement compares.
 
 Verified: `tests\configuration.uis` (version comparison both ways, a block that runs and one that does not, a message, an abort with exit code 1); the properties dialog was captured from Studio. Not verified: Administrator Rights with the rights, and Windows Server on a server; both are only run for an answer of Yes or No.
+
+**2026-12-01 · Include Script (first half of P-02).** `ScriptIncludes.ExpandIncludes` replaces each Include Script line with the lines of its file before a script is compiled or run, so the interpreter and Setup never meet one. An included line carries the main script's line that brought it in (`ScriptItem.SourceLine`) and its own file and line; the compiler, the runner's notes and errors, and Studio's line marker report the main script's line, with `In file, line n:` in front of the message. Relative source files and pictures of included lines are made full paths from the included script's folder. `ScriptCompiler.ExpandedScript` is what Studio's test runs now run; the console runner's `run` expands too.
+
+Found on the way and fixed: Create Directory, Delete File(s) and Rename File/Directory accepted a path that was not full and acted on it from the directory the installer was started in. They now stop the script, as the other file actions did.
+
+Verified: `tests\include.uis` (an include inside an include, a file found beside the included script, a jump from the main script into included lines and back, a runtime error reported at the include line) and `tests\include-bad.uis` (a missing file, no file, a script that includes itself, mistakes inside an included script). In Studio, Compile on the second script listed the five errors and marked the four include lines, and the properties dialog was captured. Not verified: the line marker while stepping through included lines in Studio; a compiled installer built from a script with includes is covered only through the compiler's errors, not by running one.
+
+Compiler variables, Compiler Variable If/Else/End and Halt Compilation are not started: where compiler variables are defined and how Compile asks for them is the owner's choice.
 
 Where the owner's input is needed before going on:
 
