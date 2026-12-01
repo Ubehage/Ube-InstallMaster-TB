@@ -352,6 +352,8 @@ Later the same day the owner put three icons from the 2000s in `media` (`go.ico`
 
 Verified: `tests\elevation.uis` (the warning names line 12 and nothing else); `tools\test-package.ps1` (a script that says nothing is built to ask and carries the flag; with the switch off the line is warned about and there is no flag); `tools\test-restart.ps1` 16 of 16, where the default on a running program, without rights, now moves it aside and returns 3010; the uninstall suite. The Settings window was captured with the check box. Not verified: the confirmation shown when the box is unticked, an installer built with the switch on actually asking (that opens the consent prompt), and the swap at restart from such an installer (the owner ran that path by hand earlier with `Require Administrator`).
 
+Verified afterwards with the owner at the consent prompt: an installer built with the switch on (the default), started with `/S` and a variable on its command line. Accepted: it ran with administrator rights, wrote a file into Program Files and deleted it again, received the variable through the prompt, and returned the script's exit code 7. Declined: exit code 1, nothing written. The confirmation that Settings shows when the box is unticked was captured from Studio. Not verified: answering that confirmation with Cancel, which should tick the box again.
+
 Also this day, at the owner's request: `media\screenshot.png` was replaced by a new picture of Studio with the Standard installer template open, at 1104 by 892 so that 41 of the actions show (the old picture is kept in the session's scratch folder only); and the README has a Change log section, with 0.9.0 as its first entry.
 
 Where the owner's input is needed before going on:
