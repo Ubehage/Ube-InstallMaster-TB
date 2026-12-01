@@ -55,4 +55,4 @@ Every push is a release (owner's rule, 2026-12-01: "Pushing to Github is conside
 3. Run `tools/release.ps1`, commit, and push to `main`.
 4. Run `tools/publish.ps1 -Publish`. It builds `Ube-InstallMaster_<version>.zip` (the programs) and `Ube-InstallMaster_<version>_source.zip`, tags the commit and creates the GitHub release with the change log entry as its text.
 
-This is the authorization `Github.md` asks for, for those pushes and releases. Work that is not ready to be a version is committed locally and goes out with the next one. Anything else that changes GitHub still needs to be asked for.
+This is the authorization `Github.md` asks for, for those pushes and releases. Work that is not ready to be a version is committed locally and goes out with the next one. A change to documentation alone, with the programs untouched, is pushed without a new version when the owner asks for it (first done 2026-12-01, for the README). Anything else that changes GitHub still needs to be asked for.

@@ -10,8 +10,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is version 0.9.1: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
 
-- It has been tested on a clean Windows 11 installation, under an administrator's and a standard user's account, but not yet on Windows 10.
-- The programs are not signed, so Windows warns about them when they are downloaded.
+- It has not yet been tested on Windows 10.
 - The script format is settling, but may still change in small ways.
 
 ## Change log
@@ -143,7 +142,6 @@ Programs built with the twinBASIC Community Edition show a twinBASIC notice for 
 In rough order:
 
 - A test on Windows 10.
-- Signed programs.
 - A progress bar that moves while one very large file is installed.
 
 ## Licence

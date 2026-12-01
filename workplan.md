@@ -28,7 +28,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | D-04 · Dialog pictures and templates | Done |
 | P-01 · Large payloads | Done |
 | P-02 · Include Script and compiler variables | Done |
-| P-03 · Command-line variables, clean-VM verification, signing | In progress: command-line variables done |
+| P-03 · Command-line variables, clean-VM verification, signing | Done; signing dropped by the owner |
 
 ## How to build and test
 
@@ -384,6 +384,8 @@ Verified: the same silent uninstall now takes 5.1 s, removes its own file and th
 **2026-12-01 · The new manifest at the consent prompt; release 0.9.1.** With the owner at the prompt again: an installer with the `requireAdministrator` manifest, accepted, ran with the rights, wrote to Program Files and returned its exit code; declined, Windows did not start it at all, so there is no message from Setup in that case any more, which is how every installer with such a manifest behaves. The owner then pointed out that a new version had been pushed without a release, so the version was raised to 0.9.1 and released.
 
 **2026-12-01 · 0.9.1 on the clean machine; every push is a release.** The owner ran release 0.9.1 in the clean Windows 11 guest, the template test included, with the uninstaller started from Installed apps: "It works, no problems." That settles the uninstaller that no longer copies itself and the manifest that asks for administrator rights. The owner also settled the rule for releases: every push to GitHub is a new version and comes with a release; it is written in `CLAUDE.md`. `tools\publish.ps1` ran from start to finish for 0.9.1 without help.
+
+**2026-12-01 · README brought up to date; no signing.** The owner found the README still saying it had not been run on a clean machine. Corrected along with the roadmap, the download instructions (the Releases page instead of the `dist` folder), the template's description and the length of the twinBASIC notice. The owner then edited the Status section and asked for it to be pushed without a new version, since no program changed. The owner also decided that the programs will not be signed: "I don't have a name or reputation like that", and anyone with a full twinBASIC will make their own builds. Signing is off the roadmap; P-03 is done as far as it will go.
 
 Where the owner's input is needed before going on:
 
