@@ -1,25 +1,58 @@
 Module SetupPackage
-    ' The compiled script and its files, stored as resources in Setup.exe.
+    ' The compiled script and its files, carried by Setup.exe.
+    '
+    ' Two small resources:
     '
     '   RCDATA 1        the compiled script, UTF-8 text
     '   RCDATA 2        present when the installer needs administrator rights
-    '   RCDATA 1000..   one installed file each: a 4-byte original length,
-    '                   then the MSZIP-compressed data (nothing for an empty file)
     '
-    ' Studio writes the resources into a copy of the Setup stub. Setup reads
-    ' them from its own executable. Sign the executable after packaging.
+    ' The files follow the program image, where Windows does not load them
+    ' into memory, so their size is not limited by it:
+    '
+    '   16 bytes        the payload signature
+    '   8 bytes         the number of files
+    '   16 bytes each   per file: where its data starts, counted from the
+    '                   signature, and its original length
+    '   the data        per file a run of blocks. A block is its packed
+    '                   length and its original length, 4 bytes each, then
+    '                   the bytes: MSZIP-compressed, or as they were when
+    '                   the two lengths are equal.
+    '
+    ' A file is known by its number: FirstPayloadId for the first, and so on.
+    ' Files are packed and unpacked one block at a time, so neither side
+    ' needs memory for more than a block.
+    '
+    ' Studio writes all this into a copy of the Setup stub, and Setup reads
+    ' it from its own executable. Sign the executable after packaging: a
+    ' signature goes after the files and does not disturb them.
 
     Public Const ScriptResourceId As Long = 1
     Public Const AdministratorResourceId As Long = 2
     Public Const FirstPayloadId As Long = 1000
 
     ' The field the compiler adds to an Install File(s) line for each file
-    ' packed for it: "#<resource id>|<path below the destination>".
+    ' packed for it: "#<file number>|<path below the destination>".
     Public Const PackedField As String = "Packed"
+
+    ' Windows does not start a program file of 4 GB or more.
+    Public Const LargestPackageBytes As Double = 4294967295#
 
     Private Const ResourceTypeData As Long = 10
     Private Const MsZip As Long = 2
-    Private Const HeaderBytes As Long = 4
+    Private Const PayloadSignature As String = "UbeSetupPayload1"   ' 16 characters, stored as 16 bytes
+    Private Const SignatureBytes As Long = 16
+    Private Const CountBytes As Long = 8
+    Private Const EntryBytes As Long = 16
+    Private Const BlockBytes As Long = 4194304      ' 4 MB of a file at a time
+    Private Const BlockHeaderBytes As Long = 8
+    Private Const PackedRoom As Long = 65536        ' what a block may grow by before it is stored as it is
+
+    ' The payload of the running program, opened when first asked for.
+    Private mOwnFile As BinaryFile
+    Private mPayloadStart As LongLong
+    Private mFileCount As Long
+    Private mOffsets() As LongLong
+    Private mLengths() As LongLong
 
     Private Declare PtrSafe Function BeginUpdateResourceW Lib "kernel32" (ByVal fileName As LongPtr, ByVal deleteExisting As Long) As LongPtr
     Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
@@ -40,8 +73,8 @@ Module SetupPackage
 
     ' Builds outputPath from the Setup stub, the compiled script and the
     ' files it installs. payloadFiles holds full source paths; the first is
-    ' stored as resource FirstPayloadId, the next as FirstPayloadId + 1, and
-    ' so on. An existing output is replaced only when the build succeeds.
+    ' stored as file FirstPayloadId, the next as FirstPayloadId + 1, and so
+    ' on. An existing output is replaced only when the build succeeds.
     Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection, ByVal needsAdministrator As Boolean)
         If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1080, "Package", "The Setup stub '" & stubPath & "' does not exist."
         Dim stagedPath As String = outputPath & ".building"
@@ -63,18 +96,13 @@ Module SetupPackage
             bytes = TextToUtf8("Administrator", byteCount)
             AddResource update, AdministratorResourceId, bytes, byteCount
         End If
-
-        Dim index As Long
-        For index = 1 To payloadFiles.Count
-            bytes = PackFile(CStr(payloadFiles(index)), byteCount)
-            AddResource update, FirstPayloadId + index - 1, bytes, byteCount
-        Next
-
         If EndUpdateResourceW(update, 0) = 0 Then
             update = 0
-            Err.Raise vbObjectError + 1082, "Package", "Cannot write the resources to '" & stagedPath & "' (Windows error " & Err.LastDllError & ")."
+            Err.Raise vbObjectError + 1082, "Package", "Cannot write the script to '" & stagedPath & "' (Windows error " & Err.LastDllError & ")."
         End If
         update = 0
+
+        AppendPayload stagedPath, payloadFiles
 
         If FileExists(outputPath) Then
             SetAttr outputPath, vbNormal
@@ -99,44 +127,115 @@ Module SetupPackage
         End If
     End Sub
 
-    ' Returns the resource bytes for one file: its length, then its
-    ' compressed data.
-    Private Function PackFile(ByVal path As String, ByRef packedBytes As Long) As Byte()
-        Dim originalBytes As Long
-        Dim original() As Byte
-        original = ReadFileBytes(path, originalBytes)
+    ' Writes the files after the program image of the package being built.
+    Private Sub AppendPayload(ByVal packagePath As String, ByVal payloadFiles As Collection)
+        Dim package As New BinaryFile
+        package.OpenForChanging packagePath
+        Dim start As LongLong = ImageEnd(package)
+        If package.Length <> start Then Err.Raise vbObjectError + 1097, "Package", "The Setup stub has data after its program image, where the files belong."
+        package.Position = start
 
-        Dim packed() As Byte
-        If originalBytes = 0 Then
-            ReDim packed(0 To HeaderBytes - 1)
-            packedBytes = HeaderBytes
-            Return packed
-        End If
+        Dim signature() As Byte = StrConv(PayloadSignature, vbFromUnicode)
+        package.WriteFrom VarPtr(signature(0)), SignatureBytes
+        Dim fileCount As LongLong = payloadFiles.Count
+        package.WriteFrom VarPtr(fileCount), CountBytes
+
+        ' The list of files is written twice: now, to take up its room, and
+        ' again when every file's place is known.
+        Dim entries() As LongLong
+        ReDim entries(0 To 2 * payloadFiles.Count + 1)
+        Dim listPosition As LongLong = package.Position
+        package.WriteFrom VarPtr(entries(0)), EntryBytes * payloadFiles.Count
 
         Dim compressor As LongPtr
         If CreateCompressor(MsZip, 0, compressor) = 0 Then Err.Raise vbObjectError + 1084, "Package", "Cannot start the compressor."
-        Dim capacity As LongPtr
-        Compress compressor, VarPtr(original(0)), originalBytes, 0, 0, capacity
-        If capacity <= 0 Then
-            CloseCompressor compressor
-            Err.Raise vbObjectError + 1085, "Package", "Cannot compress '" & path & "'."
-        End If
-        ReDim packed(0 To HeaderBytes + CLng(capacity) - 1)
-        Dim used As LongPtr
-        Dim succeeded As Long = Compress(compressor, VarPtr(original(0)), originalBytes, VarPtr(packed(HeaderBytes)), capacity, used)
+        On Error GoTo Failed
+        Dim index As Long
+        For index = 1 To payloadFiles.Count
+            entries(2 * index - 2) = package.Position - start
+            entries(2 * index - 1) = PackFile(compressor, CStr(payloadFiles(index)), package)
+            If CDbl(package.Position) > LargestPackageBytes Then
+                Err.Raise vbObjectError + 1098, "Package", "The installer would be larger than 4 GB, which Windows cannot start. Leave files out, or install the largest ones from beside the installer with Copy Local File(s) and %INST%."
+            End If
+        Next
         CloseCompressor compressor
-        If succeeded = 0 Then Err.Raise vbObjectError + 1085, "Package", "Cannot compress '" & path & "'."
+        compressor = 0
 
-        CopyMemory VarPtr(packed(0)), VarPtr(originalBytes), HeaderBytes
-        packedBytes = HeaderBytes + CLng(used)
-        Return packed
+        package.Position = listPosition
+        package.WriteFrom VarPtr(entries(0)), EntryBytes * payloadFiles.Count
+        package.CloseFile
+        Exit Sub
+
+    Failed:
+        Dim number As Long = Err.Number
+        Dim message As String = Err.Description
+        If compressor <> 0 Then CloseCompressor compressor
+        package.CloseFile
+        Err.Raise number, "Package", message
+    End Sub
+
+    ' Adds one file to the package as a run of blocks. Returns its length.
+    Private Function PackFile(ByVal compressor As LongPtr, ByVal path As String, ByVal package As BinaryFile) As LongLong
+        Dim source As New BinaryFile
+        source.OpenForReading path
+        Dim original() As Byte
+        Dim packed() As Byte
+        ReDim original(0 To BlockBytes - 1)
+        ReDim packed(0 To BlockBytes + PackedRoom - 1)
+        Dim header(0 To 1) As Long
+        Dim total As LongLong
+        Dim count As Long
+        Dim used As LongPtr
+        Do
+            count = source.ReadTo(VarPtr(original(0)), BlockBytes)
+            If count = 0 Then Exit Do
+            used = 0
+            If Compress(compressor, VarPtr(original(0)), count, VarPtr(packed(0)), BlockBytes + PackedRoom, used) = 0 Then used = count
+            header(1) = count
+            If used < count Then
+                header(0) = CLng(used)
+                package.WriteFrom VarPtr(header(0)), BlockHeaderBytes
+                package.WriteFrom VarPtr(packed(0)), CLng(used)
+            Else
+                ' Compressing gained nothing: the block is stored as it is.
+                header(0) = count
+                package.WriteFrom VarPtr(header(0)), BlockHeaderBytes
+                package.WriteFrom VarPtr(original(0)), count
+            End If
+            total = total + count
+        Loop
+        Return total
+    End Function
+
+    ' Where the program image of an executable ends, which is where its
+    ' files start: the end of the section that lies last in the file.
+    Private Function ImageEnd(ByVal program As BinaryFile) As LongLong
+        Dim headerOffset As Long
+        Dim sectionCount As Integer
+        Dim optionalHeaderBytes As Integer
+        program.Position = 60
+        program.ReadExactly VarPtr(headerOffset), 4
+        program.Position = headerOffset + 6
+        program.ReadExactly VarPtr(sectionCount), 2
+        program.Position = headerOffset + 20
+        program.ReadExactly VarPtr(optionalHeaderBytes), 2
+
+        Dim finish As LongLong
+        Dim section(0 To 9) As Long     ' a section header is 40 bytes
+        Dim index As Long
+        program.Position = headerOffset + 24 + optionalHeaderBytes
+        For index = 1 To sectionCount
+            program.ReadExactly VarPtr(section(0)), 40
+            ' Elements 4 and 5 are the size and the place of the section's data.
+            If section(4) > 0 And CLngLng(section(5)) + section(4) > finish Then finish = CLngLng(section(5)) + section(4)
+        Next
+        Return finish
     End Function
 
     ' Writes a copy of the running Setup without its script and files: the
     ' bare program, which is all an uninstaller needs.
     Public Sub WriteBareStub(ByVal destination As String)
-        FileCopy ProgramPath(), destination
-        SetAttr destination, vbNormal
+        CopyProgramImage destination
         Dim update As LongPtr = BeginUpdateResourceW(StrPtr(destination), 0)
         If update = 0 Then Err.Raise vbObjectError + 1089, "Package", "Cannot prepare '" & destination & "'."
 
@@ -144,14 +243,44 @@ Module SetupPackage
         UpdateResourceW update, ResourceTypeData, ScriptResourceId, 0, 0, 0
         ' Removing a resource that is not there makes the whole update fail.
         If PackageNeedsAdministrator() Then UpdateResourceW update, ResourceTypeData, AdministratorResourceId, 0, 0, 0
-        Dim id As Long = FirstPayloadId
-        Do While FindResourceW(0, id, ResourceTypeData) <> 0
-            UpdateResourceW update, ResourceTypeData, id, 0, 0, 0
-            id = id + 1
-        Loop
         If EndUpdateResourceW(update, 0) = 0 Then
             Err.Raise vbObjectError + 1089, "Package", "Cannot write '" & destination & "' (Windows error " & Err.LastDllError & ")."
         End If
+    End Sub
+
+    ' Copies the running program without what follows its image: the files,
+    ' and a signature, which would not hold for the copy anyway.
+    Private Sub CopyProgramImage(ByVal destination As String)
+        Dim source As New BinaryFile
+        source.OpenForReading ProgramPath()
+        Dim remaining As LongLong = ImageEnd(source)
+        Dim target As New BinaryFile
+        target.Create destination
+        Dim buffer() As Byte
+        ReDim buffer(0 To BlockBytes - 1)
+        Dim count As Long
+        source.Position = 0
+        Do While remaining > 0
+            count = BlockBytes
+            If remaining < count Then count = CLng(remaining)
+            source.ReadExactly VarPtr(buffer(0)), count
+            target.WriteFrom VarPtr(buffer(0)), count
+            remaining = remaining - count
+        Loop
+
+        ' The header may point at a signature that is no longer there.
+        Dim headerOffset As Long
+        Dim magic As Integer
+        Dim cleared(0 To 1) As Long
+        target.Position = 60
+        target.ReadExactly VarPtr(headerOffset), 4
+        target.Position = headerOffset + 24
+        target.ReadExactly VarPtr(magic), 2
+        ' The security entry is the fifth of the data directories, which
+        ' start 112 bytes into a 64-bit optional header and 96 into a 32-bit one.
+        target.Position = headerOffset + 24 + IIf(magic = 523, 112, 96) + 4 * 8
+        target.WriteFrom VarPtr(cleared(0)), 8
+        target.CloseFile
     End Sub
 
     ' ------------------------------------------------------------ reading
@@ -179,30 +308,88 @@ Module SetupPackage
         Return Utf8ToText(bytes, byteCount)
     End Function
 
-    ' Writes the file stored as resource 'id' to destination.
+    ' Writes packed file 'id' to destination.
     Public Sub ExtractPayload(ByVal id As Long, ByVal destination As String)
-        Dim address As LongPtr
-        Dim byteCount As Long
-        LocateResource id, address, byteCount
-        If byteCount < HeaderBytes Then Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged."
+        OpenOwnPayload
+        Dim index As Long = id - FirstPayloadId
+        If index < 0 Or index >= mFileCount Then Err.Raise vbObjectError + 1088, "Package", "This Setup does not contain packed file " & id & "."
 
-        Dim originalBytes As Long
-        CopyMemory VarPtr(originalBytes), address, HeaderBytes
-        If originalBytes < 0 Then Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged."
-
+        Dim target As New BinaryFile
+        target.Create destination
+        Dim packed() As Byte
         Dim original() As Byte
-        If originalBytes = 0 Then
-            ReDim original(0 To 0)
-        Else
-            ReDim original(0 To originalBytes - 1)
-            Dim decompressor As LongPtr
-            If CreateDecompressor(MsZip, 0, decompressor) = 0 Then Err.Raise vbObjectError + 1087, "Package", "Cannot start the decompressor."
-            Dim written As LongPtr
-            Dim succeeded As Long = Decompress(decompressor, address + HeaderBytes, byteCount - HeaderBytes, VarPtr(original(0)), originalBytes, written)
-            CloseDecompressor decompressor
-            If succeeded = 0 Or written <> originalBytes Then Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged."
-        End If
-        WriteFileBytes destination, original, originalBytes
+        ReDim packed(0 To BlockBytes + PackedRoom - 1)
+        ReDim original(0 To BlockBytes - 1)
+        Dim header(0 To 1) As Long
+        Dim remaining As LongLong = mLengths(index)
+        Dim decompressor As LongPtr
+        Dim written As LongPtr
+
+        On Error GoTo Failed
+        mOwnFile.Position = mPayloadStart + mOffsets(index)
+        Do While remaining > 0
+            mOwnFile.ReadExactly VarPtr(header(0)), BlockHeaderBytes
+            If header(1) < 1 Or header(1) > BlockBytes Or header(0) < 1 Or header(0) > header(1) Or header(1) > remaining Then Damaged id
+            If header(0) = header(1) Then
+                mOwnFile.ReadExactly VarPtr(original(0)), header(1)
+            Else
+                mOwnFile.ReadExactly VarPtr(packed(0)), header(0)
+                If decompressor = 0 Then
+                    If CreateDecompressor(MsZip, 0, decompressor) = 0 Then Err.Raise vbObjectError + 1087, "Package", "Cannot start the decompressor."
+                End If
+                written = 0
+                If Decompress(decompressor, VarPtr(packed(0)), header(0), VarPtr(original(0)), header(1), written) = 0 Then Damaged id
+                If written <> header(1) Then Damaged id
+            End If
+            target.WriteFrom VarPtr(original(0)), header(1)
+            remaining = remaining - header(1)
+        Loop
+        If decompressor <> 0 Then CloseDecompressor decompressor
+        target.CloseFile
+        Exit Sub
+
+    Failed:
+        Dim number As Long = Err.Number
+        Dim message As String = Err.Description
+        If decompressor <> 0 Then CloseDecompressor decompressor
+        target.CloseFile
+        On Error Resume Next
+        Kill destination
+        On Error GoTo 0
+        Err.Raise number, "Package", message
+    End Sub
+
+    Private Sub Damaged(ByVal id As Long)
+        Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged. The installer may be incomplete: download or copy it again."
+    End Sub
+
+    ' Opens the running program's own file and reads its list of files.
+    Private Sub OpenOwnPayload()
+        If Not mOwnFile Is Nothing Then Exit Sub
+        Dim own As New BinaryFile
+        own.OpenForReading ProgramPath()
+        Dim start As LongLong = ImageEnd(own)
+        Dim signature(0 To SignatureBytes - 1) As Byte
+        Dim fileCount As LongLong
+        If own.Length < start + SignatureBytes + CountBytes Then Err.Raise vbObjectError + 1088, "Package", "This Setup contains no files."
+        own.Position = start
+        own.ReadExactly VarPtr(signature(0)), SignatureBytes
+        If StrConv(signature, vbUnicode) <> PayloadSignature Then Err.Raise vbObjectError + 1088, "Package", "This Setup contains no files."
+        own.ReadExactly VarPtr(fileCount), CountBytes
+        If fileCount < 0 Or start + SignatureBytes + CountBytes + fileCount * EntryBytes > own.Length Then Err.Raise vbObjectError + 1086, "Package", "The list of packed files is damaged."
+
+        mFileCount = CLng(fileCount)
+        ReDim mOffsets(0 To mFileCount)
+        ReDim mLengths(0 To mFileCount)
+        Dim entry(0 To 1) As LongLong
+        Dim index As Long
+        For index = 0 To mFileCount - 1
+            own.ReadExactly VarPtr(entry(0)), EntryBytes
+            mOffsets(index) = entry(0)
+            mLengths(index) = entry(1)
+        Next
+        mPayloadStart = start
+        Set mOwnFile = own
     End Sub
 
     Private Sub LocateResource(ByVal id As Long, ByRef address As LongPtr, ByRef byteCount As Long)

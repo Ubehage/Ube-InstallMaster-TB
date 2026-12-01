@@ -74,7 +74,7 @@ Module ActionsFiles
                 Case "never"
                     Exit Sub
                 Case "if existing is smaller than", "if existing is larger than", "if existing size equals"
-                    If Not SizeRuleHolds(rule, FileLen(SeenPath(target)), ToNumber(runner.Arg(item, "Size"))) Then Exit Sub
+                    If Not SizeRuleHolds(rule, FileSizeOf(SeenPath(target)), ToNumber(runner.Arg(item, "Size"))) Then Exit Sub
                 Case "if existing is older", "if existing is newer", "if version differs"
                     ' The new file's version is known only once it is on
                     ' disk, so it is written beside the target and compared.

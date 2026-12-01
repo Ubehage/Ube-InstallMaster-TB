@@ -62,7 +62,7 @@ Class InstallLog
     ' uninstall does with the file: Remove, Keep If Changed or Keep.
     Public Sub RecordFile(ByVal path As String, ByVal uninstallRule As String)
         If Not Recording() Then Exit Sub
-        Record "File", path, CStr(FileLen(DiskPath(path))), FileTimeText(DiskPath(path)), uninstallRule
+        Record "File", path, CStr(FileSizeOf(DiskPath(path))), FileTimeText(DiskPath(path)), uninstallRule
     End Sub
 
     Public Sub RecordDirectory(ByVal path As String)

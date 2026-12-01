@@ -1,0 +1,106 @@
+Class BinaryFile
+    ' A file read or written as bytes, at positions beyond 2 GB as well.
+    ' The file is closed when the object is let go.
+
+    Private Declare PtrSafe Function CreateFileW Lib "kernel32" (ByVal fileName As LongPtr, ByVal access As Long, ByVal shareMode As Long, ByVal security As LongPtr, ByVal disposition As Long, ByVal flags As Long, ByVal template As LongPtr) As LongPtr
+    Private Declare PtrSafe Function ReadFile Lib "kernel32" (ByVal handle As LongPtr, ByVal buffer As LongPtr, ByVal bytesToRead As Long, ByRef bytesRead As Long, ByVal overlapped As LongPtr) As Long
+    Private Declare PtrSafe Function WriteFile Lib "kernel32" (ByVal handle As LongPtr, ByVal buffer As LongPtr, ByVal bytesToWrite As Long, ByRef bytesWritten As Long, ByVal overlapped As LongPtr) As Long
+    Private Declare PtrSafe Function SetFilePointerEx Lib "kernel32" (ByVal handle As LongPtr, ByVal distance As LongLong, ByRef newPosition As LongLong, ByVal method As Long) As Long
+    Private Declare PtrSafe Function GetFileSizeEx Lib "kernel32" (ByVal handle As LongPtr, ByRef size As LongLong) As Long
+    Private Declare PtrSafe Function SetEndOfFile Lib "kernel32" (ByVal handle As LongPtr) As Long
+    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
+
+    Private Const GenericRead As Long = &H80000000
+    Private Const GenericWrite As Long = &H40000000
+    Private Const ShareRead As Long = 1
+    Private Const ShareDelete As Long = 4
+    Private Const CreateAlways As Long = 2
+    Private Const OpenExisting As Long = 3
+    Private Const InvalidHandle As LongPtr = -1
+
+    Private mHandle As LongPtr
+    Private mPath As String
+
+    Private Sub Class_Initialize()
+        mHandle = InvalidHandle
+    End Sub
+
+    Private Sub Class_Terminate()
+        CloseFile
+    End Sub
+
+    ' Opens an existing file for reading. Others may read it meanwhile, and
+    ' a running program can open its own file this way.
+    Public Sub OpenForReading(ByVal path As String)
+        OpenWith path, GenericRead, ShareRead Or ShareDelete, OpenExisting
+    End Sub
+
+    ' Creates the file, replacing one that is there.
+    Public Sub Create(ByVal path As String)
+        OpenWith path, GenericRead Or GenericWrite, 0, CreateAlways
+    End Sub
+
+    ' Opens an existing file for reading and writing.
+    Public Sub OpenForChanging(ByVal path As String)
+        OpenWith path, GenericRead Or GenericWrite, 0, OpenExisting
+    End Sub
+
+    Public Sub CloseFile()
+        If mHandle <> InvalidHandle Then CloseHandle mHandle
+        mHandle = InvalidHandle
+    End Sub
+
+    Public Property Get Length() As LongLong
+        Dim size As LongLong
+        If GetFileSizeEx(mHandle, size) = 0 Then Fail "read the size of"
+        Return size
+    End Property
+
+    Public Property Get Position() As LongLong
+        Dim current As LongLong
+        If SetFilePointerEx(mHandle, 0, current, 1) = 0 Then Fail "find the position in"
+        Return current
+    End Property
+
+    Public Property Let Position(ByVal value As LongLong)
+        Dim current As LongLong
+        If SetFilePointerEx(mHandle, value, current, 0) = 0 Then Fail "move within"
+    End Property
+
+    ' Cuts the file off at the present position.
+    Public Sub Truncate()
+        If SetEndOfFile(mHandle) = 0 Then Fail "shorten"
+    End Sub
+
+    ' Reads up to byteCount bytes to an address. Returns how many were read,
+    ' which is fewer only at the end of the file.
+    Public Function ReadTo(ByVal address As LongPtr, ByVal byteCount As Long) As Long
+        Dim done As Long
+        If byteCount = 0 Then Return 0
+        If ReadFile(mHandle, address, byteCount, done, 0) = 0 Then Fail "read"
+        Return done
+    End Function
+
+    ' Reads exactly byteCount bytes, or fails.
+    Public Sub ReadExactly(ByVal address As LongPtr, ByVal byteCount As Long)
+        If ReadTo(address, byteCount) <> byteCount Then Err.Raise vbObjectError + 1096, "File", "'" & mPath & "' ends too soon."
+    End Sub
+
+    Public Sub WriteFrom(ByVal address As LongPtr, ByVal byteCount As Long)
+        Dim done As Long
+        If byteCount = 0 Then Exit Sub
+        If WriteFile(mHandle, address, byteCount, done, 0) = 0 Or done <> byteCount Then Fail "write to"
+    End Sub
+
+    Private Sub OpenWith(ByVal path As String, ByVal access As Long, ByVal shareMode As Long, ByVal disposition As Long)
+        CloseFile
+        mPath = path
+        mHandle = CreateFileW(StrPtr(path), access, shareMode, 0, disposition, 0, 0)
+        If mHandle = InvalidHandle Then Fail "open"
+    End Sub
+
+    Private Sub Fail(ByVal what As String)
+        Dim code As Long = Err.LastDllError
+        Err.Raise vbObjectError + 1095, "File", "Cannot " & what & " '" & mPath & "' (Windows error " & code & ")."
+    End Sub
+End Class

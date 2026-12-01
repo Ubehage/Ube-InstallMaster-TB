@@ -359,7 +359,7 @@ Stepping through a simulation is the safe way to watch an installer work: every 
 
 ## Compiled scripts
 
-Compile writes the script that Setup runs. It differs from the source script in one way: each `Install File(s)` line gains one `Packed` field per file, `Packed=#<resource id>|<path below the destination>`, naming the payload resource that holds the file. The path is empty for a single file.
+Compile writes the script that Setup runs. It differs from the source script in one way: each `Install File(s)` line gains one `Packed` field per file, `Packed=#<file number>|<path below the destination>`, naming the packed file. The path is empty for a single file.
 
 ## Differences from Wise
 

@@ -29,7 +29,7 @@ End
 
 **Compile** checks the script and packs it, together with the files it installs, into one `.exe` next to the script file.
 
-**Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently, and `Setup.exe NAME=value` sets a script variable from the command line.
+**Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. It can carry files of any size up to the 4 GB that Windows allows a program file. `Setup.exe /S` runs silently, and `Setup.exe NAME=value` sets a script variable from the command line.
 
 **Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name, and every button stores a value of your choice in a variable of your choice before it closes the window. A dialog can show a picture: a banner across the top, a tall picture down the left side, or one placed anywhere. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
 

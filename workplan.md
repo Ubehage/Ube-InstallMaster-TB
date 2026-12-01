@@ -26,7 +26,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | D-03 · Wizard Loop and the progress bar | Done |
 | A-05 · Restart support, replace rules, files in use | Done |
 | D-04 · Dialog pictures and templates | Done |
-| P-01 · Large payloads | Pending |
+| P-01 · Large payloads | Done |
 | P-02 · Include Script and compiler variables | Pending |
 | P-03 · Command-line variables, clean-VM verification, signing | In progress: command-line variables done |
 
@@ -299,6 +299,10 @@ Verified: `tests\calldll.uis` calls seven functions of kernel32 (numbers in, Uni
 **2026-12-01 · Command-line variables (first part of P-03).** `Setup.exe NAME=value` sets a variable before the script starts. `CommandLine` (`src/Engine`) splits the command line, finds switches and defines the variables; Setup's own switch reading moved there and now works on whole arguments, so a value that contains `/S` is no longer taken for the switch. The console runner uses the same splitter.
 
 Verified: `tools\test-package.ps1` starts the packaged installer with a quoted value containing ` /S`, a plain one, and an argument that is not a name, and reads the values back from the file the script wrote. Not verified: the command line passed on through the consent prompt.
+
+**2026-12-01 · P-01, large payloads.** Measured first, with random files. As resources: one file of 900 MB and two of 700 MB built and installed, with peak memory near twice the payload (2.8 GB for 1.4 GB of files); three of 700 MB ended the build with an access violation and no message; one file of 2.1 GB was refused. Chosen: the files now follow the program image as a streamed payload (`SetupPackage`; format in `docs/design.md`), written and read in 4 MB blocks through the new `BinaryFile`. The script and the administrator flag stay resources. `WriteBareStub` copies the program image alone and clears the header's pointer to a signature. Three places that read a file's size with `FileLen` now use `FileSizeOf`, which is right above 2 GB.
+
+Verified, after the change: 900 MB, 3 x 700 MB, one file of 2.1 GB and one of 3.9 GB all build and install byte for byte with a peak of about 50 MB on both sides (3.9 GB: 94 s to build, 7 s to install). 4.5 GB of files is refused by the build with exit code 2; the text of its message was not read. A packaged installer signed with a throwaway self-signed certificate (made in the owner's personal store for the test and deleted again) still installed its files, and the signature still read afterwards. The package and uninstall suites pass, and the package suite's large file now spans three blocks. Not verified: an uninstaller written by a signed installer; a file above 4 GB installed with Copy Local File(s); progress shown while one very large file is unpacked (the bar moves per file, not within one).
 
 Where the owner's input is needed before going on:
 
