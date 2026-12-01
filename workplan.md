@@ -20,7 +20,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
-| A-04 · Remaining everyday actions | In progress: 11 done, see the task |
+| A-04 · Remaining everyday actions | In progress: 12 done, see the task |
 | D-01 · Dialog model and Setup's renderer | Done |
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
@@ -104,9 +104,9 @@ Wise records each change in `Install.log` and ships `Unwise.exe`, which reads th
 
 From [the Wise inventory](docs/wise-action-inventory.md): Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Radio Button Dialog, Prompt for Filename, Check Disk Space, Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Check In-use File, Reboot System, Add Directory to Path, Call DLL Function. Each needs a catalog entry, a handler, a section in the script format document, and a test script. `Edit Registry` and `Edit INI File` should accept a list of edits in one line, as in Wise.
 
-Done (2026-12-01): Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
+Done (2026-12-01): Call DLL Function, Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
 
-Still to do: Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Call DLL Function, and lists of edits in `Edit Registry` and `Edit INI File`. Radio Button Dialog is covered by Custom Dialog.
+Still to do: Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service. The owner will test these when there is time, since they need administrator rights. Lists of edits in `Edit Registry` and `Edit INI File` are not wanted: the owner chose one edit per line. Radio Button Dialog is covered by Custom Dialog.
 
 16-bit, Windows 9x, floppy, BDE, and WinCE actions are not carried over.
 
@@ -291,6 +291,10 @@ Still not confirmed one by one: the designer's `...` picture button and Preview 
 - *Call DLL Function.* The owner wants a parameter editor (a grid with add, remove and move), knowing that it is a form of its own. This is the one agreed exception to the rule that an action needs no form.
 
 Verified: `tools\test.ps1` passes; `tools\test-package.ps1` has two new checks (a default file line is reported and flagged).
+
+**2026-12-01 · Call DLL Function.** `ActionsDll` loads the DLL and calls through `DispCallFunc`; `DllArgument` owns the storage of one parameter while the call is made; `DllParameters` reads, describes and checks the `Type|Pass|Length|Value` lines for the runner, the compiler and Studio. A new field kind, `fkParameters`, shows the list as sentences in the properties dialog with an Edit button that opens `ParameterForm` (list, Add, Remove, Move Up, Move Down, and editors for the selected parameter). A test run leaves the call out, like Execute Program.
+
+Verified: `tests\calldll.uis` calls seven functions of kernel32 (numbers in, Unicode and ANSI text in, text handed back in a buffer both ways, a number by pointer, no parameters, a 64-bit result, a null pointer, no result) and ends on a function that does not exist; `tests\invalid.uis` has four badly formed parameters. In Studio the properties dialog and the editor were captured: Add, Move Up, and a change of buffer length that the list followed. Found on the way: giving a list row a new text takes the selection off it, so the editor selects it again. Not verified: typing in the Value box by hand, Remove and Move Down, a DLL of the author's own, and a 32-bit DLL (the message for it is written but was not seen).
 
 Where the owner's input is needed before going on:
 

@@ -1,0 +1,120 @@
+Class DllArgument
+    ' One parameter of a DLL call while the call is made: it owns the
+    ' storage a pointer refers to, which must stay where it is until the
+    ' function has returned and the result has been read.
+
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    Private Const UnsignedLongLimit As Double = 4294967296#
+    Private Const LargestLong As Double = 2147483647#
+
+    Public VariableName As String   ' the variable that receives the result; "" when none does
+
+    Private mTypeName As String
+    Private mText As String         ' Unicode text, or the buffer for it
+    Private mBytes() As Byte        ' ANSI text, or the buffer for it
+    Private mNumber As LongLong     ' a number passed by pointer
+    Private mPassed As Variant
+
+    ' Sets the parameter up. 'value' is what the script gives: the value
+    ' with its variables replaced, or the present value of the variable.
+    ' Raises an error when a number is expected and value is not one.
+    Public Sub Prepare(ByVal typeName As String, ByVal pass As String, ByVal length As Long, ByVal value As String, ByVal variable As String)
+        mTypeName = LCase$(typeName)
+        VariableName = ""
+        Select Case LCase$(pass)
+            Case "null"
+                mPassed = CLngLng(0)
+            Case "variable"
+                VariableName = variable
+                PrepareStorage length, value
+            Case Else
+                PrepareValue value
+        End Select
+    End Sub
+
+    ' What goes on the stack: the number, or a pointer.
+    Public Property Get Passed() As Variant
+        Return mPassed
+    End Property
+
+    ' What the function left in the storage, as the variable's new value.
+    Public Function Result() As String
+        Select Case mTypeName
+            Case "long"
+                Dim low As Long
+                CopyMemory VarPtr(low), VarPtr(mNumber), 4
+                Return CStr(low)
+            Case "long long"
+                Return CStr(mNumber)
+            Case "text"
+                Return UpToNull(mText)
+        End Select
+        Return UpToNull(StrConv(mBytes, vbUnicode))
+    End Function
+
+    Private Sub PrepareValue(ByVal value As String)
+        Select Case mTypeName
+            Case "long"
+                mPassed = AsLong(value)
+            Case "long long"
+                mPassed = AsLongLong(value)
+            Case "text"
+                mText = value & vbNullChar
+                mPassed = CLngLng(StrPtr(mText))
+            Case Else
+                mBytes = StrConv(value & vbNullChar, vbFromUnicode)
+                mPassed = CLngLng(VarPtr(mBytes(0)))
+        End Select
+    End Sub
+
+    Private Sub PrepareStorage(ByVal length As Long, ByVal value As String)
+        Select Case mTypeName
+            Case "long", "long long"
+                mNumber = 0
+                If Len(Trim$(value)) > 0 Then
+                    If mTypeName = "long" Then mNumber = AsLong(value) Else mNumber = AsLongLong(value)
+                End If
+                mPassed = CLngLng(VarPtr(mNumber))
+            Case "text"
+                value = Left$(value, length - 1)
+                mText = value & String$(length - Len(value), vbNullChar)
+                mPassed = CLngLng(StrPtr(mText))
+            Case Else
+                Dim given() As Byte
+                ReDim mBytes(0 To length - 1)
+                If Len(value) > 0 Then
+                    given = StrConv(value, vbFromUnicode)
+                    Dim count As Long = UBound(given) + 1
+                    If count > length - 1 Then count = length - 1
+                    CopyMemory VarPtr(mBytes(0)), VarPtr(given(0)), count
+                End If
+                mPassed = CLngLng(VarPtr(mBytes(0)))
+        End Select
+    End Sub
+
+    ' A 32-bit number. Values above the signed range are taken as unsigned,
+    ' so that a flag such as 4294967295 can be written as it is documented.
+    Private Function AsLong(ByVal text As String) As Long
+        RequireNumber text
+        Dim number As Double = Val(Trim$(text))
+        If number > LargestLong And number < UnsignedLongLimit Then number = number - UnsignedLongLimit
+        If number > LargestLong Or number < -LargestLong - 1 Then Err.Raise vbObjectError + 1084, "Call DLL Function", "'" & text & "' does not fit in a Long."
+        Return CLng(number)
+    End Function
+
+    Private Function AsLongLong(ByVal text As String) As LongLong
+        RequireNumber text
+        Return CLngLng(Trim$(text))
+    End Function
+
+    Private Sub RequireNumber(ByVal text As String)
+        If Not IsWholeNumber(text) Then Err.Raise vbObjectError + 1084, "Call DLL Function", "'" & text & "' is not a whole number."
+    End Sub
+
+    Private Function UpToNull(ByVal text As String) As String
+        Dim position As Long = InStr(text, vbNullChar)
+        If position = 0 Then Return text
+        Return Left$(text, position - 1)
+    End Function
+End Class

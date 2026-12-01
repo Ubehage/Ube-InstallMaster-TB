@@ -61,7 +61,7 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 | Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Exit Installation, Pause, Remark |
 | Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists, Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path |
 | Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees, with rules for replacing an existing file (always, never, by version, by size) and for files that are in use; Create Directory, Delete File(s), Rename File/Directory, Edit INI File, Set File Attributes, Insert Line Into Text File, Read/Update Text File (a loop over the lines of a file) |
-| System | Edit Registry, Create Shortcut, Execute Program, Add Directory to Path, Require Administrator |
+| System | Edit Registry, Create Shortcut, Execute Program, Call DLL Function (with a parameter list, and results handed back in variables), Add Directory to Path, Require Administrator |
 | Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
 | User interface | Custom Dialog, Wizard Loop, Set Progress Bar, Display Message, Prompt for Text, Prompt for Filename, Browse for Directory, Display Text File, Display Progress Message |
 

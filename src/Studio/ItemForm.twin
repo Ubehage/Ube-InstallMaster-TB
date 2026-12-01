@@ -20,6 +20,7 @@ Class ItemForm
     Private mDefinition As ActionDef
     Private mScriptFolder As String
     Private mAccepted As Boolean
+    Private mParameters() As String     ' per row: the lines of a parameter list, which its box only describes
 
     ' Shows the dialog for item and stores the answers in it.
     ' Returns False when the user cancels, leaving item unchanged.
@@ -64,6 +65,10 @@ Class ItemForm
     End Sub
 
     Private Sub BrowseButton_Click(Index As Integer)
+        If RowField(Index).Kind = fkParameters Then
+            If ParameterForm.EditParameters(mParameters(Index)) Then FieldMemo(Index).Text = DescribedParameters(mParameters(Index))
+            Exit Sub
+        End If
         Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the file to install", SourceFileFilter, mScriptFolder)
         If Len(path) = 0 Then Exit Sub
         ' A file under the script's folder is stored relative to it, so the
@@ -80,6 +85,7 @@ Class ItemForm
         Dim field As FieldDef
         Dim choices() As String
         Dim index As Long
+        ReDim mParameters(0 To mDefinition.Fields.Count)
 
         For Each field In mDefinition.Fields
             If row > 0 Then LoadRowControls row
@@ -111,6 +117,19 @@ Class ItemForm
                     FieldMemo(row).Text = item.GetLines(field.Key)
                     FieldMemo(row).Move EditorLeft, top, EditorWidth, MemoHeight
                     FieldMemo(row).Visible = True
+                    top = top + MemoHeight + 8
+
+                Case fkParameters
+                    ' The box lists the parameters as sentences; Edit opens
+                    ' the form that changes them.
+                    mParameters(row) = item.GetLines(field.Key)
+                    FieldMemo(row).Text = DescribedParameters(mParameters(row))
+                    FieldMemo(row).Locked = True
+                    FieldMemo(row).Move EditorLeft, top, EditorWidth - BrowseWidth - 6, MemoHeight
+                    FieldMemo(row).Visible = True
+                    BrowseButton(row).Caption = "Edit..."
+                    BrowseButton(row).Move EditorLeft + EditorWidth - BrowseWidth, top, BrowseWidth
+                    BrowseButton(row).Visible = True
                     top = top + MemoHeight + 8
 
                 Case Else
@@ -175,7 +194,7 @@ Class ItemForm
             ' Removing each field before adding it back writes the fields in
             ' the catalog's order, whatever order they were edited in.
             item.RemoveField field.Key
-            If field.Kind = fkMultiLine Then
+            If field.Kind = fkMultiLine Or field.Kind = fkParameters Then
                 item.SetLines field.Key, value
             ElseIf value <> field.DefaultValue Then
                 item.AddField field.Key, value
@@ -189,8 +208,28 @@ Class ItemForm
             Case fkChoice: Return FieldChoice(row).Text
             Case fkFlag: Return IIf(FieldFlag(row).Value = vbChecked, "Yes", "No")
             Case fkMultiLine: Return FieldMemo(row).Text
+            Case fkParameters: Return mParameters(row)
         End Select
         Return FieldText(row).Text
+    End Function
+
+    ' The field shown in a row of the dialog.
+    Private Function RowField(ByVal row As Long) As FieldDef
+        Return mDefinition.Fields(row + 1)
+    End Function
+
+    ' A parameter list as numbered sentences, one per line.
+    Private Function DescribedParameters(ByVal lines As String) As String
+        If Len(lines) = 0 Then Return "(none)"
+        Dim text As String
+        Dim number As Long
+        Dim line As Variant
+        For Each line In Split(Replace(lines, vbCrLf, vbLf), vbLf)
+            number = number + 1
+            If number > 1 Then text = text & vbCrLf
+            text = text & number & ".  " & DescribeParameter(line)
+        Next
+        Return text
     End Function
 
     Private Sub SelectChoice(ByVal list As ComboBox, ByVal value As String)

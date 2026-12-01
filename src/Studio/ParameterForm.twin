@@ -1,0 +1,213 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000205")]
+[PredeclaredId]
+Class ParameterForm
+    ' The parameter list of Call DLL Function: a list with the parameters in
+    ' calling order, and below it the editors for the one that is selected.
+    ' Each parameter is one line in the form DllParameters describes.
+    '
+    ' This is the one properties field with a form of its own. The owner
+    ' asked for it on 2026-12-01, in place of a box of typed lines.
+
+    Private mLines As Collection
+    Private mAccepted As Boolean
+    Private mLoading As Boolean     ' the editors are being filled, not edited
+
+    ' Edits the parameters in 'lines' (one per line). Returns False when the
+    ' author cancels, leaving lines unchanged.
+    Public Function EditParameters(ByRef lines As String) As Boolean
+        Set mLines = New Collection
+        Dim line As Variant
+        For Each line In Split(Replace(lines, vbCrLf, vbLf), vbLf)
+            If Len(Trim$(line)) > 0 Then mLines.Add CStr(line)
+        Next
+        FillChoice TypeChoice, ParameterTypes
+        FillChoice PassChoice, ParameterPasses
+        ShowList 0
+
+        mAccepted = False
+        Me.Show vbModal
+        If mAccepted Then lines = JoinedLines()
+        EditParameters = mAccepted
+        Unload Me
+    End Function
+
+    ' ------------------------------------------------------------ the list
+
+    Private Sub AddButton_Click()
+        mLines.Add ParameterLine("Long", "Value", "", "0")
+        ShowList mLines.Count - 1
+        ValueText.SetFocus
+    End Sub
+
+    Private Sub RemoveButton_Click()
+        Dim index As Long = ParameterList.ListIndex
+        If index < 0 Then Exit Sub
+        mLines.Remove index + 1
+        If index > mLines.Count - 1 Then index = mLines.Count - 1
+        ShowList index
+    End Sub
+
+    Private Sub UpButton_Click()
+        MoveSelected -1
+    End Sub
+
+    Private Sub DownButton_Click()
+        MoveSelected 1
+    End Sub
+
+    Private Sub MoveSelected(ByVal offset As Long)
+        Dim index As Long = ParameterList.ListIndex
+        Dim target As Long = index + offset
+        If index < 0 Or target < 0 Or target > mLines.Count - 1 Then Exit Sub
+        Dim line As String = mLines(index + 1)
+        mLines.Remove index + 1
+        If target + 1 > mLines.Count Then mLines.Add line Else mLines.Add line, , target + 1
+        ShowList target
+    End Sub
+
+    Private Sub ParameterList_Click()
+        If Not mLoading Then ShowSelected
+    End Sub
+
+    ' Fills the list from the lines and selects one of them.
+    Private Sub ShowList(ByVal selected As Long)
+        mLoading = True
+        ParameterList.Clear
+        Dim index As Long
+        For index = 1 To mLines.Count
+            ParameterList.AddItem index & ".  " & DescribeParameter(mLines(index))
+        Next
+        If selected > mLines.Count - 1 Then selected = mLines.Count - 1
+        ParameterList.ListIndex = selected
+        mLoading = False
+        ShowSelected
+    End Sub
+
+    ' ------------------------------------------------------------ the editors
+
+    ' Puts the selected parameter in the editors.
+    Private Sub ShowSelected()
+        Dim index As Long = ParameterList.ListIndex
+        Dim typeName As String, pass As String, length As String, value As String
+        If index >= 0 Then ReadParameter mLines(index + 1), typeName, pass, length, value
+        mLoading = True
+        SelectChoice TypeChoice, typeName
+        SelectChoice PassChoice, pass
+        ValueText.Text = value
+        LengthText.Text = length
+        mLoading = False
+        EnableEditors
+    End Sub
+
+    Private Sub TypeChoice_Click()
+        EditorChanged
+    End Sub
+
+    Private Sub PassChoice_Click()
+        EditorChanged
+    End Sub
+
+    Private Sub ValueText_Change()
+        EditorChanged
+    End Sub
+
+    Private Sub LengthText_Change()
+        EditorChanged
+    End Sub
+
+    ' Writes the editors back to the selected parameter.
+    Private Sub EditorChanged()
+        Dim index As Long = ParameterList.ListIndex
+        If mLoading Or index < 0 Then Exit Sub
+        Dim value As String = ValueText.Text
+        Dim length As String = Trim$(LengthText.Text)
+        If IsPassed("Null") Then value = ""
+        If Not NeedsLength() Then length = ""
+        Dim line As String = ParameterLine(TypeChoice.Text, PassChoice.Text, length, value)
+        mLines.Remove index + 1
+        If index + 1 > mLines.Count Then mLines.Add line Else mLines.Add line, , index + 1
+        mLoading = True
+        ParameterList.List(index) = (index + 1) & ".  " & DescribeParameter(line)
+        ' Changing a row's text takes the selection off it.
+        ParameterList.ListIndex = index
+        mLoading = False
+        EnableEditors
+    End Sub
+
+    Private Sub EnableEditors()
+        Dim chosen As Boolean = ParameterList.ListIndex >= 0
+        Dim index As Long = ParameterList.ListIndex
+        RemoveButton.Enabled = chosen
+        UpButton.Enabled = index > 0
+        DownButton.Enabled = chosen And index < mLines.Count - 1
+        TypeChoice.Enabled = chosen
+        PassChoice.Enabled = chosen
+        ValueText.Enabled = chosen And Not IsPassed("Null")
+        ValueLabel.Caption = IIf(IsPassed("Variable"), "Variable:", "Value:")
+        LengthText.Enabled = chosen And NeedsLength()
+        LengthLabel.Enabled = LengthText.Enabled
+        LengthNote.Enabled = LengthText.Enabled
+        If LengthText.Enabled Then
+            LengthNote.Caption = "characters, with the closing null (" & DefaultTextLength & " when empty)"
+        Else
+            LengthNote.Caption = ""
+        End If
+    End Sub
+
+    Private Function IsPassed(ByVal pass As String) As Boolean
+        Return StrComp(PassChoice.Text, pass, vbTextCompare) = 0
+    End Function
+
+    ' Only text that the function writes into needs a buffer size.
+    Private Function NeedsLength() As Boolean
+        Return IsPassed("Variable") And IsTextType(TypeChoice.Text)
+    End Function
+
+    ' ------------------------------------------------------------ closing
+
+    Private Sub OkButton_Click()
+        Dim index As Long
+        For index = 1 To mLines.Count
+            If Len(ParameterProblem(mLines(index))) > 0 Then
+                ParameterList.ListIndex = index - 1
+                MsgBox "Parameter " & index & ": " & ParameterProblem(mLines(index)), vbExclamation, Me.Caption
+                Exit Sub
+            End If
+        Next
+        mAccepted = True
+        Me.Hide
+    End Sub
+
+    Private Sub CancelButton_Click()
+        Me.Hide
+    End Sub
+
+    Private Function JoinedLines() As String
+        Dim text As String
+        Dim index As Long
+        For index = 1 To mLines.Count
+            If index > 1 Then text = text & vbCrLf
+            text = text & mLines(index)
+        Next
+        Return text
+    End Function
+
+    Private Sub FillChoice(ByVal list As ComboBox, ByVal choices As String)
+        Dim choice As Variant
+        list.Clear
+        For Each choice In Split(choices, "|")
+            list.AddItem CStr(choice)
+        Next
+    End Sub
+
+    Private Sub SelectChoice(ByVal list As ComboBox, ByVal value As String)
+        Dim index As Long
+        For index = 0 To list.ListCount - 1
+            If StrComp(list.List(index), value, vbTextCompare) = 0 Then
+                list.ListIndex = index
+                Exit Sub
+            End If
+        Next
+        list.ListIndex = IIf(Len(value) = 0, -1, 0)
+    End Sub
+End Class

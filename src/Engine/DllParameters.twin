@@ -1,0 +1,110 @@
+Module DllParameters
+    ' The parameters of Call DLL Function. Each is one line of the action's
+    ' Parameter field, written Type|Pass|Length|Value:
+    '
+    '   Type    what the function expects: a 32-bit number, a 64-bit number
+    '           (also for handles and pointers), or text as Unicode or ANSI.
+    '   Pass    Value: the value itself, or for text a pointer to it.
+    '           Variable: a pointer to storage that starts with the
+    '           variable's value and is copied back to the variable after
+    '           the call. This is how a function hands something back.
+    '           Null: a null pointer.
+    '   Length  for text passed as a variable, the size of the buffer in
+    '           characters, including the closing null.
+    '   Value   the value (it may contain %VARIABLES%), or the bare name of
+    '           the variable. It is last so that it may contain a | itself.
+
+    Public Const ParameterTypes As String = "Long|Long Long|Text|Text (ANSI)"
+    Public Const ParameterPasses As String = "Value|Variable|Null"
+    Public Const ReturnTypes As String = "None|Long|Long Long"
+    Public Const DefaultTextLength As Long = 260
+    Public Const LongestTextLength As Long = 65536
+
+    Public Function ParameterLine(ByVal typeName As String, ByVal pass As String, ByVal length As String, ByVal value As String) As String
+        Return typeName & "|" & pass & "|" & length & "|" & value
+    End Function
+
+    ' Takes a parameter line apart. Parts that are missing come back empty.
+    Public Sub ReadParameter(ByVal line As String, ByRef typeName As String, ByRef pass As String, ByRef length As String, ByRef value As String)
+        Dim parts() As String = Split(line, "|", 4)
+        typeName = "": pass = "": length = "": value = ""
+        If UBound(parts) >= 0 Then typeName = Trim$(parts(0))
+        If UBound(parts) >= 1 Then pass = Trim$(parts(1))
+        If UBound(parts) >= 2 Then length = Trim$(parts(2))
+        If UBound(parts) >= 3 Then value = parts(3)
+    End Sub
+
+    ' The parameter lines of a Call DLL Function line, in order.
+    Public Function ParametersOf(ByVal item As ScriptItem) As Collection
+        Dim result As New Collection
+        Dim line As Variant
+        For Each line In Split(Replace(item.GetLines("Parameter"), vbCrLf, vbLf), vbLf)
+            If Len(Trim$(line)) > 0 Then result.Add CStr(line)
+        Next
+        Return result
+    End Function
+
+    Public Function IsTextType(ByVal typeName As String) As Boolean
+        Return StrComp(Left$(typeName, 4), "Text", vbTextCompare) = 0
+    End Function
+
+    ' The buffer size of a text parameter passed as a variable.
+    Public Function TextLength(ByVal length As String) As Long
+        If Len(length) = 0 Then Return DefaultTextLength
+        Return CLng(Val(length))
+    End Function
+
+    ' One parameter as the author reads it, such as: Long 5, or
+    ' Text into variable NAME (64 characters).
+    Public Function DescribeParameter(ByVal line As String) As String
+        Dim typeName As String, pass As String, length As String, value As String
+        ReadParameter line, typeName, pass, length, value
+        Select Case LCase$(pass)
+            Case "null"
+                Return "Null"
+            Case "variable"
+                If IsTextType(typeName) Then Return typeName & " variable " & value & " (" & TextLength(length) & " characters)"
+                Return typeName & " variable " & value
+        End Select
+        If IsTextType(typeName) Then Return typeName & " """ & value & """"
+        Return typeName & " " & value
+    End Function
+
+    ' What is wrong with a parameter line, or "" when nothing is. A value is
+    ' not checked: it may hold variables that are known only when it runs.
+    Public Function ParameterProblem(ByVal line As String) As String
+        Dim typeName As String, pass As String, length As String, value As String
+        ReadParameter line, typeName, pass, length, value
+        If Not InList(ParameterTypes, typeName) Then Return "'" & typeName & "' is not a parameter type."
+        If Not InList(ParameterPasses, pass) Then Return "'" & pass & "' is not a way to pass a parameter."
+        Select Case LCase$(pass)
+            Case "variable"
+                Dim names As New ScriptVariables
+                If Not names.IsValidName(value) Then Return "'" & value & "' is not a valid variable name. " & VariableNameRule
+                If IsTextType(typeName) Then
+                    If Len(length) > 0 AndAlso Not IsWholeNumber(length) Then Return "the length '" & length & "' is not a whole number."
+                    If TextLength(length) < 2 Or TextLength(length) > LongestTextLength Then Return "the length must be from 2 to " & LongestTextLength & " characters."
+                End If
+            Case "value"
+                If Not IsTextType(typeName) AndAlso Len(Trim$(value)) = 0 Then Return "a number is required."
+        End Select
+        Return ""
+    End Function
+
+    ' True for text made of digits only, with an optional leading minus.
+    Public Function IsWholeNumber(ByVal text As String) As Boolean
+        text = Trim$(text)
+        If Left$(text, 1) = "-" Then text = Mid$(text, 2)
+        If Len(text) = 0 Or Len(text) > 19 Then Return False
+        Dim index As Long
+        For index = 1 To Len(text)
+            If InStr("0123456789", Mid$(text, index, 1)) = 0 Then Return False
+        Next
+        Return True
+    End Function
+
+    Private Function InList(ByVal list As String, ByVal value As String) As Boolean
+        If Len(value) = 0 Then Return False
+        Return InStr(1, "|" & list & "|", "|" & value & "|", vbTextCompare) > 0
+    End Function
+End Module

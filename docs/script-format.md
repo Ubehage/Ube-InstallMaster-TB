@@ -230,8 +230,39 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 | Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `DWORD`) |
 | Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index` |
 | Execute Program | `Path`, `Command Line`, `Working Directory`, `Window` (`Normal`, `Minimized`, `Maximized`, `Hidden`), `Wait` (yes/no), `Exit Code Variable` |
+| Call DLL Function | `DLL`, `Function`, `Parameter` (one per parameter, in calling order), `Return Type` (`None`, `Long`, `Long Long`), `Variable` (optional; receives what the function returns). See below. |
 | Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall does not take the directory out again. |
 | Require Administrator | none |
+
+#### Call DLL Function
+
+Loads a DLL file and calls one of its functions. `DLL` is a full path, or a bare name such as `kernel32.dll` for a DLL of Windows. Capitals matter in `Function`. Setup is a 64-bit program, so the DLL must be 64-bit.
+
+Each `Parameter` field is one parameter, written `Type|Pass|Length|Value`. Studio has an editor for the list, so the form matters only when a script is written by hand.
+
+| Part | Meaning |
+| --- | --- |
+| Type | `Long` (a 32-bit number), `Long Long` (a 64-bit number; also for handles and pointers), `Text` (Unicode), `Text (ANSI)`. |
+| Pass | `Value`: the number itself, or a pointer to the text. `Variable`: a pointer to storage that starts with the variable's value and is copied back to the variable after the call; this is how a function hands something back. `Null`: a null pointer. |
+| Length | For text passed as a `Variable`: the size of the buffer in characters, counting the closing null. `260` when empty. Empty for everything else. |
+| Value | For `Value`, the value, which may contain variables. For `Variable`, the bare name of the variable. Empty for `Null`. |
+
+```
+item: Call DLL Function
+  DLL=kernel32.dll
+  Function=GetComputerNameW
+  Parameter=Text|Variable|64|COMPUTER
+  Parameter=Long|Variable||SIZE
+  Return Type=Long
+  Variable=OK
+end
+```
+
+A `Long` value above 2147483647 is taken as unsigned, so a flag such as `4294967295` can be written as it is documented. A function that returns nothing has `Return Type=None`.
+
+A DLL that cannot be loaded, or a function it does not have, stops the script with a message. The call itself cannot be checked: a parameter list that does not match the function can end Setup without any message, as it would in any program. A test run does not make the call, in a simulation or a walk-through, because what a function does cannot be kept in the sandbox.
+
+It differs from Wise in leaving out the Wise-specific calling mode, structures, and the window handle as a source.
 
 ### Administrator rights
 

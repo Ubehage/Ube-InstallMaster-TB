@@ -1,0 +1,100 @@
+Module ActionsDll
+    ' Call DLL Function: loads a DLL file, calls one of its functions with
+    ' the parameters the author listed, and hands back what it returns.
+    '
+    ' The call cannot be checked. A parameter list that does not match the
+    ' function ends the process, here as in any program.
+
+    Private Declare PtrSafe Function LoadLibraryW Lib "kernel32" (ByVal fileName As LongPtr) As LongPtr
+    Private Declare PtrSafe Function FreeLibrary Lib "kernel32" (ByVal module As LongPtr) As Long
+    Private Declare PtrSafe Function GetProcAddress Lib "kernel32" (ByVal module As LongPtr, ByVal functionName As String) As LongPtr
+    Private Declare PtrSafe Function DispCallFunc Lib "oleaut32" (ByVal instance As LongPtr, ByVal address As LongPtr, ByVal callingConvention As Long, ByVal returnType As Integer, ByVal argumentCount As Long, ByVal argumentTypes As LongPtr, ByVal argumentPointers As LongPtr, ByRef result As Variant) As Long
+
+    Private Const StandardCall As Long = 4
+    Private Const WrongKindOfProgram As Long = 193   ' ERROR_BAD_EXE_FORMAT
+
+    Public Sub DoCallDllFunction(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "DLL")
+        Dim functionName As String = runner.Arg(item, "Function")
+
+        ' The parameters are set up first, so that a mistake in them is
+        ' reported before anything is loaded.
+        Dim arguments As Collection = PreparedArguments(runner, item)
+
+        Dim module As LongPtr = LoadLibraryW(StrPtr(path))
+        If module = 0 Then
+            Dim failure As Long = Err.LastDllError
+            Dim hint As String
+            If failure = WrongKindOfProgram Then hint = " The installer is a 64-bit program and can only load 64-bit DLL files."
+            Err.Raise vbObjectError + 1081, "Call DLL Function", "Cannot load '" & path & "' (Windows error " & failure & ")." & hint
+        End If
+        Dim address As LongPtr = GetProcAddress(module, functionName)
+        If address = 0 Then
+            FreeLibrary module
+            Err.Raise vbObjectError + 1082, "Call DLL Function", "'" & path & "' has no function named '" & functionName & "'. Capitals matter in a function name."
+        End If
+
+        Dim returnType As Integer = vbLongLong
+        If StrComp(ItemValue(item, "Return Type"), "Long", vbTextCompare) = 0 Then returnType = vbLong
+        Dim returned As Variant
+        Dim status As Long = CallAddress(address, arguments, returnType, returned)
+
+        ' The results are read before the DLL is let go.
+        Dim argument As DllArgument
+        For Each argument In arguments
+            If Len(argument.VariableName) > 0 Then runner.Variables.SetValue argument.VariableName, argument.Result()
+        Next
+        FreeLibrary module
+        If status <> 0 Then Err.Raise vbObjectError + 1085, "Call DLL Function", "The call to '" & functionName & "' could not be made (error &H" & Hex$(status) & ")."
+
+        If StrComp(ItemValue(item, "Return Type"), "None", vbTextCompare) <> 0 And Len(runner.VariableName(item, "Variable")) > 0 Then
+            runner.Variables.SetValue runner.VariableName(item, "Variable"), CStr(returned)
+        End If
+    End Sub
+
+    Private Function PreparedArguments(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Collection
+        Dim arguments As New Collection
+        Dim line As Variant
+        Dim number As Long
+        Dim typeName As String, pass As String, length As String, value As String
+        Dim argument As DllArgument
+        For Each line In ParametersOf(item)
+            number = number + 1
+            If Len(ParameterProblem(line)) > 0 Then Err.Raise vbObjectError + 1083, "Call DLL Function", "Parameter " & number & ": " & ParameterProblem(line)
+            ReadParameter line, typeName, pass, length, value
+            Set argument = New DllArgument
+            On Error GoTo BadValue
+            If StrComp(pass, "Variable", vbTextCompare) = 0 Then
+                argument.Prepare typeName, pass, TextLength(length), runner.Variables.GetValue(value), value
+            Else
+                argument.Prepare typeName, pass, 0, runner.Variables.Expand(value), ""
+            End If
+            On Error GoTo 0
+            arguments.Add argument
+        Next
+        Return arguments
+    BadValue:
+        Err.Raise vbObjectError + 1084, "Call DLL Function", "Parameter " & number & ": " & Err.Description
+    End Function
+
+    ' Makes the call. Returns 0, or the error of the call mechanism itself.
+    Private Function CallAddress(ByVal address As LongPtr, ByVal arguments As Collection, ByVal returnType As Integer, ByRef returned As Variant) As Long
+        If arguments.Count = 0 Then Return DispCallFunc(0, address, StandardCall, returnType, 0, 0, 0, returned)
+
+        Dim values() As Variant
+        Dim types() As Integer
+        Dim pointers() As LongPtr
+        ReDim values(0 To arguments.Count - 1)
+        ReDim types(0 To arguments.Count - 1)
+        ReDim pointers(0 To arguments.Count - 1)
+        Dim index As Long
+        Dim argument As DllArgument
+        For Each argument In arguments
+            values(index) = argument.Passed
+            types(index) = VarType(values(index))
+            pointers(index) = VarPtr(values(index))
+            index = index + 1
+        Next
+        Return DispCallFunc(0, address, StandardCall, returnType, arguments.Count, VarPtr(types(0)), VarPtr(pointers(0)), returned)
+    End Function
+End Module

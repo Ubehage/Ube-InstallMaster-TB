@@ -80,6 +80,7 @@ Class ScriptCompiler
                 NoteAdministratorNeed line, item
                 CheckControls line, item
                 CheckReplaceRule line, item, definition
+                CheckDllCall line, item
                 PackPicture line, item, scriptFolder
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 And Not WithoutSourceFiles Then PackSource line, item, scriptFolder
             End If
@@ -239,6 +240,21 @@ Class ScriptCompiler
         Dim size As String = Trim$(ItemValue(item, "Size"))
         If Not IsNumber(size) OrElse ToNumber(size) < 0 Then
             AddError line, definition.Name & ": '" & ItemValue(item, "Replace") & "' needs a size in bytes."
+        End If
+    End Sub
+
+    ' The parameters of a DLL call must be well formed, and a variable for
+    ' what the function returns needs to know what kind of thing that is.
+    Private Sub CheckDllCall(ByVal line As Long, ByVal item As ScriptItem)
+        If StrComp(item.Action, "Call DLL Function", vbTextCompare) <> 0 Then Exit Sub
+        Dim parameter As Variant
+        Dim number As Long
+        For Each parameter In ParametersOf(item)
+            number = number + 1
+            If Len(ParameterProblem(parameter)) > 0 Then AddError line, "Call DLL Function: parameter " & number & ": " & ParameterProblem(parameter)
+        Next
+        If Len(ItemValue(item, "Variable")) > 0 And StrComp(ItemValue(item, "Return Type"), "None", vbTextCompare) = 0 Then
+            AddError line, "Call DLL Function: the variable needs a return type other than None."
         End If
     End Sub
 

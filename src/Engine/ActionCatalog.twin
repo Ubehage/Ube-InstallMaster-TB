@@ -15,6 +15,7 @@ Module ActionCatalog
         fkFlag          ' Yes or No
         fkSourceFile    ' a file on the author's machine, packed at compile time
         fkPath          ' a file or directory path on the target machine
+        fkParameters    ' the parameter list of a DLL call, one parameter per line (see DllParameters)
     End Enum
 
     Public Enum RunMode
@@ -103,7 +104,7 @@ Module ActionCatalog
         Dim value As String
         For Each field In definition.Fields
             If InStr(text, "{" & field.Key & "}") > 0 Then
-                If field.Kind = fkMultiLine Then
+                If field.Kind = fkMultiLine Or field.Kind = fkParameters Then
                     value = Replace(item.GetLines(field.Key), vbCrLf, " ")
                 Else
                     value = ItemValue(item, field.Key)
@@ -146,12 +147,13 @@ Module ActionCatalog
     ' Which actions change the computer, for the two kinds of test run.
     Private Sub MarkChangingActions()
         Dim name As Variant
-        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
             FindAction(CStr(name)).ChangesComputer = True
         Next
         ' A started program does what it likes, and the rights of this
         ' process cannot be changed, so a simulation leaves these out.
         FindAction("Execute Program").OutsideSandbox = True
+        FindAction("Call DLL Function").OutsideSandbox = True
         FindAction("Require Administrator").OutsideSandbox = True
     End Sub
 
@@ -394,6 +396,14 @@ Module ActionCatalog
         action.AddField "Window", "Window", fkChoice, "Normal", "Normal|Minimized|Maximized|Hidden"
         action.AddField "Wait", "Wait for the program to exit", fkFlag
         action.AddField "Exit Code Variable", "Variable for the exit code", fkVariable
+
+        Set action = Define("Call DLL Function", Category, "Call DLL Function {Function} in {DLL}", "Calls a function in a DLL file. Setup is a 64-bit program, so the DLL must be 64-bit. A parameter list that does not match the function can end Setup without a message.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "DLL", "DLL file", fkPath, , , True
+        action.AddField "Function", "Function name", fkText, , , True
+        action.AddField "Parameter", "Parameters", fkParameters
+        action.AddField "Return Type", "The function returns", fkChoice, "None", ReturnTypes
+        action.AddField "Variable", "Variable for what it returns", fkVariable
 
         Set action = Define("Add Directory to Path", Category, "Add Directory to Path: {Directory}", "Adds a directory to the PATH environment variable, unless it is there already. The result is Added or Already There. Uninstall does not take it out again.")
         action.ResultNote = "result into {Variable}"

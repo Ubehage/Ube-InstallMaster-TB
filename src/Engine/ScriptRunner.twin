@@ -303,6 +303,7 @@ Class ScriptRunner
             Case "edit registry": DoEditRegistry Me, item
             Case "create shortcut": DoCreateShortcut Me, item
             Case "execute program": DoExecuteProgram Me, item
+            Case "call dll function": DoCallDllFunction Me, item
             Case "add directory to path": DoAddDirectoryToPath Me, item
             Case "open/close install.log": DoInstallLog Me, item
             Case "add text to install.log": DoAddTextToLog Me, item
