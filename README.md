@@ -41,7 +41,7 @@ End
 
 **Stepping** works with all three: switch on Pause and the run stops before each line, with the line marked in the script and the variables and their values shown in a panel beside it.
 
-**Administrator rights** are asked for only when the script needs them. Compile sees whether the script writes to Program Files, the Windows folders, or the machine-wide registry, and only then does the installer show the Windows consent prompt when it starts.
+**Administrator rights** are asked for only when the script needs them. Compile sees whether the script writes to Program Files, the Windows folders, or the machine-wide registry, or may have to install a file at the next restart, and only then does the installer show the Windows consent prompt when it starts. Installing at the next restart is on for every file line unless turned off, so an installer that must run without the rights turns it off.
 
 **Uninstall** works from a log. A script that opens an install log has everything it creates recorded, and one more action lists the program in Windows with an uninstaller that undoes those records. Each file can be set to be removed always, kept when the user has changed it, or kept.
 

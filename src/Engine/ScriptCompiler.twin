@@ -158,6 +158,10 @@ Class ScriptCompiler
                 If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then why = "changes the PATH of all users"
             Case "install file(s)", "copy local file(s)"
                 why = ProtectedWrite(item, "Destination")
+                ' Handing a file in use to Windows for the next restart
+                ' takes the rights, and whether a file will be in use is
+                ' not known until the line runs.
+                If Len(why) = 0 AndAlso ItemFlag(item, "Replace At Restart") Then why = "may have to install a file at the next restart"
             Case "create directory", "delete file(s)", "rename file/directory", "set file attributes"
                 why = ProtectedWrite(item, "Path")
             Case "edit ini file", "open/close install.log", "insert line into text file"

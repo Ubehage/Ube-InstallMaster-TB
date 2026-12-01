@@ -283,6 +283,15 @@ Verified: the dialog and wizard tests store the same values and take the same pa
 
 Still not confirmed one by one: the designer's `...` picture button and Preview with a picture (asked for alongside script 1, not reported on separately), display scaling above 100%, and Add Directory to Path for All Users.
 
+**2026-12-01 · Owner's decisions on the open questions.**
+
+- *Install at the next restart and administrator rights.* A file line with `Replace At Restart` on makes the installer ask for administrator rights; the owner's words: "When a file is marked as overwrite on next reboot or other script-items that may require admin, the installer must be built with admin-rights." `ScriptCompiler.NoteAdministratorNeed` does this. The field is on unless turned off, so every installer with a file line now asks for the rights unless its author turns the field off on each one. That consequence was reported to the owner; the default was the owner's own earlier choice and is unchanged. `tests\package\package.uis` and `tests\uninstall\uninstall.uis` turn the field off, because the suites must never run an installer that opens the consent prompt.
+- *Services, Register Font, Self-Register OCXs/DLLs.* Later, when the owner has time to test them.
+- *Lists of edits in Edit Registry and Edit INI File.* No: one edit per line stays.
+- *Call DLL Function.* The owner wants a parameter editor (a grid with add, remove and move), knowing that it is a form of its own. This is the one agreed exception to the rule that an action needs no form.
+
+Verified: `tools\test.ps1` passes; `tools\test-package.ps1` has two new checks (a default file line is reported and flagged).
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

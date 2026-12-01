@@ -182,7 +182,7 @@ The version number is the file version Windows keeps in a program file, such as 
 
 A file that a running program has open cannot be overwritten. Two fields say what to do then.
 
-- **`Replace At Restart`**, on unless turned off. The new file is written beside the old one as `name.new-1`, and Windows is asked to put it in place when it next starts. This needs administrator rights. Without them the line fails and says so; the script is not given administrator rights for this alone, because whether a file is in use is not known until the line runs. Use `Require Administrator` in a script that must be able to do this.
+- **`Replace At Restart`**, on unless turned off. The new file is written beside the old one as `name.new-1`, and Windows is asked to put it in place when it next starts. This needs administrator rights, and whether a file will be in use is not known until the line runs, so a line with this field on makes the installer ask for the rights. Turn the field off on every file line of an installer that must run without them. A script run from Studio or the console runner without the rights fails at such a line only when the file really is in use, and says why.
 - **`Force Locked Files`**, off unless turned on. The file in use is renamed to `name.old-1`, which Windows allows for most running programs, and the new file is written at once. The program that is running keeps using the old file until it is closed. The old file is deleted at the next restart when the installer has administrator rights, and otherwise by the uninstaller. When both fields are on, this is tried first.
 
 Either way the installer sets `RESTART` to `1`. With both fields off, a file in use makes the line fail.
@@ -242,6 +242,7 @@ Compile decides that a script needs them when a line:
 - writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, or `%SYS32%`: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, or `Rename File/Directory`, the file of `Edit INI File` or of the install log, a shortcut, or the uninstaller;
 - uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
 - uses `Register Uninstall` with `Scope=All Users`;
+- is `Install File(s)` or `Copy Local File(s)` with `Replace At Restart` on, which it is unless turned off;
 - is `Require Administrator`.
 
 Variables are followed: after `Set Variable MAINDIR to %PROGRAM_FILES%\Demo`, a line that writes to `%MAINDIR%\app.exe` counts, and so does one that writes to a variable built from `MAINDIR`. The default of `Browse for Directory` and `Prompt for Text` is followed the same way. Reading from these places does not count. Compile and Studio name the first line that needs the rights.
