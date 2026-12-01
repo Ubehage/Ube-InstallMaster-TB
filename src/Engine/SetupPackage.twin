@@ -4,7 +4,8 @@ Module SetupPackage
     ' Two small resources:
     '
     '   RCDATA 1        the compiled script, UTF-8 text
-    '   RCDATA 2        present when the installer needs administrator rights
+    '   RCDATA 2        present when the installer needs administrator rights;
+    '                   its manifest then asks for them as well
     '
     ' The stub's version resource and icons are replaced when the script's
     ' Settings give the installer its own (see VersionResource, IconResource).
@@ -41,6 +42,9 @@ Module SetupPackage
     Public Const LargestPackageBytes As Double = 4294967295#
 
     Private Const ResourceTypeData As Long = 10
+    Private Const ResourceTypeManifest As Long = 24
+    Private Const ManifestResourceName As Long = 1
+    Private Const EnglishUnitedStates As Integer = 1033
     Private Const MsZip As Long = 2
     Private Const PayloadSignature As String = "UbeSetupPayload1"   ' 16 characters, stored as 16 bytes
     Private Const SignatureBytes As Long = 16
@@ -94,6 +98,15 @@ Module SetupPackage
             Set stubIcons = ResourcesOf(stagedPath, ResourceTypeIcon)
             Set stubIconGroups = ResourcesOf(stagedPath, ResourceTypeIconGroup)
         End If
+        ' An installer that asks for administrator rights says so in its
+        ' manifest, so that Windows asks before the program even starts.
+        Dim manifest() As Byte
+        Dim manifestBytes As Long
+        Dim stubManifests As Collection
+        If needsAdministrator Then
+            manifest = ElevatedManifest(stagedPath, manifestBytes)
+            Set stubManifests = ResourcesOf(stagedPath, ResourceTypeManifest)
+        End If
 
         Dim update As LongPtr = BeginUpdateResourceW(StrPtr(stagedPath), 0)
         If update = 0 Then
@@ -112,6 +125,12 @@ Module SetupPackage
         End If
         If Not stubVersion Is Nothing Then ReplaceVersionResource update, stubVersion, compiledScript.Settings
         If Len(iconPath) > 0 Then ReplaceIcons update, stubIcons, stubIconGroups, iconPath
+        If manifestBytes > 0 Then
+            RemoveResources update, ResourceTypeManifest, stubManifests
+            If UpdateResourceW(update, ResourceTypeManifest, ManifestResourceName, EnglishUnitedStates, VarPtr(manifest(0)), manifestBytes) = 0 Then
+                Err.Raise vbObjectError + 1083, "Package", "Cannot write the installer's manifest (Windows error " & Err.LastDllError & ")."
+            End If
+        End If
         If EndUpdateResourceW(update, 0) = 0 Then
             update = 0
             Err.Raise vbObjectError + 1082, "Package", "Cannot write the script to '" & stagedPath & "' (Windows error " & Err.LastDllError & ")."
@@ -136,6 +155,22 @@ Module SetupPackage
         On Error GoTo 0
         Err.Raise number, "Package", message
     End Sub
+
+    ' The stub's manifest with the level it runs at changed from "as the
+    ' user who started it" to "as an administrator". byteCount is 0 when
+    ' the stub has no manifest of the expected kind; the installer then
+    ' falls back on asking for the rights itself when it starts (SetupMain).
+    Private Function ElevatedManifest(ByVal programPath As String, ByRef byteCount As Long) As Byte()
+        Const AsInvoker As String = "level=""asInvoker"""
+        Dim original() As Byte
+        Dim originalBytes As Long
+        original = ReadResource(programPath, ResourceTypeManifest, ManifestResourceName, originalBytes)
+        byteCount = 0
+        If originalBytes = 0 Then Return original
+        Dim text As String = Utf8ToText(original, originalBytes)
+        If InStr(text, AsInvoker) = 0 Then Return original
+        Return TextToUtf8(Replace(text, AsInvoker, "level=""requireAdministrator"""), byteCount)
+    End Function
 
     Private Sub AddResource(ByVal update As LongPtr, ByVal id As Long, ByRef bytes() As Byte, ByVal byteCount As Long)
         If UpdateResourceW(update, ResourceTypeData, id, 0, VarPtr(bytes(0)), byteCount) = 0 Then

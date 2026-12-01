@@ -10,6 +10,10 @@ Module ProgramResources
     Private Declare PtrSafe Function EnumResourceNamesW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal callback As LongPtr, ByVal parameter As LongPtr) As Long
     Private Declare PtrSafe Function EnumResourceLanguagesW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal callback As LongPtr, ByVal parameter As LongPtr) As Long
     Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
+    Private Declare PtrSafe Function FindResourceW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceName As LongPtr, ByVal resourceType As LongPtr) As LongPtr
+    Private Declare PtrSafe Function LoadResource Lib "kernel32" (ByVal module As LongPtr, ByVal resource As LongPtr) As LongPtr
+    Private Declare PtrSafe Function LockResource Lib "kernel32" (ByVal resourceData As LongPtr) As LongPtr
+    Private Declare PtrSafe Function SizeofResource Lib "kernel32" (ByVal module As LongPtr, ByVal resource As LongPtr) As Long
     Private Declare PtrSafe Function lstrlenW Lib "kernel32" (ByVal text As LongPtr) As Long
     Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
 
@@ -55,6 +59,28 @@ Module ProgramResources
     Private Function NoteLanguage(ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal parameter As LongPtr) As Long
         mFound.Add CLng(language) & "|" & mCurrentName
         Return 1
+    End Function
+
+    ' The bytes of one numbered resource of a program file. byteCount is 0
+    ' when the file has no such resource; the array then has one element.
+    Public Function ReadResource(ByVal programPath As String, ByVal resourceType As Long, ByVal resourceName As Long, ByRef byteCount As Long) As Byte()
+        Dim bytes() As Byte
+        ReDim bytes(0 To 0)
+        byteCount = 0
+        Dim module As LongPtr = LoadLibraryExW(StrPtr(programPath), 0, LoadAsDataFile)
+        If module = 0 Then Return bytes
+        Dim resource As LongPtr = FindResourceW(module, resourceName, resourceType)
+        If resource <> 0 Then
+            Dim size As Long = SizeofResource(module, resource)
+            Dim address As LongPtr = LockResource(LoadResource(module, resource))
+            If size > 0 And address <> 0 Then
+                ReDim bytes(0 To size - 1)
+                CopyMemory VarPtr(bytes(0)), address, size
+                byteCount = size
+            End If
+        End If
+        FreeLibrary module
+        Return bytes
     End Function
 
     ' Takes the listed resources out, in a resource update that is under way.

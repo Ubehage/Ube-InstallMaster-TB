@@ -373,6 +373,14 @@ Verified: `tools\test-registration.ps1` 10 of 10, for real and without administr
 
 **2026-12-01 · Run in Studio and administrator rights.** The owner pressed Run on the services test in a Studio without the rights and got a clumsy message. `ActionsServices.OpenManager` now says plainly that changing a service needs administrator rights, and Studio asks before a real run of a script that has lines needing the rights when Studio itself lacks them (`ScriptCompiler.HasLinesNeedingRights`), pointing to Compile, Simulate and Walk. The question was captured from Studio.
 
+**2026-12-01 · Clean machine, and the slow uninstaller.** The owner ran the programs in a new clean Windows 11 guest: Studio starts, the demo and the Standard installer template install and uninstall, under an administrator's account and under a standard user's (where Windows asks for an administrator's password, as it should). "It runs, and all is working." One complaint: after the twinBASIC notice closed, the uninstaller did nothing visible for up to five seconds before its question.
+
+Measured here: every start of a program built with the twinBASIC Community Edition takes about five seconds before its first line runs, with or without a window, `/S` included (bare `UbeSetup.exe /S`: 5 to 6 s; the console runner printing its usage: 5 s). The uninstaller started itself up to three times: once as launched, once more for administrator rights, once more as a copy in the temporary directory. Silent uninstall of a one-file installation took 15.8 s.
+
+Changed: the uninstaller no longer copies itself. `RunUninstall` takes the running program's path, leaves that file and the directories it keeps from being empty, and `AfterExitCommand` gives the command that removes them once the program has ended. And an installer that asks for administrator rights now says so in its manifest (`SetupPackage.ElevatedManifest` changes `asInvoker` to `requireAdministrator`), so Windows asks before the program starts instead of the program starting itself again; its uninstaller inherits the manifest. Each of the two saves one start.
+
+Verified: the same silent uninstall now takes 5.1 s, removes its own file and the application directory, and leaves no copy in the temporary directory; the uninstall suite passes; the package suite reads `requireAdministrator` from an installer that asks and `asInvoker` from two that do not. Not verified: an installer with the new manifest actually started (it opens the consent prompt), and its uninstaller from Installed apps; the owner is asked to repeat the template test in the guest. What remains is one start, five seconds, which is twinBASIC's notice; a twinBASIC licence removes it.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

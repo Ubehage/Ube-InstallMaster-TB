@@ -9,21 +9,17 @@ Module SetupMain
     '   Setup.exe /U "<log>"   removes the installation recorded in an install log
     '                          (add /S to remove it without asking)
     '
-    ' The process exit code is the script's exit code. For /U it is 0, because
-    ' the removal itself runs in a copy of this program; see UninstallFrom.
+    ' The process exit code is the script's exit code. For /U it is 0 when the
+    ' installation was removed, 1 when the user declined, 2 when the log could
+    ' not be used.
     '
-    ' An installer whose script needs administrator rights, and an uninstaller
-    ' whose log says the installation needed them, start themselves again
-    ' through the Windows consent prompt. Others never ask.
-
-    Private Const Synchronize As Long = &H100000
-    Private Const ParentExitTimeout As Long = 30000
+    ' An installer that asks for administrator rights carries a manifest that
+    ' makes Windows ask before it starts, and its uninstaller is a copy with
+    ' the same manifest. Should either find itself running without the rights
+    ' all the same (an uninstaller written by a test run in Studio, say), it
+    ' starts itself again through the Windows consent prompt. Others never ask.
 
     Private Declare PtrSafe Sub ExitProcess Lib "kernel32" (ByVal exitCode As Long)
-    Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
-    Private Declare PtrSafe Function OpenProcess Lib "kernel32" (ByVal access As Long, ByVal inherit As Long, ByVal processId As Long) As LongPtr
-    Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" (ByVal handle As LongPtr, ByVal milliseconds As Long) As Long
-    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
 
     Public Sub Main()
         Dim exitCode As Long = 2
@@ -62,40 +58,18 @@ Module SetupMain
         ExitProcess exitCode
     End Sub
 
-    ' Windows cannot delete a program that is running, and the uninstaller is
-    ' one of the files to remove. So the uninstaller copies itself to the
-    ' temporary directory and starts the copy with /T and its own process
-    ' number. The copy waits for the uninstaller to end, does the removal,
-    ' and then has a command prompt delete it a moment after it ends.
+    ' Removes an installation. The uninstaller is one of the files to
+    ' remove, and Windows cannot delete a program that is running, so its
+    ' own file and directory are left to a command that runs a moment after
+    ' it has ended. (It used to copy itself to the temporary directory and
+    ' start the copy; that cost a second start of the program.)
     Private Function UninstallFrom(ByVal logPath As String) As Long
-        Dim silentSwitch As String
-        If HasSwitch("/S") Then silentSwitch = " /S"
-
-        If Not HasSwitch("/T") Then
-            If InstallLogNeedsAdministrator(logPath) And Not IsElevated() Then Return ElevatedRun("Uninstall")
-            Dim copyPath As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeUninstall" & Hex$(CLng(Timer * 100)) & ".exe"
-            FileCopy ProgramPath(), copyPath
-            Shell """" & copyPath & """ /U """ & logPath & """" & silentSwitch & " /T " & GetCurrentProcessId(), vbNormalFocus
-            Return 0
-        End If
-
-        WaitForProcessToEnd CLng(Val(SwitchValue("/T")))
-
-        Dim exitCode As Long = RunUninstall(logPath, NewHost())
-        Shell Environ$("ComSpec") & " /c ping -n 3 127.0.0.1 >nul & del /f /q """ & ProgramPath() & """", vbHide
+        If InstallLogNeedsAdministrator(logPath) And Not IsElevated() Then Return ElevatedRun("Uninstall")
+        Dim exitCode As Long = RunUninstall(logPath, NewHost(), ProgramPath())
+        Dim finish As String = AfterExitCommand()
+        If Len(finish) > 0 Then Shell finish, vbHide
         Return exitCode
     End Function
-
-    ' A file of a running program cannot be deleted, so the uninstaller must
-    ' be gone before its file is removed. A process that has already ended
-    ' cannot be opened, which is just as good.
-    Private Sub WaitForProcessToEnd(ByVal processId As Long)
-        If processId = 0 Then Exit Sub
-        Dim process As LongPtr = OpenProcess(Synchronize, 0, processId)
-        If process = 0 Then Exit Sub
-        WaitForSingleObject process, ParentExitTimeout
-        CloseHandle process
-    End Sub
 
     ' Runs this program again with administrator rights and returns its exit
     ' code, or explains that it cannot go on without them.

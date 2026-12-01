@@ -8,6 +8,13 @@ Module Uninstaller
     ' Set while removing, when a file in use was left for the next restart.
     Private mRestartNeeded As Boolean
 
+    ' The uninstaller cannot delete its own file while it runs, nor the
+    ' directories that file keeps from being empty. They are left for a
+    ' command that runs once the uninstaller has ended; see AfterExitCommand.
+    Private mOwnFile As String              ' the running uninstaller; "" when something else does the removing
+    Private mOwnFileLeft As Boolean
+    Private mLeftDirectories As Collection
+
     Private Declare PtrSafe Function WritePrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal value As LongPtr, ByVal fileName As LongPtr) As Long
 
     ' How a file's time is written in the log and compared at uninstall.
@@ -27,8 +34,12 @@ Module Uninstaller
 
     ' Asks for confirmation, removes what the log records, and reports the
     ' result. Returns 0 when the installation was removed, 1 when the user
-    ' declined, 2 when the log could not be used.
-    Public Function RunUninstall(ByVal logPath As String, ByVal host As ISetupHost) As Long
+    ' declined, 2 when the log could not be used. 'ownFile' is the running
+    ' program when it is the uninstaller that the log itself recorded.
+    Public Function RunUninstall(ByVal logPath As String, ByVal host As ISetupHost, Optional ByVal ownFile As String = "") As Long
+        mOwnFile = ownFile
+        mOwnFileLeft = False
+        Set mLeftDirectories = New Collection
         Dim lines() As String
         On Error GoTo BadLog
         If Not FileExists(logPath) Then Err.Raise vbObjectError + 1110, "Uninstall", "The install log '" & logPath & "' does not exist. The program may have been removed already."
@@ -74,6 +85,22 @@ Module Uninstaller
         Return 2
     End Function
 
+    ' The command that finishes the removal after the uninstaller has
+    ' ended: it deletes the uninstaller's file and then the directories
+    ' that file kept from being empty. A directory that still holds
+    ' something of the user's stays. "" when nothing was left.
+    Public Function AfterExitCommand() As String
+        If Not mOwnFileLeft Then Return ""
+        ' The wait lets this program end; the change of directory keeps
+        ' the command prompt itself out of the directories it removes.
+        Dim command As String = Environ$("ComSpec") & " /c cd /d ""%TEMP%"" & ping -n 3 127.0.0.1 >nul & del /f /q """ & mOwnFile & """"
+        Dim directory As Variant
+        For Each directory In mLeftDirectories
+            command = command & " & rd """ & CStr(directory) & """"
+        Next
+        Return command
+    End Function
+
     ' The last Title record, or a general name when the log has none.
     Private Function LogTitle(ByRef lines() As String) As String
         Dim index As Long
@@ -98,7 +125,13 @@ Module Uninstaller
             Case "Dir"
                 ' RmDir fails for a directory that is not empty, which keeps
                 ' anything the user put there.
-                If UBound(fields) >= 1 Then RmDir fields(1)
+                If UBound(fields) >= 1 Then
+                    On Error Resume Next
+                    RmDir fields(1)
+                    ' It may only be the uninstaller's own file that is in the way.
+                    If Err.Number <> 0 And mOwnFileLeft Then mLeftDirectories.Add fields(1)
+                    On Error GoTo Skip
+                End If
             Case "RegValue"
                 If UBound(fields) >= 3 Then DeleteRegistryValue fields(1), fields(2), fields(3)
             Case "RegKey"
@@ -124,6 +157,10 @@ Module Uninstaller
     ' rule is Keep was never meant to go, and is not reported.
     Private Sub RemoveFile(ByVal path As String, ByVal sizeText As String, ByVal timeText As String, ByVal uninstallRule As String, ByVal kept As Collection)
         If Not FileExists(path) Then Exit Sub
+        If Len(mOwnFile) > 0 And StrComp(path, mOwnFile, vbTextCompare) = 0 Then
+            mOwnFileLeft = True
+            Exit Sub
+        End If
         Select Case LCase$(uninstallRule)
             Case "keep"
                 Exit Sub
