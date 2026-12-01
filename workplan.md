@@ -20,7 +20,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
-| A-04 · Remaining everyday actions | In progress: 12 done, see the task |
+| A-04 · Remaining everyday actions | In progress: 13 done, see the task |
 | D-01 · Dialog model and Setup's renderer | Done |
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
@@ -104,9 +104,9 @@ Wise records each change in `Install.log` and ships `Unwise.exe`, which reads th
 
 From [the Wise inventory](docs/wise-action-inventory.md): Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Radio Button Dialog, Prompt for Filename, Check Disk Space, Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Check In-use File, Reboot System, Add Directory to Path, Call DLL Function. Each needs a catalog entry, a handler, a section in the script format document, and a test script. `Edit Registry` and `Edit INI File` should accept a list of edits in one line, as in Wise.
 
-Done (2026-12-01): Call DLL Function, Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
+Done (2026-12-01): Check Configuration, Call DLL Function, Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
 
-Still to do: Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service. The owner will test these when there is time, since they need administrator rights. Lists of edits in `Edit Registry` and `Edit INI File` are not wanted: the owner chose one edit per line. Radio Button Dialog is covered by Custom Dialog.
+Still to do: Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service. The owner will test these when there is time, since they need administrator rights. Lists of edits in `Edit Registry` and `Edit INI File` are not wanted: the owner chose one edit per line. Radio Button Dialog is covered by Custom Dialog.
 
 16-bit, Windows 9x, floppy, BDE, and WinCE actions are not carried over.
 
@@ -303,6 +303,10 @@ Verified: `tools\test-package.ps1` starts the packaged installer with a quoted v
 **2026-12-01 · P-01, large payloads.** Measured first, with random files. As resources: one file of 900 MB and two of 700 MB built and installed, with peak memory near twice the payload (2.8 GB for 1.4 GB of files); three of 700 MB ended the build with an access violation and no message; one file of 2.1 GB was refused. Chosen: the files now follow the program image as a streamed payload (`SetupPackage`; format in `docs/design.md`), written and read in 4 MB blocks through the new `BinaryFile`. The script and the administrator flag stay resources. `WriteBareStub` copies the program image alone and clears the header's pointer to a signature. Three places that read a file's size with `FileLen` now use `FileSizeOf`, which is right above 2 GB.
 
 Verified, after the change: 900 MB, 3 x 700 MB, one file of 2.1 GB and one of 3.9 GB all build and install byte for byte with a peak of about 50 MB on both sides (3.9 GB: 94 s to build, 7 s to install). 4.5 GB of files is refused by the build with exit code 2; the text of its message was not read. A packaged installer signed with a throwaway self-signed certificate (made in the owner's personal store for the test and deleted again) still installed its files, and the signature still read afterwards. The package and uninstall suites pass, and the package suite's large file now spans three blocks. Not verified: an uninstaller written by a signed installer; a file above 4 GB installed with Copy Local File(s); progress shown while one very large file is unpacked (the bar moves per file, not within one).
+
+**2026-12-01 · Check Configuration.** In `ActionsInformation`, shaped like Check If File/Dir Exists: a requirement, whether the test holds when it is met or not met, and what to do then. Requirements: administrator rights, a Windows version, Windows Server, memory, screen width and height. Compile asks for a value where the requirement compares.
+
+Verified: `tests\configuration.uis` (version comparison both ways, a block that runs and one that does not, a message, an abort with exit code 1); the properties dialog was captured from Studio. Not verified: Administrator Rights with the rights, and Windows Server on a server; both are only run for an answer of Yes or No.
 
 Where the owner's input is needed before going on:
 

@@ -276,6 +276,18 @@ Module ActionCatalog
         action.AddField "Title", "Message title", fkText
         action.AddField "Text", "Message text", fkMultiLine
 
+        Set action = Define("Check Configuration", Category, "Check Configuration: {Requirement} {Value} {Test}", "Tests the computer against a requirement. When the test holds it starts a block, shows a message, aborts, or only stores the result: Yes when the test holds, No when not.")
+        action.BlockField = "Action"
+        action.BlockValue = "Start Block"
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Requirement", "Requirement", fkChoice, , ConfigurationRequirements
+        action.AddField "Value", "Version, megabytes or pixels", fkText
+        action.AddField "Test", "The test holds when it", fkChoice, "Is Not Met", "Is Met|Is Not Met"
+        action.AddField "Variable", "Variable for the result", fkVariable
+        action.AddField "Action", "When the test holds", fkChoice, "Start Block", "Start Block|Display Message|Abort Installation|Continue"
+        action.AddField "Title", "Message title", fkText
+        action.AddField "Text", "Message text", fkMultiLine
+
         Set action = Define("Check In-use File", Category, "Check In-use File {Path} into {Variable}", "Tests whether a file is open in another program, or is a program that is running. Stores In Use, Available or Missing.")
         action.AddField "Path", "File", fkPath, , , True
         action.AddField "Variable", "Variable for the result", fkVariable, , , True

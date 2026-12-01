@@ -285,6 +285,8 @@ Class ScriptRunner
             Case "get system information": DoGetSystemInformation Me, item
             Case "check disk space"
                 Return DoCheckDiskSpace(Me, item)
+            Case "check configuration"
+                Return DoCheckConfiguration(Me, item)
             Case "check in-use file": DoCheckInUseFile Me, item
             Case "search for file": DoSearchForFile Me, item
             Case "find file in path": DoFindFileInPath Me, item
