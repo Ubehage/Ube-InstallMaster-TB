@@ -19,12 +19,18 @@ Class SilentHost
 
     ' No dialog is shown: its inputs keep their starting values, and its
     ' result is that of its default button.
-    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean) As String
         StoreStartingValues dialog, variables
         Dim button As ScriptItem = StandInButton(dialog, variables, False)
         If button Is Nothing Then Return "Close"
         Return ButtonResult(button, variables)
     End Function
+
+    Private Sub ISetupHost_EndWizard()
+    End Sub
+
+    Private Sub ISetupHost_ShowFileProgress(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
+    End Sub
 
     Private Sub ISetupHost_ShowProgress(ByVal text As String)
     End Sub

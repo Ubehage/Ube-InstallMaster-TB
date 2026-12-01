@@ -15,7 +15,10 @@ Class DialogForm
     ' inside it one group: twinBASIC groups them by container, but a visible
     ' Frame would cover the Labels and hide the controls placed in it.
 
+    Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
+
     Private mDialog As ScriptItem
+    Private mWaiting As Boolean         ' True while a wizard page waits for a button
     Private mVariables As ScriptVariables
     Private mCanGoBack As Boolean
     Private mResult As String
@@ -40,16 +43,72 @@ Class DialogForm
     ' The inputs are stored in the variables unless the dialog was cancelled.
     ' canGoBack enables Back buttons; it is True only inside a wizard, after
     ' its first page.
-    Public Function ShowDialogItem(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+    '
+    ' With keepOpen the dialog is a wizard page: the window is not closed
+    ' when a button is pressed, so that the next page can replace this one
+    ' in the same window. CloseWindow closes it when the wizard ends.
+    Public Function ShowDialogItem(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, Optional ByVal keepOpen As Boolean = False) As String
         Set mDialog = dialog
         Set mVariables = variables
         mCanGoBack = canGoBack
         mResult = "Cancel"
+        ClearPage
         Build
-        Me.Show vbModal
+        If keepOpen Then
+            ' A window that must stay open cannot be shown modally, since
+            ' that only returns when it is hidden. Wait for a button instead.
+            Me.Enabled = True
+            If Not Me.Visible Then Me.Show vbModeless
+            mWaiting = True
+            Do While mWaiting
+                DoEvents
+                Sleep 10
+            Loop
+            Me.Enabled = False      ' until the next page is shown
+        Else
+            Me.Show vbModal
+        End If
         ShowDialogItem = mResult
-        Unload Me
+        If Not keepOpen Then Unload Me
     End Function
+
+    ' Closes the window of a wizard.
+    Public Sub CloseWindow()
+        mWaiting = False
+        Unload Me
+    End Sub
+
+    ' Removes the controls of the page shown before, leaving the templates.
+    Private Sub ClearPage()
+        Dim index As Long
+        On Error Resume Next
+        For index = mLabels - 1 To 1 Step -1: Unload PageLabel(index): Next
+        For index = mTexts - 1 To 1 Step -1: Unload PageText(index): Next
+        For index = mMemos - 1 To 1 Step -1: Unload PageMemo(index): Next
+        For index = mChecks - 1 To 1 Step -1: Unload PageCheck(index): Next
+        For index = mOptions - 1 To 1 Step -1: Unload PageOption(index): Next
+        For index = mCombos - 1 To 1 Step -1: Unload PageCombo(index): Next
+        For index = mButtons - 1 To 1 Step -1: Unload PageButton(index): Next
+        For index = mFrames - 1 To 1 Step -1: Unload PageFrame(index): Next
+        On Error GoTo 0
+        mLabels = 0: mTexts = 0: mMemos = 0: mChecks = 0
+        mOptions = 0: mCombos = 0: mButtons = 0: mFrames = 0
+
+        PageLabel(0).Visible = False
+        PageText(0).Visible = False
+        PageText(0).PasswordChar = ""
+        PageMemo(0).Visible = False
+        PageCheck(0).Visible = False
+        PageOption(0).Visible = False
+        PageOption(0).Value = False
+        Set PageOption(0).Container = Me
+        PageCombo(0).Visible = False
+        PageButton(0).Visible = False
+        PageButton(0).Enabled = True
+        PageButton(0).Default = False
+        PageButton(0).Cancel = False
+        Me.Cls
+    End Sub
 
     ' ------------------------------------------------------------ building
 
@@ -70,6 +129,16 @@ Class DialogForm
         Next
         For Each part In mDialog.Controls
             If Not IsControl(part, "Group Box") AndAlso ControlShown(part, mVariables) Then AddPart part
+        Next
+
+        ' Radio Buttons are selected last, when all of them exist and are in
+        ' their groups: creating a Radio Button, and selecting one, both
+        ' clear the selection of the others in its group.
+        Dim position As Long
+        For position = 1 To mParts.Count
+            If IsControl(mParts(position), "Radio Button") Then
+                If StrComp(StartingValue(mParts(position), mVariables), "Yes", vbTextCompare) = 0 Then mWindows(position).Value = True
+            End If
         Next
 
         ' Tab from control to control in the order the author listed them.
@@ -93,7 +162,6 @@ Class DialogForm
     Private Sub AddPart(ByVal part As ScriptItem)
         Dim window As Control
         Dim text As String = mVariables.Expand(ControlValue(part, "Text"))
-        Dim start As String
 
         Select Case LCase$(part.Action)
             Case "label"
@@ -133,12 +201,6 @@ Class DialogForm
 
         PlaceInside window, part
         window.Visible = Not IsControl(part, "Group Box")
-        ' A Radio Button is selected only after it is inside its Group Box:
-        ' selecting it clears the others of the group it is in at that time.
-        If IsControl(part, "Radio Button") Then
-            start = StartingValue(part, mVariables)
-            If StrComp(start, "Yes", vbTextCompare) = 0 Then PageOption(mOptions - 1).Value = True
-        End If
         mParts.Add part
         mWindows.Add window
     End Sub
@@ -300,7 +362,11 @@ Class DialogForm
 
     Private Sub CloseWith(ByVal result As String)
         mResult = result
-        Me.Hide
+        If mWaiting Then
+            mWaiting = False
+        Else
+            Me.Hide
+        End If
     End Sub
 
     ' The dialog control that a form control was made for.

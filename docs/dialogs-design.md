@@ -160,7 +160,7 @@ New in Studio offers a blank script or a template. Templates are ordinary `.uis`
 
 1. **The dialog model and Setup's renderer.** The file format, the control types, `Custom Dialog` shown on its own, checks, and the console tests. *Done, 2026-12-01.* `tests/dialog.uis` is an example with every control.
 2. **The designer** in Studio. *Done, 2026-12-01.* `DesignerForm` in `src/Studio`. What it does not have yet: undo inside the designer (Cancel discards everything), selecting several controls at once, alignment commands, and scrolling for a dialog larger than the surface (about 700 by 590 pixels).
-3. **Wizards and the progress bar.**
+3. **Wizards and the progress bar.** *Done, 2026-12-01.* The progress window is separate from the wizard window, and its bar shows the files of the line being carried out, not of the whole script.
 4. **Pictures and templates.**
 
 Each step ends with the README updated and a push.

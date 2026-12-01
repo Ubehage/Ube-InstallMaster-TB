@@ -20,10 +20,20 @@ Class ISetupHost
 
     ' Shows a Custom Dialog and returns the result of the button that closed
     ' it. The host stores the dialog's inputs in the variables, unless the
-    ' dialog is cancelled. DialogControls holds the rules. canGoBack is True
-    ' inside a wizard after its first page.
-    Public Function ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
+    ' dialog is cancelled. DialogControls holds the rules. Inside a wizard,
+    ' keepOpen is True: the window stays for the next page until EndWizard,
+    ' and canGoBack is True after the first page.
+    Public Function ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean) As String
     End Function
+
+    ' Closes the window that a wizard's pages were shown in.
+    Public Sub EndWizard()
+    End Sub
+
+    ' Shows how far a file action has come: 'done' of 'total' files, the
+    ' latest being 'fileName'.
+    Public Sub ShowFileProgress(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
+    End Sub
 
     ' Shows a line of status text. Empty text hides it.
     Public Sub ShowProgress(ByVal text As String)

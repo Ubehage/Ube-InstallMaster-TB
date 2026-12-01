@@ -22,11 +22,24 @@ Class ScriptRunner
 
     Private mStopped As Boolean
     Private mLabels As Collection       ' the line of each Label, by upper-case name
-    Private mJumpLine As Long           ' set by Jump To: the Label line to continue after
+    Private mJumpLine As Long           ' set by a line to say which line runs next, when it is not the one below
+    Private mLayout As ScriptLayout
+
+    ' A wizard is the block of a Wizard Loop line. While the script is
+    ' inside one, mWizardLine and mWizardEnd are its first and last line and
+    ' mPages holds the lines of the dialogs shown so far, for Back.
+    Private mWizardLine As Long
+    Private mWizardEnd As Long
+    Private mWizardExitCode As Long
+    Private mPages As Collection
+
+    ' The progress bar of the file actions. Set Progress Bar switches it.
+    Public ProgressBar As Boolean
 
     Private Sub Class_Initialize()
         Set Variables = New ScriptVariables
         Set Log = New InstallLog
+        ProgressBar = True
     End Sub
 
     ' Runs the script and returns the exit code: the code given to Exit
@@ -42,11 +55,15 @@ Class ScriptRunner
 
         mStopped = False
         ExitCode = 0
+        Set mLayout = layout
+        mWizardLine = 0
         FindLabels script
         If Mode = rmSimulate Then BeginSandbox
         Dim line As Long = 1
         Do While line <= script.Count And Not mStopped
             LineNumber = line
+            ' A jump can take the script out of a wizard.
+            If mWizardLine > 0 And (line < mWizardLine Or line > mWizardEnd) Then LeaveWizard
             If Not Stepper Is Nothing Then
                 Stepper.BeforeLine Me
                 If mStopped Then Exit Do
@@ -62,6 +79,7 @@ Class ScriptRunner
                     ' Reached by running off the end of the branch above it.
                     line = layout.BlockEnd(line) + 1
                 Case brClose
+                    If mWizardLine > 0 And line = mWizardEnd Then LeaveWizard
                     If layout.Role(layout.Opener(line)) = brLoop Then
                         line = layout.Opener(line)
                     Else
@@ -76,6 +94,7 @@ Class ScriptRunner
                     If mJumpLine > 0 Then line = mJumpLine Else line = line + 1
             End Select
         Loop
+        LeaveWizard
         EndSandbox
         Return ExitCode
     End Function
@@ -98,6 +117,54 @@ Class ScriptRunner
         Host.Note LineNumber, "Simulated: " & DescribeItem(item)
         Return True
     End Function
+
+    ' ------------------------------------------------------------ wizards
+
+    Private Sub EnterWizard(ByVal item As ScriptItem)
+        mWizardLine = LineNumber
+        mWizardEnd = mLayout.BlockEnd(LineNumber)
+        mWizardExitCode = CLng(ToNumber(Arg(item, "Exit Code")))
+        Set mPages = New Collection
+    End Sub
+
+    Private Sub LeaveWizard()
+        If mWizardLine = 0 Then Exit Sub
+        mWizardLine = 0
+        Host.EndWizard
+    End Sub
+
+    ' Shows a dialog the author designed and stores the result of the button
+    ' that closed it. Inside a wizard the dialog is a page: Back returns to
+    ' the page shown before it, whatever lines lie between the two, and
+    ' Cancel ends the installation once the user confirms.
+    Private Sub ShowCustomDialog(ByVal item As ScriptItem)
+        Dim isPage As Boolean = mWizardLine > 0
+        Dim canGoBack As Boolean
+        If isPage Then canGoBack = mPages.Count > 0
+
+        Dim result As String = Host.ShowDialog(item, Variables, canGoBack, isPage)
+        Dim resultVariable As String = VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then Variables.SetValue resultVariable, result
+        If Not isPage Then Exit Sub
+
+        Select Case result
+            Case "Back"
+                If canGoBack Then
+                    mJumpLine = mPages(mPages.Count)
+                    mPages.Remove mPages.Count
+                Else
+                    mJumpLine = LineNumber
+                End If
+            Case "Cancel"
+                If Host.ShowMessage(Arg(item, "Title"), "Do you want to cancel the installation?", "Question", "Yes/No") = "Yes" Then
+                    StopScript mWizardExitCode
+                Else
+                    mJumpLine = LineNumber      ' show the page again
+                End If
+            Case Else
+                mPages.Add LineNumber
+        End Select
+    End Sub
 
     Private Sub FindLabels(ByVal script As InstallScript)
         Set mLabels = New Collection
@@ -215,7 +282,9 @@ Class ScriptRunner
 
             Case "display message"
                 Return DoDisplayMessage(Me, item)
-            Case "custom dialog": DoCustomDialog Me, item
+            Case "custom dialog": ShowCustomDialog item
+            Case "wizard loop": EnterWizard item
+            Case "set progress bar": ProgressBar = (StrComp(ItemValue(item, "State"), "On", vbTextCompare) = 0)
             Case "prompt for text": DoPromptForText Me, item
             Case "browse for directory": DoBrowseForDirectory Me, item
             Case "display progress message": DoDisplayProgressMessage Me, item

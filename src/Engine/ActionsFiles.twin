@@ -13,13 +13,18 @@ Module ActionsFiles
         Dim target As String
         ' The source is not expanded: it names files packed when the script
         ' was compiled, not a path on the target machine.
-        For Each entry In runner.Payload.FilesOf(item)
+        Dim files As Collection = runner.Payload.FilesOf(item)
+        Dim done As Long
+        For Each entry In files
             target = EntryDestination(destination, CStr(entry))
+            ShowFileProgress runner, item, done, files.Count, target
             If PrepareDestination(runner, target, replacePolicy) Then
                 runner.Payload.ExtractTo EntryToken(CStr(entry)), DiskPath(target)
                 runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
             End If
+            done = done + 1
         Next
+        ShowFileProgress runner, item, done, files.Count, ""
     End Sub
 
     ' Copies files that are already on the target machine. Source and
@@ -40,13 +45,26 @@ Module ActionsFiles
 
         Dim entry As Variant
         Dim target As String
-        For Each entry In ExpandSource("", readFrom, ItemFlag(item, "Include Subdirectories"))
+        Dim files As Collection = ExpandSource("", readFrom, ItemFlag(item, "Include Subdirectories"))
+        Dim done As Long
+        For Each entry In files
             target = EntryDestination(destination, CStr(entry))
+            ShowFileProgress runner, item, done, files.Count, target
             If PrepareDestination(runner, target, replacePolicy) Then
                 FileCopy EntryToken(CStr(entry)), DiskPath(target)
                 runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
             End If
+            done = done + 1
         Next
+        ShowFileProgress runner, item, done, files.Count, ""
+    End Sub
+
+    ' Reports how far a file action has come, unless the progress bar is off
+    ' for the script or for this line.
+    Private Sub ShowFileProgress(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal done As Long, ByVal total As Long, ByVal fileName As String)
+        If Not runner.ProgressBar Then Exit Sub
+        If StrComp(ItemValue(item, "Progress Bar"), "Off", vbTextCompare) = 0 Then Exit Sub
+        runner.Host.ShowFileProgress done, total, fileName
     End Sub
 
     Public Sub DoCreateDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)

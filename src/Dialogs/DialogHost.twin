@@ -47,17 +47,23 @@ Class DialogHost
         Return BrowseForFolder(prompt, path)
     End Function
 
-    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean) As String
-        Return DialogForm.ShowDialogItem(dialog, variables, canGoBack)
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean) As String
+        Return DialogForm.ShowDialogItem(dialog, variables, canGoBack, keepOpen)
     End Function
+
+    Private Sub ISetupHost_EndWizard()
+        DialogForm.CloseWindow
+    End Sub
+
+    Private Sub ISetupHost_ShowFileProgress(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
+        ProgressForm.ShowFiles done, total, fileName
+    End Sub
 
     Private Sub ISetupHost_ShowProgress(ByVal text As String)
         If Len(text) = 0 Then
             Unload ProgressForm
         Else
-            ProgressForm.StatusText.Caption = text
-            If Not ProgressForm.Visible Then ProgressForm.Show
-            DoEvents
+            ProgressForm.ShowText text
         End If
     End Sub
 

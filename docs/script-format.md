@@ -138,8 +138,8 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 
 | Action | Fields |
 | --- | --- |
-| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (`Always`, `Never`), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`). Compile stores the files in `Setup.exe`. |
-| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `On Uninstall`. Copies files that are already on the target machine. |
+| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (`Always`, `Never`), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`), `Progress Bar` (`Default`, `Off`). Compile stores the files in `Setup.exe`. |
+| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `On Uninstall`, `Progress Bar`. Copies files that are already on the target machine. |
 | Create Directory | `Path`. Creates missing parent directories. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Rename File/Directory | `Path`, `New Name` |
@@ -214,6 +214,8 @@ Reopening an existing log continues it, so installing over an earlier installati
 | Action | Fields |
 | --- | --- |
 | Display Message | `Title`, `Text` (multi-line), `Icon` (`None`, `Information`, `Warning`, `Question`, `Error`), `Buttons` (`OK`, `Yes/No`, `OK/Cancel`, `Yes/No/Cancel`), `Variable` (optional; receives the button chosen: `OK`, `Yes`, `No`, or `Cancel`), `Start Block` (yes/no). In silent mode the answer is the first button. |
+| Wizard Loop | `Exit Code` (default `1`; the script's exit code when the user cancels). Opens a block, closed by `End Statement`. Each `Custom Dialog` in the block is shown as a page of one window: a Back button returns to the page shown before, Next goes on, and Cancel asks whether to cancel the installation. |
+| Set Progress Bar | `State` (`On`, `Off`). Switches the progress bar of the file actions for the lines that follow. It is on when a script starts. |
 | Custom Dialog | `Name`, `Title`, `Width`, `Height`, `Variable` (optional; receives the result of the button that closed the dialog), and the dialog's controls. See [dialogs-design.md](dialogs-design.md) for the controls, their properties, and how they are stored. |
 | Prompt for Text | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Browse for Directory | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |

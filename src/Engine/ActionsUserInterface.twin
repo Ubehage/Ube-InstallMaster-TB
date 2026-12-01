@@ -11,14 +11,6 @@ Module ActionsUserInterface
         Return answer = "Yes" Or answer = "OK"
     End Function
 
-    ' Shows a dialog the author designed and stores the result of the button
-    ' that closed it.
-    Public Sub DoCustomDialog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        Dim result As String = runner.Host.ShowDialog(item, runner.Variables, False)
-        Dim resultVariable As String = runner.VariableName(item, "Variable")
-        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, result
-    End Sub
-
     Public Sub DoPromptForText(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim value As String = runner.Arg(item, "Default")
         If runner.Host.PromptText(runner.Arg(item, "Title"), runner.ArgLines(item, "Description"), value) Then

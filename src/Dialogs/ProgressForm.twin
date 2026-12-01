@@ -1,5 +1,31 @@
 [FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000102")]
 [PredeclaredId]
 Class ProgressForm
-    ' Shows the status text set by Display Progress Message.
+    ' The progress window: the text set by Display Progress Message, and
+    ' while files are installed or copied, a bar and the file being written.
+
+    Private Const BarColor As Long = &HD47800
+    Private Const TrackColor As Long = &HE1E1E1
+
+    Public Sub ShowText(ByVal text As String)
+        StatusText.Caption = text
+        Appear
+    End Sub
+
+    ' 'done' of 'total' files are written; fileName is the latest.
+    Public Sub ShowFiles(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
+        DetailText.Caption = fileName
+        Bar.AutoRedraw = True
+        Bar.ScaleMode = vbPixels
+        Bar.Cls
+        Bar.Line (0, 0)-(Bar.ScaleWidth, Bar.ScaleHeight), TrackColor, BF
+        If total > 0 Then Bar.Line (0, 0)-(Bar.ScaleWidth * done \ total, Bar.ScaleHeight), BarColor, BF
+        Bar.Visible = True
+        Appear
+    End Sub
+
+    Private Sub Appear()
+        If Not Me.Visible Then Me.Show
+        DoEvents
+    End Sub
 End Class

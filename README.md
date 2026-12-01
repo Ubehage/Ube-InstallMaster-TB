@@ -10,7 +10,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is an early preview. The core works from end to end: you can write a script in Studio, compile it, and run the resulting installer. It is not ready for shipping real products yet.
 
-- Custom dialogs work, but wizards do not yet. You can design a window of your own in Studio's dialog designer and Setup shows it. Several dialogs in one window with Back and Next, a progress bar, and ready-made templates are the next steps.
+- Dialogs and wizards work, but there are no ready-made templates yet, so every page is designed from an empty window. Pictures in dialogs are not built either.
 - It has only been run on the development machine, not on clean Windows installations.
 - The script format and the actions may still change.
 
@@ -32,7 +32,9 @@ End
 
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently.
 
-**Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name.
+**Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
+
+**A progress bar** appears by itself while files are installed. It can be switched off for a whole script or for single lines.
 
 **Test runs** come in two kinds, besides running a script for real. *Simulate* carries out every action but sends all changes to a sandbox that is deleted afterwards, so you see what the installer would do without installing anything. *Walk through* skips everything that changes the computer, so you can check messages and branching in seconds.
 
@@ -60,7 +62,7 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 | Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees; Create Directory, Delete File(s), Rename File/Directory, Edit INI File |
 | System | Edit Registry, Create Shortcut, Execute Program, Require Administrator |
 | Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
-| User interface | Custom Dialog, Display Message, Prompt for Text, Browse for Directory, Display Progress Message |
+| User interface | Custom Dialog, Wizard Loop, Set Progress Bar, Display Message, Prompt for Text, Browse for Directory, Display Progress Message |
 
 [docs/script-format.md](docs/script-format.md) describes every action and its fields, and the `.uis` script file, which is plain text.
 
@@ -104,7 +106,7 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- Wizards with Back and Next, a progress bar while files install, and templates to start from.
+- Pictures in dialogs, and templates to start a script from.
 - More actions: services, fonts, text file editing, system information, and others.
 
 ## Licence

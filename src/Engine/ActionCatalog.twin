@@ -265,6 +265,7 @@ Module ActionCatalog
         action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
         action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
         action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
+        action.AddField "Progress Bar", "Progress bar", fkChoice, "Default", "Default|Off"
 
         Set action = Define("Copy Local File(s)", Category, "Copy Local File(s) {Source} to {Destination}", "Copies files that are already on the target machine. For one file, the destination is the new file. With * or ? in the source name, the destination is the directory that receives the matching files.")
         action.AddField "Source", "Source file or pattern", fkPath, , , True
@@ -272,6 +273,7 @@ Module ActionCatalog
         action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
         action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
         action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
+        action.AddField "Progress Bar", "Progress bar", fkChoice, "Default", "Default|Off"
 
         Set action = Define("Create Directory", Category, "Create Directory {Path}", "Creates a directory and any missing parent directories.")
         action.AddField "Path", "Directory", fkPath, , , True
@@ -358,6 +360,12 @@ Module ActionCatalog
         action.AddField "Buttons", "Buttons", fkChoice, "OK", MessageButtons
         action.AddField "Variable", "Variable for the answer", fkVariable
         action.AddField "Start Block", "Start a block that runs for Yes or OK", fkFlag
+
+        Set action = Define("Wizard Loop", Category, "Wizard Loop", "Opens a wizard: the Custom Dialogs up to the matching End are shown as pages of one window. A Back button returns to the page before, a Next button goes on, and Cancel ends the installation.", brOpen)
+        action.AddField "Exit Code", "Exit code when the user cancels", fkText, "1"
+
+        Set action = Define("Set Progress Bar", Category, "Set Progress Bar {State}", "Turns the progress bar of the file actions on or off for the lines that follow. It is on when a script starts.")
+        action.AddField "State", "Progress bar", fkChoice, "On", "On|Off"
 
         Set action = Define("Custom Dialog", Category, "Custom Dialog ""{Name}""", "Shows a window you design yourself: text, boxes to fill in, choices, and buttons. Edit the line to open the designer.")
         action.ResultNote = "button into {Variable}"
