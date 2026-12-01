@@ -14,4 +14,4 @@ A build is copied here only after it compiles without errors and passes the proj
 
 The programs are free to use and share under the MIT License; see the LICENSE file in the repository.
 
-This is a beta preview. The programs are not code-signed, so Windows may warn before running them, and each shows a short twinBASIC notice at start. See the [main README](../README.md) for what works and what does not.
+This is a beta. The programs are not code-signed, so Windows may warn before running them, and each shows a short twinBASIC notice at start. See the [main README](../README.md) for what works and what does not.
