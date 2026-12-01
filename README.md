@@ -15,6 +15,21 @@ This is version 0.9.0: a beta, close to a release candidate. Everything a typica
 - The programs are not signed, so Windows warns about them when they are downloaded.
 - The script format is settling, but may still change in small ways.
 
+## Change log
+
+### 0.9.0 (1 December 2026)
+
+The first numbered release. Since the first preview:
+
+- **Settings** window: the installer's product name, company, version, copyright and icon; whether it asks for administrator rights; compiler variables.
+- **Dialogs**: pictures (banner, left side, or placed freely); every button stores a value of your choice in a variable of your choice; Browse is a control of its own.
+- **New actions**: Call DLL Function, Check Configuration, Check Disk Space, Check In-use File, Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path, Include Script, Compiler Variable If/Else/End, Halt Compilation.
+- **Files**: rules for replacing an existing file by version or size; files in use are replaced at the next restart or moved aside, and the user is asked about restarting.
+- **Large installers**: up to 4 GB of files, built and installed in about 50 MB of memory.
+- **Command line**: `Setup.exe NAME=value` sets a script variable.
+- Variable names are always shown and saved in capitals.
+- Studio and Setup have their own icons.
+
 ## How it works
 
 **Studio** is the editor. The left side lists the actions. Double-click one, fill in its dialog, and it is inserted into the script on the right as one line:
@@ -118,21 +133,6 @@ In rough order:
 
 - More actions: services, fonts, and registering DLL files.
 - A run on clean Windows installations, and signed programs.
-
-## Change log
-
-### 0.9.0 (1 December 2026)
-
-The first numbered release. Since the first preview:
-
-- **Settings** window: the installer's product name, company, version, copyright and icon; whether it asks for administrator rights; compiler variables.
-- **Dialogs**: pictures (banner, left side, or placed freely); every button stores a value of your choice in a variable of your choice; Browse is a control of its own.
-- **New actions**: Call DLL Function, Check Configuration, Check Disk Space, Check In-use File, Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path, Include Script, Compiler Variable If/Else/End, Halt Compilation.
-- **Files**: rules for replacing an existing file by version or size; files in use are replaced at the next restart or moved aside, and the user is asked about restarting.
-- **Large installers**: up to 4 GB of files, built and installed in about 50 MB of memory.
-- **Command line**: `Setup.exe NAME=value` sets a script variable.
-- Variable names are always shown and saved in capitals.
-- Studio and Setup have their own icons.
 
 ## Licence
 
