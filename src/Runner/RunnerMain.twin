@@ -151,30 +151,4 @@ Module RunnerMain
         PrintLine "  UbeRunner uninstall <Install.log> [--no]"
         Return 2
     End Function
-
-    ' Splits a command line into arguments. Double quotes group words.
-    Private Function SplitCommandLine(ByVal commandLine As String) As Collection
-        Dim arguments As New Collection
-        Dim current As String
-        Dim quoted As Boolean
-        Dim started As Boolean
-        Dim index As Long
-        Dim character As String
-        For index = 1 To Len(commandLine)
-            character = Mid$(commandLine, index, 1)
-            If character = """" Then
-                quoted = Not quoted
-                started = True
-            ElseIf character = " " And Not quoted Then
-                If started Then arguments.Add current
-                current = ""
-                started = False
-            Else
-                current = current & character
-                started = True
-            End If
-        Next
-        If started Then arguments.Add current
-        Return arguments
-    End Function
 End Module

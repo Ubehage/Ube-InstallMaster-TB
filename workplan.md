@@ -28,7 +28,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | D-04 · Dialog pictures and templates | Done |
 | P-01 · Large payloads | Pending |
 | P-02 · Include Script and compiler variables | Pending |
-| P-03 · Command-line variables, clean-VM verification, signing | Pending |
+| P-03 · Command-line variables, clean-VM verification, signing | In progress: command-line variables done |
 
 ## How to build and test
 
@@ -295,6 +295,10 @@ Verified: `tools\test.ps1` passes; `tools\test-package.ps1` has two new checks (
 **2026-12-01 · Call DLL Function.** `ActionsDll` loads the DLL and calls through `DispCallFunc`; `DllArgument` owns the storage of one parameter while the call is made; `DllParameters` reads, describes and checks the `Type|Pass|Length|Value` lines for the runner, the compiler and Studio. A new field kind, `fkParameters`, shows the list as sentences in the properties dialog with an Edit button that opens `ParameterForm` (list, Add, Remove, Move Up, Move Down, and editors for the selected parameter). A test run leaves the call out, like Execute Program.
 
 Verified: `tests\calldll.uis` calls seven functions of kernel32 (numbers in, Unicode and ANSI text in, text handed back in a buffer both ways, a number by pointer, no parameters, a 64-bit result, a null pointer, no result) and ends on a function that does not exist; `tests\invalid.uis` has four badly formed parameters. In Studio the properties dialog and the editor were captured: Add, Move Up, and a change of buffer length that the list followed. Found on the way: giving a list row a new text takes the selection off it, so the editor selects it again. Not verified: typing in the Value box by hand, Remove and Move Down, a DLL of the author's own, and a 32-bit DLL (the message for it is written but was not seen).
+
+**2026-12-01 · Command-line variables (first part of P-03).** `Setup.exe NAME=value` sets a variable before the script starts. `CommandLine` (`src/Engine`) splits the command line, finds switches and defines the variables; Setup's own switch reading moved there and now works on whole arguments, so a value that contains `/S` is no longer taken for the switch. The console runner uses the same splitter.
+
+Verified: `tools\test-package.ps1` starts the packaged installer with a quoted value containing ` /S`, a plain one, and an argument that is not a name, and reads the values back from the file the script wrote. Not verified: the command line passed on through the consent prompt.
 
 Where the owner's input is needed before going on:
 

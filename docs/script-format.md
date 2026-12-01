@@ -58,6 +58,16 @@ Setup defines these before the first line runs:
 | `DESKTOP`, `STARTMENU`, `PROGRAMS` | The user's Desktop, Start menu, and Start menu Programs directories. |
 | `INST` | The directory containing the running Setup executable. |
 | `CMDLINE` | Setup's command-line arguments. |
+
+After these, Setup sets a variable for every command-line argument written `NAME=value`: `Setup.exe MAINDIR="C:\My App" MODE=server /S`. Quotes group words and are taken off. An argument whose left side is not a variable name is ignored. Such a variable is set before the first line runs, so a `Set Variable` in the script replaces it; to give a default that the command line can change, set the variable only when it is still empty:
+
+```
+If MAINDIR Equals "" then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End
+```
+
+An installer that starts itself again for administrator rights passes its command line on.
 | `CRLF` | A line break. |
 | `RESTART` | `0`. See [Restarting Windows](#restarting-windows). |
 

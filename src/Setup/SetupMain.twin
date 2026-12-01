@@ -4,6 +4,8 @@ Module SetupMain
     '
     '   Setup.exe              runs the script and shows the screens it asks for
     '   Setup.exe /S           silent: no screens; every question gets its default
+    '   Setup.exe NAME=value   sets a variable before the script starts; several
+    '                          may be given, and "NAME=two words" quotes a value
     '   Setup.exe /U "<log>"   removes the installation recorded in an install log
     '                          (add /S to remove it without asking)
     '
@@ -48,6 +50,7 @@ Module SetupMain
         Set runner.Host = NewHost()
         Set runner.Payload = New PackagePayload
         DefineStandardVariables runner.Variables
+        DefineCommandLineVariables runner.Variables, Command$()
 
         exitCode = runner.Run(script)
         runner.Host.ShowProgress ""
@@ -106,27 +109,5 @@ Module SetupMain
     Private Function NewHost() As ISetupHost
         If HasSwitch("/S") Then Return New SilentHost
         Return New DialogHost
-    End Function
-
-    Private Function HasSwitch(ByVal name As String) As Boolean
-        Return InStr(1, " " & Command$() & " ", " " & name & " ", vbTextCompare) > 0
-    End Function
-
-    ' The value after a switch: /U "C:\a b\Install.log" or /U C:\a\Install.log.
-    ' "" when the switch is absent.
-    Private Function SwitchValue(ByVal name As String) As String
-        Dim commandLine As String = " " & Command$() & " "
-        Dim start As Long = InStr(1, commandLine, " " & name & " ", vbTextCompare)
-        If start = 0 Then Return ""
-        Dim rest As String = LTrim$(Mid$(commandLine, start + Len(name) + 2))
-        Dim finish As Long
-        If Left$(rest, 1) = """" Then
-            finish = InStr(2, rest, """")
-            If finish = 0 Then Return ""
-            Return Mid$(rest, 2, finish - 2)
-        End If
-        finish = InStr(rest, " ")
-        If finish = 0 Then Return Trim$(rest)
-        Return Left$(rest, finish - 1)
     End Function
 End Module

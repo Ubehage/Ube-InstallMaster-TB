@@ -1,0 +1,67 @@
+Module CommandLine
+    ' Reading a program's command line: its words, its switches, and the
+    ' variables given as NAME=value.
+
+    ' Splits a command line into arguments. Double quotes group words, and
+    ' may stand anywhere in an argument: MAINDIR="C:\My App" is one argument,
+    ' MAINDIR=C:\My App.
+    Public Function SplitCommandLine(ByVal commandLine As String) As Collection
+        Dim arguments As New Collection
+        Dim current As String
+        Dim quoted As Boolean
+        Dim started As Boolean
+        Dim index As Long
+        Dim character As String
+        For index = 1 To Len(commandLine)
+            character = Mid$(commandLine, index, 1)
+            If character = """" Then
+                quoted = Not quoted
+                started = True
+            ElseIf character = " " And Not quoted Then
+                If started Then arguments.Add current
+                current = ""
+                started = False
+            Else
+                current = current & character
+                started = True
+            End If
+        Next
+        If started Then arguments.Add current
+        Return arguments
+    End Function
+
+    ' True when the switch, such as /S, is one of the arguments.
+    Public Function HasSwitch(ByVal name As String) As Boolean
+        Dim argument As Variant
+        For Each argument In SplitCommandLine(Command$())
+            If StrComp(argument, name, vbTextCompare) = 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' The argument after a switch, as in /U "C:\a b\Install.log". "" when
+    ' the switch is absent or is the last argument.
+    Public Function SwitchValue(ByVal name As String) As String
+        Dim arguments As Collection = SplitCommandLine(Command$())
+        Dim index As Long
+        For index = 1 To arguments.Count - 1
+            If StrComp(arguments(index), name, vbTextCompare) = 0 Then Return arguments(index + 1)
+        Next
+        Return ""
+    End Function
+
+    ' Sets a variable for every argument written NAME=value. Arguments that
+    ' are switches, or whose left side is not a variable name, are left alone.
+    Public Sub DefineCommandLineVariables(ByVal variables As ScriptVariables, ByVal commandLine As String)
+        Dim argument As Variant
+        Dim separator As Long
+        For Each argument In SplitCommandLine(commandLine)
+            separator = InStr(argument, "=")
+            If separator > 1 And Left$(argument, 1) <> "/" Then
+                If variables.IsValidName(Left$(argument, separator - 1)) Then
+                    variables.SetValue Left$(argument, separator - 1), Mid$(argument, separator + 1)
+                End If
+            End If
+        Next
+    End Sub
+End Module
