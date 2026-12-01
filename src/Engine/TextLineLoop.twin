@@ -1,0 +1,11 @@
+Class TextLineLoop
+    ' Where a Read/Update Text File loop has come to: the lines of its
+    ' file, the line the script is working on, and how the file is written
+    ' so that an update can put it back the same way.
+
+    Public Path As String
+    Public Lines As Collection
+    Public Position As Long         ' the line handed to the script, from 1; 0 before the first
+    Public Encoding As Long
+    Public LineEnd As String
+End Class

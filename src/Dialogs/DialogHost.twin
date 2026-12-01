@@ -47,6 +47,18 @@ Class DialogHost
         Return BrowseForFolder(prompt, path)
     End Function
 
+    Private Function ISetupHost_BrowseFile(ByVal title As String, ByVal filter As String, ByVal saving As Boolean, ByRef path As String) As Boolean
+        Dim chosen As String
+        If saving Then
+            chosen = ChooseFileToSave(0, TitleOrDefault(title), filter, "", ParentPath(path), FileNamePart(path))
+        Else
+            chosen = ChooseFileToOpen(0, TitleOrDefault(title), filter, ParentPath(path))
+        End If
+        If Len(chosen) = 0 Then Return False
+        path = chosen
+        Return True
+    End Function
+
     Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
         Return DialogForm.ShowDialogItem(dialog, variables, canGoBack, keepOpen, pictureFile)
     End Function

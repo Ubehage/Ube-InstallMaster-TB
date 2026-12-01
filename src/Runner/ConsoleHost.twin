@@ -41,6 +41,11 @@ Class ConsoleHost
         Return True
     End Function
 
+    Private Function ISetupHost_BrowseFile(ByVal title As String, ByVal filter As String, ByVal saving As Boolean, ByRef path As String) As Boolean
+        PrintLine "[File] " & title & IIf(saving, " (save)", " (open)") & " " & filter & " -> " & path
+        Return True
+    End Function
+
     ' Prints the dialog: its inputs with their starting values, and the
     ' button taken. AnswerYes takes the default button, otherwise Cancel.
     Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String

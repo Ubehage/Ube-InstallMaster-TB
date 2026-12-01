@@ -154,11 +154,13 @@ Class ScriptCompiler
                 Else
                     why = ProtectedWrite(item, "Uninstaller")
                 End If
+            Case "add directory to path"
+                If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then why = "changes the PATH of all users"
             Case "install file(s)", "copy local file(s)"
                 why = ProtectedWrite(item, "Destination")
-            Case "create directory", "delete file(s)", "rename file/directory"
+            Case "create directory", "delete file(s)", "rename file/directory", "set file attributes"
                 why = ProtectedWrite(item, "Path")
-            Case "edit ini file", "open/close install.log"
+            Case "edit ini file", "open/close install.log", "insert line into text file"
                 why = ProtectedWrite(item, "File")
             Case "create shortcut"
                 why = ProtectedWrite(item, "Shortcut")

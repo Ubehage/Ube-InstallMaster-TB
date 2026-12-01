@@ -1,13 +1,14 @@
 Module ActionsText
-    ' Insert Line Into Text File: changing a text file one line at a time.
+    ' The actions that work on the lines of a text file: Insert Line Into
+    ' Text File, Read/Update Text File and Display Text File.
     '
-    ' The file keeps the encoding and the line endings it has. Four
+    ' A file that is changed keeps the encoding and the line endings it has. Four
     ' encodings are told apart: UTF-16 and UTF-8 by their byte order mark,
     ' UTF-8 without a mark by being valid UTF-8, and anything else is read
     ' in the computer's own code page. A new file is written as UTF-8 with
     ' Windows line endings.
 
-    Private Enum TextEncoding
+    Public Enum TextEncoding
         teUtf8
         teUtf8WithMark
         teUtf16
@@ -21,6 +22,135 @@ Module ActionsText
 
     Private Declare PtrSafe Function MultiByteToWideChar Lib "kernel32" (ByVal codePage As Long, ByVal flags As Long, ByVal source As LongPtr, ByVal sourceBytes As Long, ByVal target As LongPtr, ByVal targetChars As Long) As Long
     Private Declare PtrSafe Function WideCharToMultiByte Lib "kernel32" (ByVal codePage As Long, ByVal flags As Long, ByVal source As LongPtr, ByVal sourceChars As Long, ByVal target As LongPtr, ByVal targetBytes As Long, ByVal defaultChar As LongPtr, ByVal usedDefault As LongPtr) As Long
+
+    ' The Read/Update Text File loops that are under way, by script line.
+    Private mLoops As Collection
+
+    ' Forgets every loop. Called when a script starts.
+    Public Sub ResetTextLoops()
+        Set mLoops = New Collection
+    End Sub
+
+    ' Read/Update Text File opens a loop that runs once for each line of a
+    ' file, with the line in a variable. With Update Lines, what the
+    ' variable holds when the block ends is put back as the line, and the
+    ' file is written when the last line is done.
+    '
+    ' Returns True while there is a line to work on. A file that does not
+    ' exist has no lines, so its block is passed over.
+    Public Function DoReadUpdateTextFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
+        Dim key As String = "L" & runner.LineNumber
+        Dim variable As String = runner.VariableName(item, "Variable")
+        Dim updating As Boolean = StrComp(ItemValue(item, "Operation"), "Update Lines", vbTextCompare) = 0
+        Dim state As TextLineLoop
+        On Error Resume Next
+        Set state = mLoops(key)
+        On Error GoTo 0
+
+        If state Is Nothing Then
+            Dim file As String = runner.Arg(item, "File")
+            If Not SeenFile(file) Then Return False
+            Set state = New TextLineLoop
+            state.Path = file
+            Set state.Lines = New Collection
+            state.LineEnd = vbCrLf
+            Dim encoding As TextEncoding
+            Dim lineEnd As String = vbCrLf
+            ReadLines SeenPath(file), state.Lines, encoding, lineEnd
+            state.Encoding = encoding
+            state.LineEnd = lineEnd
+            mLoops.Add state, key
+        ElseIf updating Then
+            ' The block has run for this line: take the line back.
+            state.Lines.Add runner.Variables.GetValue(variable), , , state.Position
+            state.Lines.Remove state.Position
+        End If
+
+        state.Position = state.Position + 1
+        If state.Position > state.Lines.Count Then
+            mLoops.Remove key
+            If updating And state.Lines.Count > 0 Then
+                ' The loop is not skipped as a whole in a test run, since
+                ' its lines must still be read; only the writing is.
+                If runner.Mode = rmWalkThrough Then
+                    runner.Host.Note runner.LineNumber, "Skipped: writing " & state.Path
+                Else
+                    If runner.Mode = rmSimulate Then runner.Host.Note runner.LineNumber, "Simulated: writing " & state.Path
+                    MakeDirectory runner, ParentPath(state.Path)
+                    WriteLines DiskPath(state.Path), state.Lines, state.Encoding, state.LineEnd
+                End If
+            End If
+            Return False
+        End If
+        runner.Variables.SetValue variable, state.Lines(state.Position)
+        Return True
+    End Function
+
+    ' Shows a text file in a window with one button. The window is a Custom
+    ' Dialog put together here, so every host shows it as it shows the
+    ' author's own dialogs.
+    Public Sub DoDisplayTextFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Const Margin As Long = 16
+        Const DialogWidth As Long = 560
+        Const DialogHeight As Long = 420
+        Const ButtonWidth As Long = 88
+        Const ButtonHeight As Long = 28
+
+        Dim file As String = runner.Arg(item, "File")
+        If Not SeenFile(file) Then Err.Raise vbObjectError + 1111, item.Action, "The file '" & file & "' does not exist."
+        Dim lines As New Collection
+        Dim encoding As TextEncoding
+        Dim lineEnd As String = vbCrLf
+        ReadLines SeenPath(file), lines, encoding, lineEnd
+        Dim text As String
+        Dim line As Variant
+        For Each line In lines
+            If Len(text) > 0 Then text = text & vbCrLf
+            text = text & CStr(line)
+        Next
+
+        ' The dialog expands variables in what it shows. Everything here has
+        ' been expanded already, and the file's own percent signs are text.
+        Dim dialog As New ScriptItem
+        dialog.Action = "Custom Dialog"
+        dialog.SetField "Name", "Text File"
+        dialog.SetField "Title", AsPlainText(runner.Arg(item, "Title"))
+        dialog.SetField "Width", CStr(DialogWidth)
+        dialog.SetField "Height", CStr(DialogHeight)
+
+        Dim top As Long = Margin
+        Dim description As String = runner.ArgLines(item, "Description")
+        If Len(description) > 0 Then
+            Dim label As ScriptItem = NewControl("Label", Margin, top, DialogWidth - 2 * Margin, 34)
+            label.SetLines "Text", AsPlainText(description)
+            dialog.Controls.Add label
+            top = top + 40
+        End If
+        Dim box As ScriptItem = NewControl("Long Text", Margin, top, DialogWidth - 2 * Margin, DialogHeight - top - ButtonHeight - 2 * Margin)
+        box.SetLines "Text", AsPlainText(text)
+        dialog.Controls.Add box
+        Dim button As ScriptItem = NewControl("Push Button", DialogWidth - Margin - ButtonWidth, DialogHeight - Margin - ButtonHeight, ButtonWidth, ButtonHeight)
+        button.SetField "Text", AsPlainText(runner.Arg(item, "Button Text"))
+        button.SetField "Default Button", "Yes"
+        dialog.Controls.Add button
+
+        runner.Host.ShowDialog dialog, runner.Variables, False, False, ""
+    End Sub
+
+    Private Function NewControl(ByVal typeName As String, ByVal left As Long, ByVal top As Long, ByVal width As Long, ByVal height As Long) As ScriptItem
+        Dim control As New ScriptItem
+        control.Action = typeName
+        control.SetField "Left", CStr(left)
+        control.SetField "Top", CStr(top)
+        control.SetField "Width", CStr(width)
+        control.SetField "Height", CStr(height)
+        Return control
+    End Function
+
+    ' Text in which no percent sign starts a variable.
+    Private Function AsPlainText(ByVal text As String) As String
+        Return Replace(text, "%", "%%")
+    End Function
 
     ' Puts a line into a text file.
     '

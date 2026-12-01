@@ -60,6 +60,7 @@ Class ScriptRunner
         Set mLayout = layout
         mWizardLine = 0
         FindLabels script
+        ResetTextLoops
         If Mode = rmSimulate Then BeginSandbox
         Dim line As Long = 1
         Do While line <= script.Count And Not mStopped
@@ -298,10 +299,13 @@ Class ScriptRunner
             Case "edit ini file": DoEditIniFile Me, item
             Case "set file attributes": DoSetFileAttributes Me, item
             Case "insert line into text file": DoInsertLine Me, item
+            Case "read/update text file"
+                Return DoReadUpdateTextFile(Me, item)
 
             Case "edit registry": DoEditRegistry Me, item
             Case "create shortcut": DoCreateShortcut Me, item
             Case "execute program": DoExecuteProgram Me, item
+            Case "add directory to path": DoAddDirectoryToPath Me, item
             Case "open/close install.log": DoInstallLog Me, item
             Case "add text to install.log": DoAddTextToLog Me, item
             Case "register uninstall": DoRegisterUninstall Me, item
@@ -315,6 +319,8 @@ Class ScriptRunner
             Case "prompt for text": DoPromptForText Me, item
             Case "browse for directory": DoBrowseForDirectory Me, item
             Case "display progress message": DoDisplayProgressMessage Me, item
+            Case "prompt for filename": DoPromptForFilename Me, item
+            Case "display text file": DoDisplayTextFile Me, item
 
             Case Else
                 Err.Raise vbObjectError + 1030, "ScriptRunner", "Unknown action '" & item.Action & "'."

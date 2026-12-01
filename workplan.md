@@ -20,7 +20,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
-| A-04 · Remaining everyday actions | In progress: 7 done, see the task |
+| A-04 · Remaining everyday actions | In progress: 11 done, see the task |
 | D-01 · Dialog model and Setup's renderer | Done |
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
@@ -104,9 +104,9 @@ Wise records each change in `Install.log` and ships `Unwise.exe`, which reads th
 
 From [the Wise inventory](docs/wise-action-inventory.md): Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Radio Button Dialog, Prompt for Filename, Check Disk Space, Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Check In-use File, Reboot System, Add Directory to Path, Call DLL Function. Each needs a catalog entry, a handler, a section in the script format document, and a test script. `Edit Registry` and `Edit INI File` should accept a list of edits in one line, as in Wise.
 
-Done (2026-12-01): Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
+Done (2026-12-01): Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
 
-Still to do: Read/Update Text File, Display Text File, Prompt for Filename, Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Add Directory to Path, Call DLL Function, and lists of edits in `Edit Registry` and `Edit INI File`. Radio Button Dialog is covered by Custom Dialog.
+Still to do: Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Call DLL Function, and lists of edits in `Edit Registry` and `Edit INI File`. Radio Button Dialog is covered by Custom Dialog.
 
 16-bit, Windows 9x, floppy, BDE, and WinCE actions are not carried over.
 
@@ -268,6 +268,12 @@ Found and fixed on the way: Studio started with a script path written with forwa
 **2026-12-01 · First batch of A-04.** Seven actions, each with a catalog entry and one handler: `ActionsInformation` (Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path), `ActionsText` (Insert Line Into Text File), and Set File Attributes in `ActionsFiles`. The two that change files count as changing the machine for test runs. Check Disk Space differs from Wise, which works on a component list this product does not have: it takes a path and a number of kilobytes.
 
 Verified: `tests\information.uis`; `tools\test-fileedits.ps1` 23 of 23 (a file keeps its encoding and line ends in UTF-8, UTF-8 with a mark, UTF-16 and the system code page; attributes by pattern and in subdirectories); Check In-use File on a running program in `tools\test-restart.ps1` (14 of 14). Not verified: Search for File over whole drives, which is the default and may be slow; drive types other than Fixed.
+
+**2026-12-01 · Second batch of A-04.** Read/Update Text File is a loop (`brLoop`); its state per script line is a `TextLineLoop` kept by `ActionsText` and cleared when a script starts. It is not marked as changing the machine, because a skipped loop opener would never end; the handler itself leaves out the saving in a walk-through. Display Text File builds a Custom Dialog in code and shows it through `ISetupHost.ShowDialog`, so it needed no form. Prompt for Filename added `ISetupHost.BrowseFile`. Add Directory to Path reads the value unexpanded (`ReadRegistryValue` gained `asStored`) and tells running programs with `WM_SETTINGCHANGE`.
+
+Verified: `tests\textfile.uis` (a missing file, reading, updating one line, a loop inside a loop, a file with percent signs shown unchanged) and `tests\path.uis`, which runs as a simulation only and left the real PATH as it was. The Display Text File window was captured from Studio. Not verified: Prompt for Filename's file chooser on screen, and Add Directory to Path run for real, for either scope.
+
+The rest of A-04 needs the owner: services, fonts and self-registration need administrator rights to try, which a test here cannot get without the Windows consent prompt; Call DLL Function and the lists of edits need a decision on how the author enters them.
 
 Where the owner's input is needed before going on:
 

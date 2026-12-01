@@ -29,6 +29,18 @@ Module ActionsUserInterface
         End If
     End Sub
 
+    Public Sub DoPromptForFilename(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Default")
+        Dim filter As String = runner.Arg(item, "Filter")
+        If Len(filter) = 0 Then filter = "All files|*.*"
+        Dim saving As Boolean = StrComp(ItemValue(item, "Kind"), "File To Save", vbTextCompare) = 0
+        If runner.Host.BrowseFile(runner.Arg(item, "Title"), filter, saving, path) Then
+            runner.Variables.SetValue runner.VariableName(item, "Variable"), path
+        Else
+            runner.StopScript 1
+        End If
+    End Sub
+
     Public Sub DoDisplayProgressMessage(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         runner.Host.ShowProgress runner.Arg(item, "Text")
     End Sub

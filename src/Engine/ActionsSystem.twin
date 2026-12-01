@@ -1,4 +1,9 @@
 Module ActionsSystem
+    Private Const BroadcastWindow As LongPtr = &HFFFF&
+    Private Const SettingChange As Long = &H1A&
+    Private Const AbortIfHung As Long = 2
+    Private Declare PtrSafe Function SendMessageTimeoutW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal flags As Long, ByVal milliseconds As Long, ByRef answer As LongPtr) As LongPtr
+
     ' Handlers for the registry, shortcut and program actions.
 
     Private Const MaskNoCloseProcess As Long = &H40
@@ -54,6 +59,50 @@ Module ActionsSystem
         WriteRegistryValue RegistryRoot(root), RegistryKey(root, key), valueName, data, typeName
         If keyIsNew Then runner.Log.RecordRegistryKey root, key
         runner.Log.RecordRegistryValue root, key, valueName
+    End Sub
+
+    ' Adds a directory to the PATH environment variable of the user or of
+    ' the computer, unless it is there already. The result variable
+    ' receives Added or Already There.
+    Public Sub DoAddDirectoryToPath(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Const PathValue As String = "Path"
+        Dim directory As String = WithoutTrailingBackslash(runner.Arg(item, "Directory"))
+        If Len(directory) = 0 Then Err.Raise vbObjectError + 1073, item.Action, "A directory is required."
+        Dim root As String = "HKEY_CURRENT_USER"
+        Dim key As String = "Environment"
+        If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then
+            root = "HKEY_LOCAL_MACHINE"
+            key = "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        End If
+
+        ' The value is read as it is stored: its %NAME% parts must stay.
+        Dim current As String
+        ReadSeenRegistryValue root, key, PathValue, current, True
+        Dim part As Variant
+        Dim present As Boolean
+        For Each part In Split(current, ";")
+            If StrComp(WithoutTrailingBackslash(Trim$(CStr(part))), directory, vbTextCompare) = 0 Then present = True
+        Next
+
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, IIf(present, "Already There", "Added")
+        If present Then Exit Sub
+
+        If Len(current) = 0 Then
+            current = directory
+        ElseIf StrComp(ItemValue(item, "Position"), "At The Start", vbTextCompare) = 0 Then
+            current = directory & ";" & current
+        ElseIf Right$(current, 1) = ";" Then
+            current = current & directory
+        Else
+            current = current & ";" & directory
+        End If
+        WriteRegistryValue RegistryRoot(root), RegistryKey(root, key), PathValue, current, "Expandable String"
+        ' Programs that are running learn of the change from this message.
+        If Not SandboxActive() Then
+            Dim answer As LongPtr
+            SendMessageTimeoutW BroadcastWindow, SettingChange, 0, StrPtr("Environment"), AbortIfHung, 2000, answer
+        End If
     End Sub
 
     Public Sub DoInstallLog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)

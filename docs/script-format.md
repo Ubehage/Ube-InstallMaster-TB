@@ -151,6 +151,7 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Rename File/Directory | `Path`, `New Name` |
 | Edit INI File | `File`, `Section`, `Key`, `Value` |
 | Set File Attributes | `Path` (a file, or a pattern with `*` and `?`), `Read Only`, `Hidden`, `System`, `Archive` (yes/no each), `Include Subdirectories`. Each file gets exactly the attributes set to yes; the others are cleared. |
+| Read/Update Text File | `File`, `Variable`, `Operation` (`Read Lines`, `Update Lines`). Opens a block, closed by `End Statement`. See below. |
 | Insert Line Into Text File | `File`, `Text` (the line), `Search Text`, `Match` (`Line Begins With`, `Line Contains`, `Line Ends With`), `Insert` (`Before`, `After`, `Replace`), `Line Number`, `Ignore White Space`, `Case Sensitive`, `Make Backup` (yes/no each), `Variable` (optional; receives `Yes` when a line matched, `No` when not). See below. |
 
 `Install File(s)` and `Copy Local File(s)` read their source and destination in one of two ways.
@@ -186,6 +187,24 @@ A file that a running program has open cannot be overwritten. Two fields say wha
 
 Either way the installer sets `RESTART` to `1`. With both fields off, a file in use makes the line fail.
 
+#### Read/Update Text File
+
+The block runs once for each line of the file, with the line in `Variable`. A file that does not exist, or is empty, has no lines, and its block is passed over.
+
+With `Update Lines`, whatever the variable holds when the block reaches its `End Statement` is written back as that line, and the file is saved after the last line. It keeps its encoding and line ends, as described for `Insert Line Into Text File`.
+
+```
+Update Lines of %MAINDIR%\settings.cfg into LINE loop
+   If LINE Begins With "port=" then
+      Set Variable LINE to port=%PORT%
+   End
+End
+```
+
+The file is read when the loop starts, so lines added to it inside the block are not visited. Leave the loop through its `End Statement`: a loop left with `Jump To` is not saved, and carries on where it was if the script comes back to it.
+
+In a walk-through the lines are read as usual and only the saving is skipped.
+
 #### Insert Line Into Text File
 
 With `Search Text`, the first line that matches decides where the new line goes: before it, after it, or in its place. When no line matches, or there is no `Search Text`, the new line goes before line `Line Number`, counted from 1, or at the end when that is `0` or past the end. A file that does not exist is created, with the directories above it.
@@ -211,6 +230,7 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 | Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `DWORD`) |
 | Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index` |
 | Execute Program | `Path`, `Command Line`, `Working Directory`, `Window` (`Normal`, `Minimized`, `Maximized`, `Hidden`), `Wait` (yes/no), `Exit Code Variable` |
+| Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall does not take the directory out again. |
 | Require Administrator | none |
 
 ### Administrator rights
@@ -271,6 +291,8 @@ Reopening an existing log continues it, so installing over an earlier installati
 | Custom Dialog | `Name`, `Title`, `Width`, `Height`, `Variable` (optional; receives the result of the button that closed the dialog), `Picture` (a BMP, GIF, JPEG, or PNG file on the author's machine, relative to the script; Compile stores it in `Setup.exe`), `Picture Layout` (`Header Banner`, `Left Side`, `Custom`), `Picture Left`, `Picture Top`, `Picture Width`, `Picture Height` (for `Custom`), and the dialog's controls. See [dialogs-design.md](dialogs-design.md) for the controls, their properties, and how they are stored. |
 | Prompt for Text | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Browse for Directory | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
+| Prompt for Filename | `Title`, `Variable`, `Kind` (`File To Open`, `File To Save`), `Filter` (file types as `Name|*.ext|Name|*.ext`; `All files|*.*` when empty), `Default`. Shows the Windows file chooser. Cancel ends the installation. In silent mode the answer is the default. |
+| Display Text File | `Title`, `Description` (text above the file), `File` (a text file on the user's machine, such as one just installed), `Button Text` (default `Close`). Shows the file in a window that scrolls. Variables in the file are not replaced. Not shown in silent mode. |
 | Display Progress Message | `Text`. Empty text hides the progress window. |
 
 ## Test runs

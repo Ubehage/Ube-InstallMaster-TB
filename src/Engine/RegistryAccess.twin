@@ -7,7 +7,8 @@ Module RegistryAccess
     Private Const TypeString As Long = 1
     Private Const TypeExpandString As Long = 2
     Private Const TypeDword As Long = 4
-    Private Const AnyType As Long = &HFFFF&
+    Private Const AnyTypeExpanded As Long = &HFFFF&
+    Private Const DoNotExpand As Long = &H10000000
     Private Const ErrorFileNotFound As Long = 2
 
     Private Declare PtrSafe Function RegCreateKeyExW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr, ByVal reserved As Long, ByVal className As LongPtr, ByVal options As Long, ByVal access As Long, ByVal security As LongPtr, ByRef result As LongPtr, ByVal disposition As LongPtr) As Long
@@ -20,12 +21,15 @@ Module RegistryAccess
     Private Declare PtrSafe Function RegCloseKey Lib "advapi32" (ByVal key As LongPtr) As Long
 
     ' Reads a string or DWORD value. Returns False when it does not exist or
-    ' has another type.
-    Public Function ReadRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String) As Boolean
+    ' has another type. The environment variables in an expandable string
+    ' are replaced by their values, unless asStored is True.
+    Public Function ReadRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String, Optional ByVal asStored As Boolean = False) As Boolean
         Dim root As LongPtr = RootHandle(rootName)
         Dim valueType As Long
         Dim dataBytes As Long
-        If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), AnyType, valueType, 0, dataBytes) <> 0 Then Return False
+        Dim wanted As Long = AnyTypeExpanded
+        If asStored Then wanted = AnyTypeExpanded Or DoNotExpand
+        If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, 0, dataBytes) <> 0 Then Return False
 
         Select Case valueType
             Case TypeString, TypeExpandString
@@ -37,7 +41,7 @@ Module RegistryAccess
                 ' first call reported, so ask again with the real buffer.
                 dataBytes = dataBytes + 2048
                 Dim buffer As String = String$(dataBytes \ 2, vbNullChar)
-                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), AnyType, valueType, StrPtr(buffer), dataBytes) <> 0 Then Return False
+                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, StrPtr(buffer), dataBytes) <> 0 Then Return False
                 Dim terminator As Long = InStr(buffer, vbNullChar)
                 If terminator > 0 Then buffer = Left$(buffer, terminator - 1)
                 value = buffer
@@ -45,7 +49,7 @@ Module RegistryAccess
             Case TypeDword
                 Dim number As Long
                 dataBytes = 4
-                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), AnyType, valueType, VarPtr(number), dataBytes) <> 0 Then Return False
+                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, VarPtr(number), dataBytes) <> 0 Then Return False
                 value = CStr(number)
                 Return True
         End Select

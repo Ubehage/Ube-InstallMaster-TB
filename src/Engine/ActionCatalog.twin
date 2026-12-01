@@ -146,7 +146,7 @@ Module ActionCatalog
     ' Which actions change the computer, for the two kinds of test run.
     Private Sub MarkChangingActions()
         Dim name As Variant
-        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Create Shortcut", "Execute Program", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
             FindAction(CStr(name)).ChangesComputer = True
         Next
         ' A started program does what it likes, and the rights of this
@@ -359,6 +359,11 @@ Module ActionCatalog
         action.AddField "Case Sensitive", "Capitals must match", fkFlag
         action.AddField "Make Backup", "Keep the old file as .bak", fkFlag
         action.AddField "Variable", "Variable for the result", fkVariable
+
+        Set action = Define("Read/Update Text File", Category, "{Operation} of {File} into {Variable} loop", "Repeats the lines up to the matching End once for each line of a text file, with the line in the variable. With Update Lines, what the variable holds at the End is written back as the line.", brLoop)
+        action.AddField "File", "Text file", fkPath, , , True
+        action.AddField "Variable", "Variable for the line", fkVariable, , , True
+        action.AddField "Operation", "Operation", fkChoice, "Read Lines", "Read Lines|Update Lines"
     End Sub
 
     Private Sub DefineSystemActions()
@@ -389,6 +394,13 @@ Module ActionCatalog
         action.AddField "Window", "Window", fkChoice, "Normal", "Normal|Minimized|Maximized|Hidden"
         action.AddField "Wait", "Wait for the program to exit", fkFlag
         action.AddField "Exit Code Variable", "Variable for the exit code", fkVariable
+
+        Set action = Define("Add Directory to Path", Category, "Add Directory to Path: {Directory}", "Adds a directory to the PATH environment variable, unless it is there already. The result is Added or Already There. Uninstall does not take it out again.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Directory", "Directory", fkPath, , , True
+        action.AddField "Position", "Where in the PATH", fkChoice, "At The End", "At The End|At The Start"
+        action.AddField "Scope", "Whose PATH", fkChoice, "Current User", "Current User|All Users"
+        action.AddField "Variable", "Variable for the result", fkVariable
     End Sub
 
     Private Sub DefineRightsActions()
@@ -461,6 +473,19 @@ Module ActionCatalog
         action.AddField "Description", "Description", fkMultiLine
         action.AddField "Variable", "Variable", fkVariable, , , True
         action.AddField "Default", "Default directory", fkPath
+
+        Set action = Define("Prompt for Filename", Category, "Prompt for Filename into {Variable}", "Asks the user to choose a file with the Windows file chooser. Cancel ends the installation.")
+        action.AddField "Title", "Title", fkText
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Kind", "Ask for", fkChoice, "File To Open", "File To Open|File To Save"
+        action.AddField "Filter", "File types, as Name|*.ext|Name|*.ext", fkText, "All files|*.*"
+        action.AddField "Default", "Default file", fkPath
+
+        Set action = Define("Display Text File", Category, "Display Text File {File}", "Shows a text file from the user's computer in a window with one button, such as a ReadMe that was just installed.")
+        action.AddField "Title", "Window title", fkText
+        action.AddField "Description", "Text above the file", fkMultiLine
+        action.AddField "File", "Text file", fkPath, , , True
+        action.AddField "Button Text", "Caption of the button", fkText, "Close"
 
         Set action = Define("Display Progress Message", Category, "Display Progress Message ""{Text}""", "Shows a line of status text. Empty text hides the progress window.")
         action.AddField "Text", "Text", fkText

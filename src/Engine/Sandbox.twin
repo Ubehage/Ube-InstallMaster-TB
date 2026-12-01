@@ -89,10 +89,10 @@ Module Sandbox
     End Function
 
     ' Reads a value the simulation wrote, or else the real one.
-    Public Function ReadSeenRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String) As Boolean
+    Public Function ReadSeenRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String, Optional ByVal asStored As Boolean = False) As Boolean
         If SandboxActive() Then
-            If ReadRegistryValue(RegistryRoot(rootName), RegistryKey(rootName, subKey), valueName, value) Then Return True
+            If ReadRegistryValue(RegistryRoot(rootName), RegistryKey(rootName, subKey), valueName, value, asStored) Then Return True
         End If
-        Return ReadRegistryValue(rootName, subKey, valueName, value)
+        Return ReadRegistryValue(rootName, subKey, valueName, value, asStored)
     End Function
 End Module

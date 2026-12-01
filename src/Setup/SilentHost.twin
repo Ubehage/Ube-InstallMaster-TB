@@ -17,6 +17,10 @@ Class SilentHost
         Return True
     End Function
 
+    Private Function ISetupHost_BrowseFile(ByVal title As String, ByVal filter As String, ByVal saving As Boolean, ByRef path As String) As Boolean
+        Return True
+    End Function
+
     ' No dialog is shown: its inputs keep their starting values, and its
     ' result is that of its default button.
     Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
