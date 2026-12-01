@@ -8,12 +8,17 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 ## Status
 
-This is version 0.9.1: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
+This is version 0.9.2: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
 
 - It has not yet been tested on Windows 10.
 - The script format is settling, but may still change in small ways.
 
 ## Change log
+
+### 0.9.2 (2 December 2026)
+
+- Changed the progress bar to follow the bytes written, so it moves during large files.
+- Fixed slow building and installing of installers with thousands of files.
 
 ### 0.9.1 (1 December 2026)
 
@@ -66,7 +71,7 @@ Variable names are always in capitals, so they stand out in the listing; Studio 
 
 **Templates** give you a head start. New in Studio offers a complete standard installer (a wizard that asks where to install, the file copy into Program Files, a Start menu shortcut for all users, and an uninstaller) and a set of example dialogs to copy from. They are ordinary scripts in the `templates` folder, so you can add your own.
 
-**A progress bar** appears by itself while files are installed. It can be switched off for a whole script or for single lines.
+**A progress bar** appears by itself while files are installed. It follows the bytes written, so it moves steadily through one very large file and through thousands of small ones alike. It can be switched off for a whole script or for single lines.
 
 **Test runs** come in two kinds, besides running a script for real. *Simulate* carries out every action but sends all changes to a sandbox that is deleted afterwards, so you see what the installer would do without installing anything. *Walk through* skips everything that changes the computer, so you can check messages and branching in seconds.
 
@@ -142,7 +147,6 @@ Programs built with the twinBASIC Community Edition show a twinBASIC notice for 
 In rough order:
 
 - A test on Windows 10.
-- A progress bar that moves while one very large file is installed.
 
 ## Licence
 

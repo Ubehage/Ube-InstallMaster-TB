@@ -40,8 +40,9 @@ Class ISetupHost
     Public Sub EndWizard()
     End Sub
 
-    ' Shows how far a file action has come: 'done' of 'total' files, the
-    ' latest being 'fileName'.
+    ' Shows how far a file action has come: 'done' parts of 'total', and
+    ' the file being written. FileProgress does the counting and calls this
+    ' at most ten times a second.
     Public Sub ShowFileProgress(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
     End Sub
 

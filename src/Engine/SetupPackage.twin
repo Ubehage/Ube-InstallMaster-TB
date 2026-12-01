@@ -61,6 +61,12 @@ Module SetupPackage
     Private mOffsets() As LongLong
     Private mLengths() As LongLong
 
+    ' One block as it is in the file and one as it is packed. They are set
+    ' up once: clearing 8 MB for every file costs more than a small file does.
+    Private mOriginal() As Byte
+    Private mPacked() As Byte
+    Private mBlocksReady As Boolean
+
     Private Declare PtrSafe Function BeginUpdateResourceW Lib "kernel32" (ByVal fileName As LongPtr, ByVal deleteExisting As Long) As LongPtr
     Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
     Private Declare PtrSafe Function EndUpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal discard As Long) As Long
@@ -229,34 +235,38 @@ Module SetupPackage
     Private Function PackFile(ByVal compressor As LongPtr, ByVal path As String, ByVal package As BinaryFile) As LongLong
         Dim source As New BinaryFile
         source.OpenForReading path
-        Dim original() As Byte
-        Dim packed() As Byte
-        ReDim original(0 To BlockBytes - 1)
-        ReDim packed(0 To BlockBytes + PackedRoom - 1)
+        PrepareBlocks
         Dim header(0 To 1) As Long
         Dim total As LongLong
         Dim count As Long
         Dim used As LongPtr
         Do
-            count = source.ReadTo(VarPtr(original(0)), BlockBytes)
+            count = source.ReadTo(VarPtr(mOriginal(0)), BlockBytes)
             If count = 0 Then Exit Do
             used = 0
-            If Compress(compressor, VarPtr(original(0)), count, VarPtr(packed(0)), BlockBytes + PackedRoom, used) = 0 Then used = count
+            If Compress(compressor, VarPtr(mOriginal(0)), count, VarPtr(mPacked(0)), BlockBytes + PackedRoom, used) = 0 Then used = count
             header(1) = count
             If used < count Then
                 header(0) = CLng(used)
                 package.WriteFrom VarPtr(header(0)), BlockHeaderBytes
-                package.WriteFrom VarPtr(packed(0)), CLng(used)
+                package.WriteFrom VarPtr(mPacked(0)), CLng(used)
             Else
                 ' Compressing gained nothing: the block is stored as it is.
                 header(0) = count
                 package.WriteFrom VarPtr(header(0)), BlockHeaderBytes
-                package.WriteFrom VarPtr(original(0)), count
+                package.WriteFrom VarPtr(mOriginal(0)), count
             End If
             total = total + count
         Loop
         Return total
     End Function
+
+    Private Sub PrepareBlocks()
+        If mBlocksReady Then Exit Sub
+        ReDim mOriginal(0 To BlockBytes - 1)
+        ReDim mPacked(0 To BlockBytes + PackedRoom - 1)
+        mBlocksReady = True
+    End Sub
 
     ' Where the program image of an executable ends, which is where its
     ' files start: the end of the section that lies last in the file.
@@ -359,18 +369,24 @@ Module SetupPackage
         Return Utf8ToText(bytes, byteCount)
     End Function
 
-    ' Writes packed file 'id' to destination.
-    Public Sub ExtractPayload(ByVal id As Long, ByVal destination As String)
+    ' The original length of packed file 'id'; 0 when there is no such file.
+    Public Function PayloadLength(ByVal id As Long) As Double
+        OpenOwnPayload
+        Dim index As Long = id - FirstPayloadId
+        If index < 0 Or index >= mFileCount Then Return 0
+        Return CDbl(mLengths(index))
+    End Function
+
+    ' Writes packed file 'id' to destination. 'progress' is told how far
+    ' the writing has come after each block; it may be Nothing.
+    Public Sub ExtractPayload(ByVal id As Long, ByVal destination As String, Optional ByVal progress As FileProgress = Nothing)
         OpenOwnPayload
         Dim index As Long = id - FirstPayloadId
         If index < 0 Or index >= mFileCount Then Err.Raise vbObjectError + 1088, "Package", "This Setup does not contain packed file " & id & "."
 
         Dim target As New BinaryFile
         target.Create destination
-        Dim packed() As Byte
-        Dim original() As Byte
-        ReDim packed(0 To BlockBytes + PackedRoom - 1)
-        ReDim original(0 To BlockBytes - 1)
+        PrepareBlocks
         Dim header(0 To 1) As Long
         Dim remaining As LongLong = mLengths(index)
         Dim decompressor As LongPtr
@@ -382,18 +398,19 @@ Module SetupPackage
             mOwnFile.ReadExactly VarPtr(header(0)), BlockHeaderBytes
             If header(1) < 1 Or header(1) > BlockBytes Or header(0) < 1 Or header(0) > header(1) Or header(1) > remaining Then Damaged id
             If header(0) = header(1) Then
-                mOwnFile.ReadExactly VarPtr(original(0)), header(1)
+                mOwnFile.ReadExactly VarPtr(mOriginal(0)), header(1)
             Else
-                mOwnFile.ReadExactly VarPtr(packed(0)), header(0)
+                mOwnFile.ReadExactly VarPtr(mPacked(0)), header(0)
                 If decompressor = 0 Then
                     If CreateDecompressor(MsZip, 0, decompressor) = 0 Then Err.Raise vbObjectError + 1087, "Package", "Cannot start the decompressor."
                 End If
                 written = 0
-                If Decompress(decompressor, VarPtr(packed(0)), header(0), VarPtr(original(0)), header(1), written) = 0 Then Damaged id
+                If Decompress(decompressor, VarPtr(mPacked(0)), header(0), VarPtr(mOriginal(0)), header(1), written) = 0 Then Damaged id
                 If written <> header(1) Then Damaged id
             End If
-            target.WriteFrom VarPtr(original(0)), header(1)
+            target.WriteFrom VarPtr(mOriginal(0)), header(1)
             remaining = remaining - header(1)
+            If Not progress Is Nothing Then progress.SetFilePosition CDbl(mLengths(index) - remaining)
         Loop
         If decompressor <> 0 Then CloseDecompressor decompressor
         target.CloseFile

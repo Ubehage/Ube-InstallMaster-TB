@@ -22,12 +22,17 @@ Class PackagePayload
         Return files
     End Function
 
-    Private Sub IPayloadSource_ExtractTo(ByVal token As String, ByVal destination As String)
+    Private Sub IPayloadSource_ExtractTo(ByVal token As String, ByVal destination As String, ByVal progress As FileProgress)
         If Left$(token, 1) <> "#" Or Not IsNumber(Mid$(token, 2)) Then
             Err.Raise vbObjectError + 1091, "Install File(s)", "'" & token & "' is not a packed file. Compile the script again."
         End If
-        ExtractPayload CLng(ToNumber(Mid$(token, 2))), destination
+        ExtractPayload CLng(ToNumber(Mid$(token, 2))), destination, progress
     End Sub
+
+    Private Function IPayloadSource_SizeOf(ByVal token As String) As Double
+        If Left$(token, 1) <> "#" Or Not IsNumber(Mid$(token, 2)) Then Return 0
+        Return PayloadLength(CLng(ToNumber(Mid$(token, 2))))
+    End Function
 
     ' A dialog's picture is unpacked to the temporary directory the first
     ' time it is asked for.
@@ -40,7 +45,7 @@ Class PackagePayload
         On Error GoTo NoPicture
         If Len(path) = 0 Then
             path = Environ$("TEMP") & "\UbeSetup-" & GetCurrentProcessId() & "-" & Mid$(token, 2) & ".picture"
-            IPayloadSource_ExtractTo token, path
+            IPayloadSource_ExtractTo token, path, Nothing
             mPictures.Add path, token
         End If
         Return path

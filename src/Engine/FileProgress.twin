@@ -1,0 +1,85 @@
+Class FileProgress
+    ' How far a file action has come, for the progress bar.
+    '
+    ' Progress is counted in bytes, so that the bar moves while one large
+    ' file is written, with a fixed amount added for every file, because a
+    ' small file takes time to create that its few bytes do not account
+    ' for. The total is known before the first file is written.
+    '
+    ' The window is told at most ten times a second, however many files or
+    ' blocks pass in between: with thousands of small files it is the
+    ' telling that takes the time, not the counting.
+
+    Private Declare PtrSafe Function GetTickCount Lib "kernel32" () As Long
+
+    ' The bar is told its position in parts of this.
+    Private Const Parts As Long = 10000
+    Private Const MillisecondsBetweenReports As Long = 100
+
+    Private mHost As ISetupHost         ' Nothing while the progress bar is off
+    Private mTotal As Double
+    Private mBefore As Double           ' the amount of the files that are finished
+    Private mInFile As Double           ' the bytes written of the file under way
+    Private mFileAmount As Double
+    Private mFileName As String
+    Private mLastReport As Long
+
+    ' Starts counting towards 'total': the sizes of all the files, with
+    ' ProgressAmountPerFile added for each. Without a host nothing is shown.
+    Public Sub Begin(ByVal host As ISetupHost, ByVal total As Double)
+        Set mHost = host
+        mTotal = total
+        mBefore = 0
+        mInFile = 0
+        mFileName = ""
+        Report True
+    End Sub
+
+    ' A file of 'size' bytes is about to be written.
+    Public Sub StartFile(ByVal fileName As String, ByVal size As Double)
+        mFileName = fileName
+        mFileAmount = size + ProgressAmountPerFile
+        mInFile = 0
+        Report False
+    End Sub
+
+    ' 'bytes' of the file under way have been written so far.
+    Public Sub SetFilePosition(ByVal bytes As Double)
+        mInFile = bytes
+        Report False
+    End Sub
+
+    ' The file is done with, whether it was written or left as it was.
+    Public Sub FinishFile()
+        mBefore = mBefore + mFileAmount
+        mInFile = 0
+        mFileAmount = 0
+        Report False
+    End Sub
+
+    ' Every file is done with: the bar is shown full.
+    Public Sub Finish()
+        mBefore = mTotal
+        mInFile = 0
+        mFileName = ""
+        Report True
+    End Sub
+
+    Private Sub Report(ByVal always As Boolean)
+        If mHost Is Nothing Then Exit Sub
+        Dim now As Long = GetTickCount()
+        ' The tick count starts again from the bottom every 49 days; a
+        ' difference below zero is such a new start, and worth a report.
+        If Not always Then
+            If now - mLastReport >= 0 And now - mLastReport < MillisecondsBetweenReports Then Exit Sub
+        End If
+        mLastReport = now
+        Dim position As Long
+        If mTotal > 0 Then
+            Dim done As Double = mBefore + mInFile
+            If done > mTotal Then done = mTotal
+            position = CLng(done / mTotal * Parts)
+        End If
+        mHost.ShowFileProgress position, Parts, mFileName
+    End Sub
+End Class

@@ -8,19 +8,10 @@ Module ActionsFiles
     ' directory the matching files go into.
     Public Sub DoInstallFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim destination As String = runner.Arg(item, "Destination")
-        Dim entry As Variant
-        Dim target As String
         ' The source is not expanded: it names files packed when the script
         ' was compiled, not a path on the target machine.
         Dim files As Collection = runner.Payload.FilesOf(item)
-        Dim done As Long
-        For Each entry In files
-            target = EntryDestination(destination, CStr(entry))
-            ShowFileProgress runner, item, done, files.Count, target
-            PlaceFile runner, item, target, EntryToken(CStr(entry)), True
-            done = done + 1
-        Next
-        ShowFileProgress runner, item, done, files.Count, ""
+        PlaceFiles runner, item, files, destination, True
     End Sub
 
     ' Copies files that are already on the target machine. Source and
@@ -41,14 +32,48 @@ Module ActionsFiles
         Dim entry As Variant
         Dim target As String
         Dim files As Collection = ExpandSource("", readFrom, ItemFlag(item, "Include Subdirectories"))
-        Dim done As Long
+        PlaceFiles runner, item, files, destination, False
+    End Sub
+
+    ' Puts the files of one line in place, and keeps the progress bar
+    ' moving by the bytes written. The sizes are added up first, so that
+    ' the bar knows from the start how far it has to go.
+    Private Sub PlaceFiles(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal files As Collection, ByVal destination As String, ByVal isPacked As Boolean)
+        Dim sizes() As Double
+        ReDim sizes(0 To files.Count)
+        Dim total As Double
+        Dim index As Long
+        Dim entry As Variant
+        For Each entry In files
+            If isPacked Then sizes(index) = runner.Payload.SizeOf(EntryToken(CStr(entry))) Else sizes(index) = FileSizeOf(EntryToken(CStr(entry)))
+            total = total + sizes(index) + ProgressAmountPerFile
+            index = index + 1
+        Next
+
+        ' The bar can be off for the script or for this line.
+        Dim progress As New FileProgress
+        Dim shown As Boolean = runner.ProgressBar And StrComp(ItemValue(item, "Progress Bar"), "Off", vbTextCompare) <> 0
+        If shown Then progress.Begin runner.Host, total Else progress.Begin Nothing, total
+
+        ' A compiled line names every one of its files in a field of its
+        ' own. Its options are looked up for each file, so they are read
+        ' from a copy of the line without those thousands of fields.
+        Dim options As New ScriptItem
+        options.Action = item.Action
+        For index = 0 To item.FieldCount - 1
+            If StrComp(item.FieldKey(index), PackedField, vbTextCompare) <> 0 Then options.AddField item.FieldKey(index), item.FieldValue(index)
+        Next
+
+        Dim target As String
+        index = 0
         For Each entry In files
             target = EntryDestination(destination, CStr(entry))
-            ShowFileProgress runner, item, done, files.Count, target
-            PlaceFile runner, item, target, EntryToken(CStr(entry)), False
-            done = done + 1
+            progress.StartFile target, sizes(index)
+            PlaceFile runner, options, target, EntryToken(CStr(entry)), isPacked, progress
+            progress.FinishFile
+            index = index + 1
         Next
-        ShowFileProgress runner, item, done, files.Count, ""
+        progress.Finish
     End Sub
 
     ' Puts one file at its destination, as the line's options say.
@@ -63,7 +88,7 @@ Module ActionsFiles
     '
     ' 'token' identifies the new file: a packed file for Install File(s),
     ' the source path for Copy Local File(s).
-    Private Sub PlaceFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal target As String, ByVal token As String, ByVal isPacked As Boolean)
+    Private Sub PlaceFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal target As String, ByVal token As String, ByVal isPacked As Boolean, ByVal progress As FileProgress)
         If Not IsAbsolutePath(target) Then Err.Raise vbObjectError + 1053, item.Action, "The destination '" & target & "' is not a full path."
         Dim disk As String = DiskPath(target)
         Dim rule As String = LCase$(ItemValue(item, "Replace"))
@@ -80,7 +105,7 @@ Module ActionsFiles
                     ' disk, so it is written beside the target and compared.
                     MakeDirectory runner, ParentPath(target)
                     staged = StagedName(disk)
-                    WriteNewFile runner, token, staged, isPacked
+                    WriteNewFile runner, token, staged, isPacked, progress
                     If Not VersionRuleHolds(rule, CompareFileVersions(SeenPath(target), staged)) Then
                         Kill staged
                         Exit Sub
@@ -97,7 +122,7 @@ Module ActionsFiles
                 ElseIf ItemFlag(item, "Replace At Restart") Then
                     If Len(staged) = 0 Then
                         staged = StagedName(disk)
-                        WriteNewFile runner, token, staged, isPacked
+                        WriteNewFile runner, token, staged, isPacked, progress
                     End If
                     If ReplaceAtRestart(staged, disk) Then
                         runner.Variables.SetValue RestartVariable, "1"
@@ -123,16 +148,16 @@ Module ActionsFiles
         If Len(staged) > 0 Then
             Name staged As disk
         Else
-            WriteNewFile runner, token, disk, isPacked
+            WriteNewFile runner, token, disk, isPacked, progress
         End If
         runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
     End Sub
 
-    Private Sub WriteNewFile(ByVal runner As ScriptRunner, ByVal token As String, ByVal path As String, ByVal isPacked As Boolean)
+    Private Sub WriteNewFile(ByVal runner As ScriptRunner, ByVal token As String, ByVal path As String, ByVal isPacked As Boolean, ByVal progress As FileProgress)
         If isPacked Then
-            runner.Payload.ExtractTo token, path
+            runner.Payload.ExtractTo token, path, progress
         Else
-            FileCopy token, path
+            CopyFileWithProgress token, path, progress
         End If
     End Sub
 
@@ -183,14 +208,6 @@ Module ActionsFiles
     Stuck:
         Return False
     End Function
-
-    ' Reports how far a file action has come, unless the progress bar is off
-    ' for the script or for this line.
-    Private Sub ShowFileProgress(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal done As Long, ByVal total As Long, ByVal fileName As String)
-        If Not runner.ProgressBar Then Exit Sub
-        If StrComp(ItemValue(item, "Progress Bar"), "Off", vbTextCompare) = 0 Then Exit Sub
-        runner.Host.ShowFileProgress done, total, fileName
-    End Sub
 
     Public Sub DoCreateDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         RequireFullPath item, runner.Arg(item, "Path")

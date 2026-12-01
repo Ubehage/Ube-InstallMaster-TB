@@ -12,14 +12,14 @@ Class ProgressForm
         Appear
     End Sub
 
-    ' 'done' of 'total' files are written; fileName is the latest.
+    ' 'done' parts of 'total' are written; fileName is the file under way.
     Public Sub ShowFiles(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
-        DetailText.Caption = fileName
+        If DetailText.Caption <> fileName Then DetailText.Caption = fileName
         Bar.AutoRedraw = True
         Bar.ScaleMode = vbPixels
         Bar.Cls
         Bar.Line (0, 0)-(Bar.ScaleWidth, Bar.ScaleHeight), TrackColor, BF
-        If total > 0 Then Bar.Line (0, 0)-(Bar.ScaleWidth * done \ total, Bar.ScaleHeight), BarColor, BF
+        If total > 0 And done > 0 Then Bar.Line (0, 0)-(Bar.ScaleWidth * CDbl(done) / total, Bar.ScaleHeight), BarColor, BF
         Bar.Visible = True
         Appear
     End Sub

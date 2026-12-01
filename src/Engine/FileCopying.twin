@@ -1,0 +1,32 @@
+Module FileCopying
+    ' Copies a file as Windows does, keeping its date, and says how far the
+    ' copy has come while it runs, so that the progress bar can move during
+    ' a large file.
+
+    Private Declare PtrSafe Function CopyFileExW Lib "kernel32" (ByVal existingFile As LongPtr, ByVal newFile As LongPtr, ByVal progressRoutine As LongPtr, ByVal data As LongPtr, ByVal cancel As LongPtr, ByVal flags As Long) As Long
+
+    Private Const ContinueCopying As Long = 0
+
+    ' What every file counts for on the progress bar besides its bytes
+    ' (see FileProgress).
+    Public Const ProgressAmountPerFile As Double = 65536
+
+    ' The progress of the copy under way. One copy runs at a time.
+    Private mProgress As FileProgress
+
+    ' Copies source to destination, replacing a file that is there.
+    ' 'progress' may be Nothing.
+    Public Sub CopyFileWithProgress(ByVal source As String, ByVal destination As String, ByVal progress As FileProgress)
+        Set mProgress = progress
+        Dim copied As Long = CopyFileExW(StrPtr(source), StrPtr(destination), AddressOf CopyProgressed, 0, 0, 0)
+        Dim failure As Long = Err.LastDllError
+        Set mProgress = Nothing
+        If copied = 0 Then Err.Raise vbObjectError + 1058, "Copy", "Cannot copy '" & source & "' to '" & destination & "' (Windows error " & failure & ")."
+    End Sub
+
+    ' Called by Windows as the copy goes on.
+    Private Function CopyProgressed(ByVal totalSize As LongLong, ByVal totalTransferred As LongLong, ByVal streamSize As LongLong, ByVal streamTransferred As LongLong, ByVal streamNumber As Long, ByVal reason As Long, ByVal sourceFile As LongPtr, ByVal destinationFile As LongPtr, ByVal data As LongPtr) As Long
+        If Not mProgress Is Nothing Then mProgress.SetFilePosition CDbl(totalTransferred)
+        Return ContinueCopying
+    End Function
+End Module

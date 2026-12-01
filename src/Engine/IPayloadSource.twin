@@ -9,9 +9,14 @@ Class IPayloadSource
     Public Function FilesOf(ByVal item As ScriptItem) As Collection
     End Function
 
-    ' Writes the file identified by a token to destination.
-    Public Sub ExtractTo(ByVal token As String, ByVal destination As String)
+    ' Writes the file identified by a token to destination. 'progress' is
+    ' told how far the writing has come; it may be Nothing.
+    Public Sub ExtractTo(ByVal token As String, ByVal destination As String, ByVal progress As FileProgress)
     End Sub
+
+    ' The size in bytes of the file identified by a token.
+    Public Function SizeOf(ByVal token As String) As Double
+    End Function
 
     ' The picture of a Custom Dialog line as a file on disk, or "" when the
     ' line has no picture or the picture cannot be supplied.

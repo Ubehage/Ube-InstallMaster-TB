@@ -9,6 +9,7 @@ Class ScriptCompiler
     Private mErrors As Collection
     Private mErrorLines As Collection
     Private mPayloadFiles As Collection
+    Private mPayloadPositions As Collection     ' the place of each file in mPayloadFiles, by its path in capitals
     Private mCompiled As InstallScript
     Private mExpanded As InstallScript
     Private mIconPath As String
@@ -145,6 +146,7 @@ Class ScriptCompiler
         Set mErrors = New Collection
         Set mErrorLines = New Collection
         Set mPayloadFiles = New Collection
+        Set mPayloadPositions = New Collection
         Set mCompiled = New InstallScript
         mAdministratorReason = ""
         Set mRightsLines = New Collection
@@ -447,11 +449,15 @@ Class ScriptCompiler
     ' The place of a file in the payload, adding it when it is new. A file
     ' installed by several lines is packed once.
     Private Function PayloadPosition(ByVal fullPath As String) As Long
-        Dim index As Long
-        For index = 1 To mPayloadFiles.Count
-            If StrComp(CStr(mPayloadFiles(index)), fullPath, vbTextCompare) = 0 Then Return index
-        Next
+        ' Looked up by name: with thousands of files, going through the
+        ' list for each of them would take longer than packing them.
+        Dim position As Long
+        On Error Resume Next
+        position = mPayloadPositions(UCase$(fullPath))
+        On Error GoTo 0
+        If position > 0 Then Return position
         mPayloadFiles.Add fullPath
+        mPayloadPositions.Add mPayloadFiles.Count, UCase$(fullPath)
         Return mPayloadFiles.Count
     End Function
 

@@ -16,11 +16,15 @@ Class DiskPayload
         Return ExpandSource(ScriptFolder, ItemValue(item, "Source"), ItemFlag(item, "Include Subdirectories"))
     End Function
 
-    Private Sub IPayloadSource_ExtractTo(ByVal token As String, ByVal destination As String)
+    Private Sub IPayloadSource_ExtractTo(ByVal token As String, ByVal destination As String, ByVal progress As FileProgress)
         If Not FileExists(token) Then Err.Raise vbObjectError + 1090, "Install File(s)", "The source file '" & token & "' does not exist."
-        FileCopy token, destination
+        CopyFileWithProgress token, destination, progress
         SetAttr destination, vbNormal
     End Sub
+
+    Private Function IPayloadSource_SizeOf(ByVal token As String) As Double
+        Return FileSizeOf(token)
+    End Function
 
     Private Function IPayloadSource_PictureOf(ByVal dialog As ScriptItem) As String
         Dim path As String = PicturePath(dialog, ScriptFolder)
