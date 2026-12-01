@@ -53,6 +53,7 @@ Class MainForm
     ' ------------------------------------------------------------ form
 
     Private Sub Form_Load()
+        ShowProgramIcon Me.hWnd
         Set mToolbar = New ToolbarView
         mToolbar.Attach ToolbarCanvas
         mToolbar.AddButton "New", "", &HE7C3&, "New script (Ctrl+N)"

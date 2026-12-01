@@ -1,0 +1,30 @@
+Module ProgramIcon
+    ' Gives a window the icon of the program it belongs to, in its title bar
+    ' and on the taskbar. The icon is the program's first icon resource: for
+    ' an installer, the one its script named, or else Setup's own.
+
+    Private Declare PtrSafe Function GetModuleHandleW Lib "kernel32" (ByVal moduleName As LongPtr) As LongPtr
+    Private Declare PtrSafe Function LoadImageW Lib "user32" (ByVal instance As LongPtr, ByVal name As LongPtr, ByVal imageType As Long, ByVal width As Long, ByVal height As Long, ByVal flags As Long) As LongPtr
+    Private Declare PtrSafe Function GetSystemMetrics Lib "user32" (ByVal index As Long) As Long
+    Private Declare PtrSafe Function SendMessageW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+
+    Private Const IconResourceName As Long = 1
+    Private Const ImageIcon As Long = 1
+    Private Const SetIconMessage As Long = &H80
+    Private Const SmallIcon As Long = 0
+    Private Const BigIcon As Long = 1
+    Private Const SmallIconWidth As Long = 49       ' the metrics that give the two sizes
+    Private Const SmallIconHeight As Long = 50
+    Private Const BigIconWidth As Long = 11
+    Private Const BigIconHeight As Long = 12
+    Private Const SharedImage As Long = &H8000&     ' Windows keeps the icon and frees it itself
+
+    Public Sub ShowProgramIcon(ByVal window As LongPtr)
+        Dim program As LongPtr = GetModuleHandleW(0)
+        Dim small As LongPtr = LoadImageW(program, IconResourceName, ImageIcon, GetSystemMetrics(SmallIconWidth), GetSystemMetrics(SmallIconHeight), SharedImage)
+        Dim big As LongPtr = LoadImageW(program, IconResourceName, ImageIcon, GetSystemMetrics(BigIconWidth), GetSystemMetrics(BigIconHeight), SharedImage)
+        ' A program without the resource keeps the icon its window had.
+        If small <> 0 Then SendMessageW window, SetIconMessage, SmallIcon, small
+        If big <> 0 Then SendMessageW window, SetIconMessage, BigIcon, big
+    End Sub
+End Module

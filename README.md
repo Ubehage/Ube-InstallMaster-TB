@@ -1,4 +1,4 @@
-# Ube InstallMaster - Beta Preview
+# Ube InstallMaster - Beta
 
 Ube InstallMaster builds Windows installers from a script that you assemble by picking actions from a list. There is no code to write. Each action becomes one readable line, and the finished script compiles into a single standalone `Setup.exe`.
 
@@ -8,10 +8,12 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 ## Status
 
-This is an early preview. The core works from end to end: you can write a script in Studio, compile it, and run the resulting installer. It is not ready for shipping real products yet.
+This is a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
 
-- It has only been run on the development machine, not on clean Windows installations.
-- The script format and the actions may still change.
+- It has only been run on the development machine, not yet on a clean Windows installation.
+- A few actions are still to come: services, fonts, and registering DLL files.
+- The programs are not signed, so Windows warns about them when they are downloaded.
+- The script format is settling, but may still change in small ways.
 
 ## How it works
 
