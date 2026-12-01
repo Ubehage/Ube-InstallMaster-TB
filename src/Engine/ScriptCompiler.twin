@@ -204,6 +204,12 @@ Class ScriptCompiler
                 Else
                     why = ProtectedWrite(item, "Uninstaller")
                 End If
+            Case "self-register ocxs/dlls"
+                why = "registers a program library"
+            Case "register font"
+                If StrComp(ItemValue(item, "Scope"), "Current User", vbTextCompare) <> 0 Then why = "registers a font for all users"
+            Case "create service", "start/stop service"
+                why = "changes a Windows service"
             Case "add directory to path"
                 If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then why = "changes the PATH of all users"
             Case "install file(s)", "copy local file(s)"
@@ -229,7 +235,7 @@ Class ScriptCompiler
     ' True when the text refers to a location only administrators can write to.
     Private Function NamesProtectedLocation(ByVal text As String) As Boolean
         Dim name As Variant
-        For Each name In Array("PROGRAM_FILES", "COMMON", "WIN", "SYS", "SYS32")
+        For Each name In Array("PROGRAM_FILES", "COMMON", "WIN", "SYS", "SYS32", "COMMON_DESKTOP", "COMMON_STARTMENU", "COMMON_PROGRAMS")
             If InStr(1, text, "%" & CStr(name) & "%", vbTextCompare) > 0 Then Return True
         Next
 
@@ -297,6 +303,7 @@ Class ScriptCompiler
     Private Sub FindIcon(ByVal script As InstallScript, ByVal scriptFolder As String)
         mIconPath = ""
         mCompiled.Settings.RemoveField IconField
+        mCompiled.Settings.RemoveField InstallerFileField
         Dim name As String = Trim$(CompilerVariablesOf(script).Expand(script.Settings.GetField(IconField)))
         If Len(name) = 0 Then Exit Sub
         Dim path As String = name

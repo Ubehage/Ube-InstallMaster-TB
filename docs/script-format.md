@@ -58,6 +58,7 @@ Setup defines these before the first line runs:
 | `PROGRAM_FILES`, `COMMON` | Program Files and its Common Files directory. |
 | `APPDATA`, `LOCALAPPDATA` | The user's roaming and local application data directories. |
 | `DESKTOP`, `STARTMENU`, `PROGRAMS` | The user's Desktop, Start menu, and Start menu Programs directories. |
+| `COMMON_DESKTOP`, `COMMON_STARTMENU`, `COMMON_PROGRAMS` | The same three for all users of the computer. Writing to them needs administrator rights. |
 | `INST` | The directory containing the running Setup executable. |
 | `CMDLINE` | Setup's command-line arguments. |
 
@@ -91,7 +92,7 @@ item: Remark
 ...
 ```
 
-**Installer details.** `Product Name`, `Company`, `Description`, `Version`, and `Copyright` are written into the installer as its version information, which Windows shows in the file's properties. The consent prompt shows the product name only for an installer that is signed; for an unsigned one it shows the file's name and "Unknown publisher", whatever the details say. `Icon` names an `.ico` file, relative to the script, that becomes the installer's icon in place of Setup's own; it may contain compiler variables, and the file's name is not carried into the installer. A version is one to four numbers from 0 to 65535 with full stops between them. Without a description the product name is used. An installer whose script gives none of the five keeps the details of the Setup program. The uninstaller written by `Register Uninstall` carries the same details.
+**Installer details.** `Product Name`, `Company`, `Description`, `Version`, and `Copyright` are written into the installer as its version information, which Windows shows in the file's properties. The consent prompt shows the product name only for an installer that is signed; for an unsigned one it shows the file's name and "Unknown publisher", whatever the details say. `Installer File` names the file Compile writes, such as `MyApp-Setup` or `out\MyApp-%VERSION%.exe`: a name or a path relative to the script, with `.exe` added when it is missing, and compiler variables allowed. Without it the installer is named after the script. `Icon` names an `.ico` file, relative to the script, that becomes the installer's icon in place of Setup's own; it may contain compiler variables, and the file's name is not carried into the installer. A version is one to four numbers from 0 to 65535 with full stops between them. Without a description the product name is used. An installer whose script gives none of the five keeps the details of the Setup program. The uninstaller written by `Register Uninstall` carries the same details.
 
 **Administrator rights.** `Administrator Rights=No` builds an installer that does not ask for them; see [Administrator rights](#administrator-rights). Without the field the installer asks.
 
@@ -292,6 +293,11 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 | Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index` |
 | Execute Program | `Path`, `Command Line`, `Working Directory`, `Window` (`Normal`, `Minimized`, `Maximized`, `Hidden`), `Wait` (yes/no), `Exit Code Variable` |
 | Call DLL Function | `DLL`, `Function`, `Parameter` (one per parameter, in calling order), `Return Type` (`None`, `Long`, `Long Long`), `Variable` (optional; receives what the function returns). See below. |
+| Self-Register OCXs/DLLs | `File` (a DLL or OCX file on the computer), `Operation` (`Register`, `Unregister`), `Variable` (optional; receives `Yes` or `No`). Has Windows' own regsvr32 register the file, without its message boxes; it works for 32-bit and 64-bit files alike. Without a variable, a file that will not register stops the script. Uninstall unregisters the file before deleting it. |
+| Register Font | `File` (a font file on the computer, wherever the script put it), `Name` (as Windows lists it, such as `Example Sans (TrueType)`; from the file's name when empty), `Scope` (`All Users`, `Current User`). The font can be used at once and is still there after a restart. Uninstall takes it out again. `All Users` needs administrator rights. |
+| Create Service | `Name`, `Display Name`, `Description`, `Program` (the program with its arguments; put quotes around a path with spaces), `Start` (`Automatic`, `Manual`, `Disabled`), `Account` and `Password` (empty for the system account), `Variable` (optional; receives `Created`, or `Updated` when a service of that name was there and was given these settings). Uninstall stops and removes a service this action created. |
+| Start/Stop Service | `Name`, `Operation` (`Start`, `Stop`), `Wait` (seconds, default `30`), `Variable` (optional; receives `Yes` when the service was running, or stopped, within the time, and `No` when not). Without a variable, not getting there stops the script. A service that is already in the wanted state counts as Yes. |
+| Check Service | `Name`, `Variable` (receives `Running`, `Stopped`, `Starting`, `Stopping`, `Paused`, or `Missing`). Needs no administrator rights. |
 | Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall does not take the directory out again. |
 | Require Administrator | none |
 
@@ -331,9 +337,10 @@ An installer asks for administrator rights when it starts, through the Windows c
 
 An installer that only writes to the user's own folders and registry works without the rights, and with the switch off it starts without a prompt. Compile then gives a warning for each line that will not work, which is a line that:
 
-- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, or `%SYS32%`: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, or the install log, a shortcut, or the uninstaller;
+- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, `%SYS32%`, or one of the three `COMMON_` folders: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, or the install log, a shortcut, or the uninstaller;
 - uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
-- uses `Register Uninstall` or `Add Directory to Path` with `Scope=All Users`;
+- uses `Register Uninstall`, `Add Directory to Path`, or `Register Font` with `Scope=All Users`;
+- is `Self-Register OCXs/DLLs`, `Create Service`, or `Start/Stop Service` (a library that registers itself for the current user alone does work without the rights, but Compile cannot know that);
 - is `Require Administrator`.
 
 Variables are followed: after `Set Variable MAINDIR to %PROGRAM_FILES%\Demo`, a line that writes to `%MAINDIR%\app.exe` counts, and so does one that writes to a variable built from `MAINDIR`. The default of `Browse for Directory` and `Prompt for Text` is followed the same way. Reading from these places does not count. A warning does not stop the build.
@@ -356,6 +363,7 @@ An installation can be removed when its script keeps an install log. Open the lo
 
 - `Install File(s)` and `Copy Local File(s)`: each file written.
 - `Create Shortcut`: the shortcut file.
+- `Self-Register OCXs/DLLs`: the registration. `Register Font`: the font. `Create Service`: the service, when it was created and not only updated.
 - Any action that creates a directory, whether asked to or to hold a file: each directory created.
 - `Edit Registry`: a value that is set, and the key when setting the value or `Create Key` creates it.
 - `Edit INI File`: the value written.
@@ -370,6 +378,7 @@ The uninstaller is started as `Uninstall.exe /U "<log>"`, with `/S` to skip the 
 - A directory is removed when it is empty.
 - A registry value is deleted. A registry key is deleted when it has no keys below it.
 - An INI value is deleted.
+- A registered library is unregistered, a font is taken out of use, and a service is stopped and removed.
 
 Reopening an existing log continues it, so installing over an earlier installation keeps the earlier records.
 

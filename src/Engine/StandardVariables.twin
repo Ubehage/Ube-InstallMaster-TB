@@ -16,6 +16,9 @@ Module StandardVariables
         variables.SetValue "DESKTOP", ShellFolder(&H10)
         variables.SetValue "STARTMENU", ShellFolder(&HB)
         variables.SetValue "PROGRAMS", ShellFolder(&H2)
+        variables.SetValue "COMMON_DESKTOP", ShellFolder(&H19)
+        variables.SetValue "COMMON_STARTMENU", ShellFolder(&H16)
+        variables.SetValue "COMMON_PROGRAMS", ShellFolder(&H17)
         variables.SetValue "INST", ParentPath(ProgramPath())
         variables.SetValue "CMDLINE", Command$()
         variables.SetValue "CRLF", vbCrLf

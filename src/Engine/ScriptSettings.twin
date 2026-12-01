@@ -15,6 +15,26 @@ Module ScriptSettings
     ' relative to the script. It is not carried into the compiled script.
     Public Const IconField As String = "Icon"
 
+    ' The file Compile writes: a name, or a path, relative to the script.
+    ' Without it the installer is named after the script. Like the icon it
+    ' is the author's own business and is not carried into the installer.
+    Public Const InstallerFileField As String = "Installer File"
+
+    ' The full path of the installer that Compile writes for a script.
+    ' 'overrides' are compiler variables given for this build; the name
+    ' may contain compiler variables, such as MyApp-%VERSION%-Setup.exe.
+    Public Function InstallerPath(ByVal script As InstallScript, ByVal scriptPath As String, Optional ByVal overrides As ScriptVariables = Nothing) As String
+        Dim name As String = Trim$(CompilerVariablesOf(script, overrides).Expand(script.Settings.GetField(InstallerFileField)))
+        If Len(name) = 0 Then
+            Dim dot As Long = InStrRev(scriptPath, ".")
+            If dot > InStrRev(scriptPath, "\") Then Return Left$(scriptPath, dot - 1) & ".exe"
+            Return scriptPath & ".exe"
+        End If
+        If Not IsAbsolutePath(name) Then name = WithoutTrailingBackslash(ParentPath(scriptPath)) & "\" & name
+        If StrComp(Right$(name, 4), ".exe", vbTextCompare) <> 0 Then name = name & ".exe"
+        Return name
+    End Function
+
     ' Whether the installer asks for administrator rights when it starts.
     ' It does unless this field says No; the field is stored only then.
     Public Const AdministratorField As String = "Administrator Rights"

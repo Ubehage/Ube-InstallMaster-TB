@@ -147,13 +147,16 @@ Module ActionCatalog
     ' Which actions change the computer, for the two kinds of test run.
     Private Sub MarkChangingActions()
         Dim name As Variant
-        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Self-Register OCXs/DLLs", "Register Font", "Create Service", "Start/Stop Service", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
             FindAction(CStr(name)).ChangesComputer = True
         Next
         ' A started program does what it likes, and the rights of this
         ' process cannot be changed, so a simulation leaves these out.
         FindAction("Execute Program").OutsideSandbox = True
         FindAction("Call DLL Function").OutsideSandbox = True
+        For Each name In Array("Self-Register OCXs/DLLs", "Register Font", "Create Service", "Start/Stop Service")
+            FindAction(CStr(name)).OutsideSandbox = True
+        Next
         FindAction("Require Administrator").OutsideSandbox = True
     End Sub
 
@@ -429,6 +432,39 @@ Module ActionCatalog
         action.AddField "Parameter", "Parameters", fkParameters
         action.AddField "Return Type", "The function returns", fkChoice, "None", ReturnTypes
         action.AddField "Variable", "Variable for what it returns", fkVariable
+
+        Set action = Define("Self-Register OCXs/DLLs", Category, "{Operation} {File}", "Registers a DLL or OCX file that is on the computer, as regsvr32 does, or takes its registration out. The result is Yes or No. Uninstall takes a registration out again.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "File", "DLL or OCX file", fkPath, , , True
+        action.AddField "Operation", "Operation", fkChoice, "Register", "Register|Unregister"
+        action.AddField "Variable", "Variable for the result", fkVariable
+
+        Set action = Define("Register Font", Category, "Register Font {File}", "Makes a font file that is on the computer known to Windows, at once and for good. Without a name it is listed under its file's name. Uninstall takes it out again.")
+        action.AddField "File", "Font file", fkPath, , , True
+        action.AddField "Name", "Name in Windows", fkText
+        action.AddField "Scope", "For", fkChoice, "All Users", "All Users|Current User"
+
+        Set action = Define("Create Service", Category, "Create Service {Name}: {Program}", "Creates a Windows service, or gives a service of that name these settings. The result is Created or Updated. Uninstall stops and removes a service it created.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Name", "Service name", fkText, , , True
+        action.AddField "Display Name", "Name shown in Windows", fkText
+        action.AddField "Description", "Description", fkText
+        action.AddField "Program", "Program, with its arguments", fkPath, , , True
+        action.AddField "Start", "Starts", fkChoice, "Automatic", ServiceStartTypes
+        action.AddField "Account", "Account (empty: the system)", fkText
+        action.AddField "Password", "Password of the account", fkText
+        action.AddField "Variable", "Variable for the result", fkVariable
+
+        Set action = Define("Start/Stop Service", Category, "{Operation} Service {Name}", "Starts or stops a Windows service and waits for it. The result is Yes when it got there in time, No when not; without a variable, not getting there stops the script.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Name", "Service name", fkText, , , True
+        action.AddField "Operation", "Operation", fkChoice, "Start", "Start|Stop"
+        action.AddField "Wait", "Seconds to wait for it", fkText, "30"
+        action.AddField "Variable", "Variable for the result", fkVariable
+
+        Set action = Define("Check Service", Category, "Check Service {Name} into {Variable}", "Finds out about a Windows service: Running, Stopped, Starting, Stopping, Paused, or Missing when there is none of that name.")
+        action.AddField "Name", "Service name", fkText, , , True
+        action.AddField "Variable", "Variable for the state", fkVariable, , , True
 
         Set action = Define("Add Directory to Path", Category, "Add Directory to Path: {Directory}", "Adds a directory to the PATH environment variable, unless it is there already. The result is Added or Already There. Uninstall does not take it out again.")
         action.ResultNote = "result into {Variable}"

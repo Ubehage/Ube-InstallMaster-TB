@@ -620,7 +620,7 @@ Class MainForm
         If Not CheckScript(compiler) Then Exit Sub
 
         Dim stubPath As String = ParentPath(ProgramPath()) & "\" & StubName
-        Dim outputPath As String = WithoutExtension(mPath) & ".exe"
+        Dim outputPath As String = InstallerPath(mScript, mPath)
         On Error GoTo Failed
         Me.MousePointer = vbHourglass
         WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath

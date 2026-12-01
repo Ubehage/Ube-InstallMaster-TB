@@ -1,0 +1,259 @@
+Module ActionsServices
+    ' Windows services: Create Service, Start/Stop Service, Check Service,
+    ' and the removal of a service at uninstall.
+    '
+    ' Asking about a service needs no special rights. Creating, starting,
+    ' stopping and removing one needs administrator rights.
+
+    Private Type ServiceStatus
+        ServiceType As Long
+        CurrentState As Long
+        ControlsAccepted As Long
+        Win32ExitCode As Long
+        ServiceSpecificExitCode As Long
+        CheckPoint As Long
+        WaitHint As Long
+    End Type
+
+    Private Declare PtrSafe Function OpenSCManagerW Lib "advapi32" (ByVal machineName As LongPtr, ByVal databaseName As LongPtr, ByVal access As Long) As LongPtr
+    Private Declare PtrSafe Function OpenServiceW Lib "advapi32" (ByVal manager As LongPtr, ByVal serviceName As LongPtr, ByVal access As Long) As LongPtr
+    Private Declare PtrSafe Function CreateServiceW Lib "advapi32" (ByVal manager As LongPtr, ByVal serviceName As LongPtr, ByVal displayName As LongPtr, ByVal access As Long, ByVal serviceType As Long, ByVal startType As Long, ByVal errorControl As Long, ByVal binaryPath As LongPtr, ByVal loadOrderGroup As LongPtr, ByVal tagId As LongPtr, ByVal dependencies As LongPtr, ByVal account As LongPtr, ByVal password As LongPtr) As LongPtr
+    Private Declare PtrSafe Function ChangeServiceConfigW Lib "advapi32" (ByVal service As LongPtr, ByVal serviceType As Long, ByVal startType As Long, ByVal errorControl As Long, ByVal binaryPath As LongPtr, ByVal loadOrderGroup As LongPtr, ByVal tagId As LongPtr, ByVal dependencies As LongPtr, ByVal account As LongPtr, ByVal password As LongPtr, ByVal displayName As LongPtr) As Long
+    Private Declare PtrSafe Function ChangeServiceConfig2W Lib "advapi32" (ByVal service As LongPtr, ByVal infoLevel As Long, ByRef info As LongPtr) As Long
+    Private Declare PtrSafe Function StartServiceW Lib "advapi32" (ByVal service As LongPtr, ByVal argumentCount As Long, ByVal arguments As LongPtr) As Long
+    Private Declare PtrSafe Function ControlService Lib "advapi32" (ByVal service As LongPtr, ByVal control As Long, ByRef status As ServiceStatus) As Long
+    Private Declare PtrSafe Function QueryServiceStatus Lib "advapi32" (ByVal service As LongPtr, ByRef status As ServiceStatus) As Long
+    Private Declare PtrSafe Function DeleteService Lib "advapi32" (ByVal service As LongPtr) As Long
+    Private Declare PtrSafe Function CloseServiceHandle Lib "advapi32" (ByVal handle As LongPtr) As Long
+    Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
+
+    Private Const ManagerConnect As Long = 1
+    Private Const ManagerCreateService As Long = 2
+    Private Const ServiceQueryStatus As Long = 4
+    Private Const ServiceChangeConfig As Long = 2
+    Private Const ServiceStart As Long = &H10
+    Private Const ServiceStop As Long = &H20
+    Private Const ServiceDelete As Long = &H10000
+    Private Const OwnProcess As Long = &H10
+    Private Const NoChange As Long = -1
+    Private Const ErrorControlNormal As Long = 1
+    Private Const ControlStop As Long = 1
+    Private Const DescriptionLevel As Long = 1
+
+    Private Const StateStopped As Long = 1
+    Private Const StateStartPending As Long = 2
+    Private Const StateStopPending As Long = 3
+    Private Const StateRunning As Long = 4
+    Private Const StatePaused As Long = 7
+
+    Private Const AccessDenied As Long = 5
+    Private Const AlreadyRunning As Long = 1056
+    Private Const DoesNotExist As Long = 1060
+    Private Const NotActive As Long = 1062
+    Private Const Exists As Long = 1073
+
+    Private Const PollMilliseconds As Long = 250
+    Private Const UninstallStopSeconds As Long = 20
+
+    Public Const ServiceStartTypes As String = "Automatic|Manual|Disabled"
+
+    ' ------------------------------------------------------------ Check Service
+
+    ' Stores Running, Stopped, Starting, Stopping, Paused or Missing.
+    Public Sub DoCheckService(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), ServiceState(runner.Arg(item, "Name"))
+    End Sub
+
+    ' The state of a service by name, or Missing.
+    Public Function ServiceState(ByVal name As String) As String
+        Dim manager As LongPtr = OpenManager(ManagerConnect)
+        Dim service As LongPtr = OpenServiceW(manager, StrPtr(name), ServiceQueryStatus)
+        If service = 0 Then
+            Dim failure As Long = Err.LastDllError
+            CloseServiceHandle manager
+            If failure = DoesNotExist Or Len(name) = 0 Then Return "Missing"
+            Fail "Check Service", "ask about", name, failure
+        End If
+        Dim state As String = StateName(CurrentState(service))
+        CloseServiceHandle service
+        CloseServiceHandle manager
+        Return state
+    End Function
+
+    ' ------------------------------------------------------------ Create Service
+
+    ' Creates a service, or gives one of that name the settings of this
+    ' line. The result variable receives Created or Updated.
+    Public Sub DoCreateService(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim name As String = runner.Arg(item, "Name")
+        Dim displayName As String = runner.Arg(item, "Display Name")
+        If Len(displayName) = 0 Then displayName = name
+        Dim program As String = runner.Arg(item, "Program")
+        Dim account As String = runner.Arg(item, "Account")
+        Dim password As String = runner.Arg(item, "Password")
+        Dim startType As Long
+        Select Case LCase$(ItemValue(item, "Start"))
+            Case "manual": startType = 3
+            Case "disabled": startType = 4
+            Case Else: startType = 2
+        End Select
+        ' Without an account the service runs as the system.
+        Dim accountPointer As LongPtr
+        Dim passwordPointer As LongPtr
+        If Len(account) > 0 Then
+            accountPointer = StrPtr(account)
+            passwordPointer = StrPtr(password)
+        End If
+
+        Dim outcome As String = "Created"
+        Dim manager As LongPtr = OpenManager(ManagerConnect Or ManagerCreateService)
+        Dim service As LongPtr = CreateServiceW(manager, StrPtr(name), StrPtr(displayName), ServiceChangeConfig, OwnProcess, startType, ErrorControlNormal, StrPtr(program), 0, 0, 0, accountPointer, passwordPointer)
+        Dim failure As Long = Err.LastDllError
+        If service = 0 And failure = Exists Then
+            outcome = "Updated"
+            service = OpenServiceW(manager, StrPtr(name), ServiceChangeConfig)
+            failure = Err.LastDllError
+            If service <> 0 Then
+                If ChangeServiceConfigW(service, NoChange, startType, NoChange, StrPtr(program), 0, 0, 0, accountPointer, passwordPointer, StrPtr(displayName)) = 0 Then
+                    failure = Err.LastDllError
+                    CloseServiceHandle service
+                    service = 0
+                End If
+            End If
+        End If
+        If service = 0 Then
+            CloseServiceHandle manager
+            Fail item.Action, "create", name, failure
+        End If
+
+        Dim description As String = runner.Arg(item, "Description")
+        Dim descriptionPointer As LongPtr = StrPtr(description)
+        If Len(description) > 0 Then ChangeServiceConfig2W service, DescriptionLevel, descriptionPointer
+        CloseServiceHandle service
+        CloseServiceHandle manager
+
+        If outcome = "Created" Then runner.Log.RecordService name
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, outcome
+    End Sub
+
+    ' ------------------------------------------------------------ Start/Stop Service
+
+    ' Starts or stops a service and waits for it. The result variable
+    ' receives Yes when the service got there in time and No when not;
+    ' without a variable, not getting there stops the script.
+    Public Sub DoStartStopService(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim name As String = runner.Arg(item, "Name")
+        Dim starting As Boolean = StrComp(ItemValue(item, "Operation"), "Stop", vbTextCompare) <> 0
+        Dim waitText As String = Trim$(runner.Arg(item, "Wait"))
+        If Not IsNumber(waitText) Then Err.Raise vbObjectError + 1120, item.Action, "'" & waitText & "' is not a number of seconds."
+
+        Dim problem As String
+        Dim reached As Boolean = ChangeState(name, starting, ToNumber(waitText), problem)
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then
+            runner.Variables.SetValue resultVariable, IIf(reached, "Yes", "No")
+        ElseIf Not reached Then
+            Err.Raise vbObjectError + 1121, item.Action, problem
+        End If
+    End Sub
+
+    ' Starts or stops a service. Returns True when it is running, or
+    ' stopped, within the time given; otherwise 'problem' says what happened.
+    Private Function ChangeState(ByVal name As String, ByVal starting As Boolean, ByVal seconds As Double, ByRef problem As String) As Boolean
+        Dim wanted As Long = IIf(starting, StateRunning, StateStopped)
+        Dim verb As String = IIf(starting, "start", "stop")
+        Dim manager As LongPtr = OpenManager(ManagerConnect)
+        Dim service As LongPtr = OpenServiceW(manager, StrPtr(name), ServiceQueryStatus Or IIf(starting, ServiceStart, ServiceStop))
+        Dim failure As Long = Err.LastDllError
+        If service = 0 Then
+            CloseServiceHandle manager
+            problem = Explain(verb, name, failure)
+            Return False
+        End If
+
+        Dim status As ServiceStatus
+        Dim accepted As Long
+        If starting Then
+            accepted = StartServiceW(service, 0, 0)
+            failure = Err.LastDllError
+            If accepted = 0 And failure = AlreadyRunning Then accepted = 1
+        Else
+            accepted = ControlService(service, ControlStop, status)
+            failure = Err.LastDllError
+            If accepted = 0 And failure = NotActive Then accepted = 1
+        End If
+
+        Dim reached As Boolean
+        If accepted = 0 Then
+            problem = Explain(verb, name, failure)
+        Else
+            Dim waited As Double
+            Do
+                reached = (CurrentState(service) = wanted)
+                If reached Or waited >= seconds Then Exit Do
+                Sleep PollMilliseconds
+                waited = waited + PollMilliseconds / 1000
+            Loop
+            If Not reached Then problem = "The service '" & name & "' did not " & verb & " within " & seconds & " seconds. It is: " & StateName(CurrentState(service)) & "."
+        End If
+        CloseServiceHandle service
+        CloseServiceHandle manager
+        Return reached
+    End Function
+
+    ' ------------------------------------------------------------ uninstall
+
+    ' Stops a service and removes it. A service that is not there is no
+    ' failure: the removal has nothing left to do.
+    Public Sub RemoveService(ByVal name As String)
+        Dim problem As String
+        If ServiceState(name) = "Missing" Then Exit Sub
+        ChangeState name, False, UninstallStopSeconds, problem
+        Dim manager As LongPtr = OpenManager(ManagerConnect)
+        Dim service As LongPtr = OpenServiceW(manager, StrPtr(name), ServiceDelete)
+        If service <> 0 Then
+            DeleteService service
+            CloseServiceHandle service
+        End If
+        CloseServiceHandle manager
+    End Sub
+
+    ' ------------------------------------------------------------ shared
+
+    Private Function OpenManager(ByVal access As Long) As LongPtr
+        Dim manager As LongPtr = OpenSCManagerW(0, 0, access)
+        If manager = 0 Then Fail "Services", "reach the services of", "this computer", Err.LastDllError
+        Return manager
+    End Function
+
+    Private Function CurrentState(ByVal service As LongPtr) As Long
+        Dim status As ServiceStatus
+        If QueryServiceStatus(service, status) = 0 Then Return 0
+        Return status.CurrentState
+    End Function
+
+    Private Function StateName(ByVal state As Long) As String
+        Select Case state
+            Case StateRunning: Return "Running"
+            Case StateStopped: Return "Stopped"
+            Case StateStartPending: Return "Starting"
+            Case StateStopPending: Return "Stopping"
+            Case StatePaused: Return "Paused"
+        End Select
+        ' Going into or out of a pause, which are rare and brief.
+        Return "Paused"
+    End Function
+
+    Private Function Explain(ByVal verb As String, ByVal name As String, ByVal failure As Long) As String
+        Select Case failure
+            Case AccessDenied: Return "Cannot " & verb & " the service '" & name & "': that needs administrator rights."
+            Case DoesNotExist: Return "Cannot " & verb & " the service '" & name & "': there is no service of that name."
+        End Select
+        Return "Cannot " & verb & " the service '" & name & "' (Windows error " & failure & ")."
+    End Function
+
+    Private Sub Fail(ByVal source As String, ByVal verb As String, ByVal name As String, ByVal failure As Long)
+        Err.Raise vbObjectError + 1122, source, Explain(verb, name, failure)
+    End Sub
+End Module

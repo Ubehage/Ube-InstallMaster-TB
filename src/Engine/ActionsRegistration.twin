@@ -1,0 +1,159 @@
+Module ActionsRegistration
+    ' Telling Windows about files the script has installed:
+    ' Self-Register OCXs/DLLs and Register Font, and their undoing at uninstall.
+
+    Private Type StartupInfo
+        Size As Long
+        Reserved As LongPtr
+        Desktop As LongPtr
+        Title As LongPtr
+        X As Long
+        Y As Long
+        XSize As Long
+        YSize As Long
+        XCountChars As Long
+        YCountChars As Long
+        FillAttribute As Long
+        Flags As Long
+        ShowWindow As Integer
+        Reserved2Bytes As Integer
+        Reserved2 As LongPtr
+        StdInput As LongPtr
+        StdOutput As LongPtr
+        StdError As LongPtr
+    End Type
+
+    Private Type ProcessInformation
+        Process As LongPtr
+        Thread As LongPtr
+        ProcessId As Long
+        ThreadId As Long
+    End Type
+
+    Private Declare PtrSafe Function CreateProcessW Lib "kernel32" (ByVal applicationName As LongPtr, ByVal commandLine As LongPtr, ByVal processAttributes As LongPtr, ByVal threadAttributes As LongPtr, ByVal inheritHandles As Long, ByVal creationFlags As Long, ByVal environment As LongPtr, ByVal currentDirectory As LongPtr, ByRef startup As StartupInfo, ByRef information As ProcessInformation) As Long
+    Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" (ByVal handle As LongPtr, ByVal milliseconds As Long) As Long
+    Private Declare PtrSafe Function GetExitCodeProcess Lib "kernel32" (ByVal process As LongPtr, ByRef exitCode As Long) As Long
+    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
+    Private Declare PtrSafe Function GetSystemDirectoryW Lib "kernel32" (ByVal buffer As LongPtr, ByVal size As Long) As Long
+    Private Declare PtrSafe Function GetWindowsDirectoryW Lib "kernel32" (ByVal buffer As LongPtr, ByVal size As Long) As Long
+    Private Declare PtrSafe Function AddFontResourceW Lib "gdi32" (ByVal fileName As LongPtr) As Long
+    Private Declare PtrSafe Function RemoveFontResourceW Lib "gdi32" (ByVal fileName As LongPtr) As Long
+    Private Declare PtrSafe Function SendMessageTimeoutW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal flags As Long, ByVal timeout As Long, ByRef result As LongPtr) As LongPtr
+
+    Private Const WaitForever As Long = -1
+    Private Const NoWindow As Long = &H8000000
+    Private Const AllWindows As LongPtr = &HFFFF&
+    Private Const FontChange As Long = &H1D
+    Private Const AbortIfHung As Long = 2
+    Private Const FontsKey As String = "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
+
+    ' ------------------------------------------------------------ Self-Register OCXs/DLLs
+
+    ' Registers a DLL or OCX file as regsvr32 does, or takes its
+    ' registration out. The result variable receives Yes or No; without a
+    ' variable, a file that will not register stops the script.
+    Public Sub DoSelfRegister(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "File")
+        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1130, item.Action, "'" & path & "' is not a full path."
+        If Not FileExists(path) Then Err.Raise vbObjectError + 1131, item.Action, "The file '" & path & "' does not exist."
+        Dim unregister As Boolean = StrComp(ItemValue(item, "Operation"), "Unregister", vbTextCompare) = 0
+
+        Dim exitCode As Long = RunRegistration(path, unregister)
+        If exitCode = 0 And Not unregister Then runner.Log.RecordRegistered path
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then
+            runner.Variables.SetValue resultVariable, IIf(exitCode = 0, "Yes", "No")
+        ElseIf exitCode <> 0 Then
+            Err.Raise vbObjectError + 1132, item.Action, "The file '" & path & "' could not be " & IIf(unregister, "unregistered", "registered") & " (regsvr32 ended with " & exitCode & "). " & RegistrationHint(exitCode)
+        End If
+    End Sub
+
+    ' Runs Windows' own regsvr32 on a file, without its message boxes, and
+    ' returns its exit code: 0 when it worked. It finds out by itself
+    ' whether the file is a 32-bit or a 64-bit one.
+    Public Function RunRegistration(ByVal path As String, ByVal unregister As Boolean) As Long
+        Dim commandLine As String = """" & SystemDirectory() & "\regsvr32.exe"" /s " & IIf(unregister, "/u ", "") & """" & path & """"
+        Dim startup As StartupInfo
+        Dim information As ProcessInformation
+        startup.Size = LenB(startup)
+        If CreateProcessW(0, StrPtr(commandLine), 0, 0, 0, NoWindow, 0, 0, startup, information) = 0 Then
+            Err.Raise vbObjectError + 1133, "Self-Register OCXs/DLLs", "Cannot start regsvr32 (Windows error " & Err.LastDllError & ")."
+        End If
+        Dim exitCode As Long
+        WaitForSingleObject information.Process, WaitForever
+        GetExitCodeProcess information.Process, exitCode
+        CloseHandle information.Thread
+        CloseHandle information.Process
+        Return exitCode
+    End Function
+
+    ' What regsvr32's exit codes mean, for the ones an author can act on.
+    Private Function RegistrationHint(ByVal exitCode As Long) As String
+        Select Case exitCode
+            Case 3: Return "The file could not be loaded: it may need other files that are missing, or not be a program library."
+            Case 4: Return "The file has nothing to register itself with: it is not a self-registering library."
+            Case 5: Return "The file refused. Registering for all users needs administrator rights."
+        End Select
+        Return ""
+    End Function
+
+    ' ------------------------------------------------------------ Register Font
+
+    ' Makes a font file known to Windows, at once and after a restart.
+    Public Sub DoRegisterFont(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "File")
+        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1134, item.Action, "'" & path & "' is not a full path."
+        If Not FileExists(path) Then Err.Raise vbObjectError + 1135, item.Action, "The font file '" & path & "' does not exist."
+        Dim name As String = Trim$(runner.Arg(item, "Name"))
+        If Len(name) = 0 Then name = DefaultFontName(path)
+        Dim forEveryone As Boolean = StrComp(ItemValue(item, "Scope"), "Current User", vbTextCompare) <> 0
+        Dim root As String = IIf(forEveryone, "HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER")
+
+        ' A font in Windows' own Fonts directory is listed by its file
+        ' name alone; one kept anywhere else by its full path.
+        Dim listed As String = path
+        If forEveryone And StrComp(ParentPath(path), WindowsDirectory() & "\Fonts", vbTextCompare) = 0 Then listed = FileNamePart(path)
+
+        If AddFontResourceW(StrPtr(path)) = 0 Then Err.Raise vbObjectError + 1136, item.Action, "'" & path & "' is not a font file that Windows can use."
+        runner.Log.RecordFont path
+        WriteRegistryValue root, FontsKey, name, listed, "String"
+        runner.Log.RecordRegistryValue root, FontsKey, name
+        TellProgramsAboutFonts
+    End Sub
+
+    ' Takes a font out of use, at uninstall. Its entry in the registry is
+    ' recorded separately and removed as any registry value is.
+    Public Sub UnloadFont(ByVal path As String)
+        If RemoveFontResourceW(StrPtr(path)) <> 0 Then TellProgramsAboutFonts
+    End Sub
+
+    Private Sub TellProgramsAboutFonts()
+        Dim result As LongPtr
+        SendMessageTimeoutW AllWindows, FontChange, 0, 0, AbortIfHung, 1000, result
+    End Sub
+
+    ' "Example Sans (TrueType)" for Example Sans.ttf: the name Windows
+    ' lists a font under when the author gives none.
+    Private Function DefaultFontName(ByVal path As String) As String
+        Dim name As String = FileNamePart(path)
+        Dim dot As Long = InStrRev(name, ".")
+        Dim kind As String = "TrueType"
+        If dot > 0 Then
+            If StrComp(Mid$(name, dot), ".otf", vbTextCompare) = 0 Then kind = "OpenType"
+            name = Left$(name, dot - 1)
+        End If
+        Return name & " (" & kind & ")"
+    End Function
+
+    Private Function SystemDirectory() As String
+        Dim buffer As String = String$(260, vbNullChar)
+        Dim length As Long = GetSystemDirectoryW(StrPtr(buffer), Len(buffer))
+        Return Left$(buffer, length)
+    End Function
+
+    Private Function WindowsDirectory() As String
+        Dim buffer As String = String$(260, vbNullChar)
+        Dim length As Long = GetWindowsDirectoryW(StrPtr(buffer), Len(buffer))
+        Return Left$(buffer, length)
+    End Function
+End Module

@@ -11,24 +11,33 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 This is version 0.9.0: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
 
 - It has only been run on the development machine, not yet on a clean Windows installation.
-- A few actions are still to come: services, fonts, and registering DLL files.
 - The programs are not signed, so Windows warns about them when they are downloaded.
 - The script format is settling, but may still change in small ways.
 
 ## Change log
 
+### 0.9.1 (not yet released)
+
+- Added Windows services: Create Service, Start/Stop Service, Check Service.
+- Added Register Font and Self-Register OCXs/DLLs.
+- Added a setting for the name of the installer file.
+- Added folders shared by all users: `%COMMON_PROGRAMS%`, `%COMMON_DESKTOP%`, `%COMMON_STARTMENU%`.
+- Changed the Standard installer template to install into Program Files for all users.
+- Fixed the title bar icon of the installer's windows.
+
 ### 0.9.0 (1 December 2026)
 
-The first numbered release. Since the first preview:
-
-- **Settings** window: the installer's product name, company, version, copyright and icon; whether it asks for administrator rights; compiler variables.
-- **Dialogs**: pictures (banner, left side, or placed freely); every button stores a value of your choice in a variable of your choice; Browse is a control of its own.
-- **New actions**: Call DLL Function, Check Configuration, Check Disk Space, Check In-use File, Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path, Include Script, Compiler Variable If/Else/End, Halt Compilation.
-- **Files**: rules for replacing an existing file by version or size; files in use are replaced at the next restart or moved aside, and the user is asked about restarting.
-- **Large installers**: up to 4 GB of files, built and installed in about 50 MB of memory.
-- **Command line**: `Setup.exe NAME=value` sets a script variable.
-- Variable names are always shown and saved in capitals.
-- Studio and Setup have their own icons.
+- Added a Settings window: product name, company, version, copyright, icon, administrator rights, compiler variables.
+- Added pictures in dialogs.
+- Added 16 actions, among them Call DLL Function, Check Configuration, Search for File, Read/Update Text File and Include Script.
+- Added rules for replacing existing files, and handling of files that are in use.
+- Added restart support.
+- Added setting variables from the installer's command line.
+- Added installers of up to 4 GB.
+- Added icons for Studio and for installers.
+- Changed dialog buttons: each stores a value in a variable of your choice.
+- Changed variable names to always be in capitals.
+- Fixed Create Directory, Delete File(s) and Rename acting on incomplete paths.
 
 ## How it works
 
@@ -82,7 +91,7 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 | Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Include Script (another script file in place of the line), Compiler Variable If, Else and End, Halt Compilation, Exit Installation, Pause, Remark |
 | Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists, Get System Information, Check Disk Space, Check Configuration, Check In-use File, Search for File, Find File in Path |
 | Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees, with rules for replacing an existing file (always, never, by version, by size) and for files that are in use; Create Directory, Delete File(s), Rename File/Directory, Edit INI File, Set File Attributes, Insert Line Into Text File, Read/Update Text File (a loop over the lines of a file) |
-| System | Edit Registry, Create Shortcut, Execute Program, Call DLL Function (with a parameter list, and results handed back in variables), Add Directory to Path, Require Administrator |
+| System | Edit Registry, Create Shortcut, Execute Program, Call DLL Function (with a parameter list, and results handed back in variables), Self-Register OCXs/DLLs, Register Font, Create Service, Start/Stop Service, Check Service, Add Directory to Path, Require Administrator |
 | Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
 | User interface | Custom Dialog, Wizard Loop, Set Progress Bar, Display Message, Prompt for Text, Prompt for Filename, Browse for Directory, Display Text File, Display Progress Message |
 
@@ -131,7 +140,6 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- More actions: services, fonts, and registering DLL files.
 - A run on clean Windows installations, and signed programs.
 
 ## Licence

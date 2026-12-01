@@ -324,6 +324,11 @@ Class ScriptRunner
             Case "include script", "compiler variable if", "compiler variable else", "compiler variable end", "halt compilation"
                 Err.Raise vbObjectError + 1030, item.Action, "A line that belongs to the build cannot be run as it is. The script must be compiled, or run from Studio, which settles such lines first."
             Case "call dll function": DoCallDllFunction Me, item
+            Case "self-register ocxs/dlls": DoSelfRegister Me, item
+            Case "register font": DoRegisterFont Me, item
+            Case "create service": DoCreateService Me, item
+            Case "start/stop service": DoStartStopService Me, item
+            Case "check service": DoCheckService Me, item
             Case "add directory to path": DoAddDirectoryToPath Me, item
             Case "open/close install.log": DoInstallLog Me, item
             Case "add text to install.log": DoAddTextToLog Me, item

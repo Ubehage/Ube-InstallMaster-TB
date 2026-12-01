@@ -23,6 +23,7 @@ Class SettingsForm
         VersionText.Text = settings.GetField(VersionField)
         CopyrightText.Text = settings.GetField(CopyrightField)
         IconText.Text = settings.GetField(IconField)
+        InstallerText.Text = settings.GetField(InstallerFileField)
         mAskedBefore = AsksForAdministrator(settings)
         AdministratorCheck.Value = IIf(mAskedBefore, vbChecked, vbUnchecked)
 
@@ -159,6 +160,7 @@ Class SettingsForm
         StoreDetail settings, VersionField, VersionText.Text
         StoreDetail settings, CopyrightField, CopyrightText.Text
         StoreDetail settings, IconField, IconText.Text
+        StoreDetail settings, InstallerFileField, InstallerText.Text
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
 
         Dim variables As New ScriptVariables

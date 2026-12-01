@@ -81,6 +81,22 @@ Class InstallLog
         Record "Ini", fileName, section, key
     End Sub
 
+    ' A service the script created: uninstall stops and removes it.
+    Public Sub RecordService(ByVal name As String)
+        Record "Service", name
+    End Sub
+
+    ' A DLL or OCX file the script registered: uninstall unregisters it
+    ' before the file itself, recorded earlier, is deleted.
+    Public Sub RecordRegistered(ByVal path As String)
+        Record "Registered", path
+    End Sub
+
+    ' A font the script brought into use: uninstall takes it out of use.
+    Public Sub RecordFont(ByVal path As String)
+        Record "Font", path
+    End Sub
+
     Public Sub RecordText(ByVal text As String)
         Record "Text", text
     End Sub

@@ -64,6 +64,7 @@ Class DialogForm
             ' A window that must stay open cannot be shown modally, since
             ' that only returns when it is hidden. Wait for a button instead.
             Me.Enabled = True
+            ShowProgramIcon Me.hWnd
             If Not Me.Visible Then Me.Show vbModeless
             mWaiting = True
             Do While mWaiting
@@ -72,6 +73,7 @@ Class DialogForm
             Loop
             Me.Enabled = False      ' until the next page is shown
         Else
+            ShowProgramIcon Me.hWnd
             Me.Show vbModal
         End If
         ShowDialogItem = mResult

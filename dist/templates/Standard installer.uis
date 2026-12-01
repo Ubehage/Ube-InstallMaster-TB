@@ -1,7 +1,4 @@
 Document Type: UIS
-settings
-  Administrator Rights=No
-end
 item: Remark
   Text=A complete installer: a wizard asks where to install, the files are copied with a progress bar, and the program can be uninstalled from Windows.
 end
@@ -21,11 +18,11 @@ item: Set Variable
   Value=1.0
 end
 item: Remark
-  Text=MAINDIR is where the program is installed. This default needs no administrator rights.
+  Text=MAINDIR is where the program is installed: Program Files, for every user of the computer. The installer asks for administrator rights; that is the switch in Settings.
 end
 item: Set Variable
   Variable=MAINDIR
-  Value=%LOCALAPPDATA%\Programs\%APPTITLE%
+  Value=%PROGRAM_FILES%\%APPTITLE%
 end
 item: Wizard Loop
 end
@@ -209,7 +206,7 @@ item: Remark
   Text=Change the target to your program's own file.
 end
 item: Create Shortcut
-  Shortcut=%PROGRAMS%\%APPTITLE%.lnk
+  Shortcut=%COMMON_PROGRAMS%\%APPTITLE%.lnk
   Target=%MAINDIR%\MyApplication.exe
 end
 item: End Statement
@@ -220,6 +217,7 @@ item: Register Uninstall
   Uninstaller=%MAINDIR%\Uninstall.exe
   Publisher=%PUBLISHER%
   Version=%VERSION%
+  Scope=All Users
 end
 item: Display Progress Message
 end

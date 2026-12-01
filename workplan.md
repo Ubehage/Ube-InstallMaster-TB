@@ -20,7 +20,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
-| A-04 · Remaining everyday actions | In progress: 13 done, see the task |
+| A-04 · Remaining everyday actions | Done |
 | D-01 · Dialog model and Setup's renderer | Done |
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
@@ -106,7 +106,7 @@ From [the Wise inventory](docs/wise-action-inventory.md): Get System Information
 
 Done (2026-12-01): Check Configuration, Call DLL Function, Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Prompt for Filename, Add Directory to Path. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
 
-Still to do: Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service. The owner will test these when there is time, since they need administrator rights. Lists of edits in `Edit Registry` and `Edit INI File` are not wanted: the owner chose one edit per line. Radio Button Dialog is covered by Custom Dialog.
+Self-Register OCXs/DLLs, Register Font, Create Service, Start/Stop Service and Check Service followed the same day; services await the owner's hands-on test. Lists of edits in `Edit Registry` and `Edit INI File` are not wanted: the owner chose one edit per line. Radio Button Dialog is covered by Custom Dialog.
 
 16-bit, Windows 9x, floppy, BDE, and WinCE actions are not carried over.
 
@@ -359,6 +359,15 @@ Also this day, at the owner's request: `media\screenshot.png` was replaced by a 
 **2026-12-01 · Releases on GitHub; 0.9.0 published.** The owner asked for releases with two files, named `Ube-InstallMaster_<version>.zip` and `Ube-InstallMaster_<version>_source.zip`, and a version that rises with each release. Agreed with the owner: three numbers (0.9.0, 0.9.1, ... 1.0.0 at the end of the beta); a release only on the owner's word, not on every push; the console runner and the scripts in `tools` and `tests` in neither file. `tools\publish.ps1` checks that the commit is clean and pushed, that `dist` is newer than the last source change, that the programs and projects agree on the version, that the README's change log has its entry and that it was not released before; then it builds the two files, and with `-Publish` tags and releases. The program file was unzipped to a fresh folder and its Studio compiled the demo.
 
 Version 0.9.0 was published as a pre-release from commit `720611c`, tag `v0.9.0`: https://github.com/Ubehage/Ube-InstallMaster-TB/releases/tag/v0.9.0. On that first run the script stopped after pushing the tag, because it took git's progress output for an error; the release was then created by hand from the same two files, and the script's git helper was corrected. The corrected path has not been run end to end yet.
+
+**2026-12-01 · Four answers from the owner, and the last actions of A-04.** The owner's answers: "Title bars should show the installer's icon, not TwinBASIC's." "Yes, installer file names are meant to be fully customized. Keep the current behavior as default." "Yes, keep labels as they are." And of the Standard installer template: "Switch that and make it a traditional installer." The owner also asked for the change log to be "more concise and less internal/technical. Something like 'Fixed removing files', 'Added installing this particular service'"; both entries were rewritten that way, and new entries are to be written so.
+
+- *Icons.* `DialogForm`, `PromptForm` and `ProgressForm` call `ShowProgramIcon` before they show.
+- *Installer file.* Settings field `Installer File`; `ScriptSettings.InstallerPath` gives Compile the path, and the field is kept out of the compiled script.
+- *Template.* It installs to `%PROGRAM_FILES%`, puts its shortcut in `%COMMON_PROGRAMS%`, registers for all users, and asks for administrator rights. `COMMON_DESKTOP`, `COMMON_STARTMENU` and `COMMON_PROGRAMS` are new standard variables and count as protected places.
+- *Actions.* `ActionsServices` (Create Service, Start/Stop Service, Check Service, and `RemoveService` for uninstall) and `ActionsRegistration` (Self-Register OCXs/DLLs through Windows' regsvr32, Register Font). The install log has three new records, `Service`, `Registered` and `Font`, which `Uninstaller` undoes. The four that change something are left out of test runs.
+
+Verified: `tools\test-registration.ps1` 10 of 10, for real and without administrator rights: a test library built by `tools\make-test-library.ps1` (an ActiveX DLL that registers itself for the current user) is installed, registered, created and called from another process, and a font is registered for the current user under a given name and under its file's name; uninstall from the log unregisters, takes the fonts out and removes every file. `tests\services.uis` and `tests\services-font.uis` cover Check Service on a running and a missing service, starting and stopping a missing one, and the refusals. The Settings window and the Create Service dialog were captured. Not verified: creating, updating, starting, stopping and removing a service, which need administrator rights (`tests\manual\4-services.uis` and `5-after-uninstall.uis` are for the owner); Register Font for all users; a 32-bit library; the icon in the title bars, the installer file name through Studio's Compile, and the template as a whole, on screen.
 
 Where the owner's input is needed before going on:
 

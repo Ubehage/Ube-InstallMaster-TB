@@ -25,7 +25,10 @@ Class ProgressForm
     End Sub
 
     Private Sub Appear()
-        If Not Me.Visible Then Me.Show
+        If Not Me.Visible Then
+            ShowProgramIcon Me.hWnd
+            Me.Show
+        End If
         DoEvents
     End Sub
 End Class
