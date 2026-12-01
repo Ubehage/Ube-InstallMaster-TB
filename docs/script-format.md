@@ -40,6 +40,8 @@ end
 
 A variable is written in two ways, and the two are never mixed.
 
+Variable names are written in capitals, so that they stand out from the text around them. The interpreter does not mind how a name is written, but Studio puts every name in capitals: in a field that names a variable, in each `%name%` of a text, and in an expression, whether typed in a dialog or found in a script that is opened. A pair of percent signs with anything but a name between them is left alone, and so are label names and text inside quotes in an expression.
+
 - **Naming a variable.** A field that says which variable to set or test holds the bare name: `APP_DIR`. Names are letters, digits, and underscores, with no spaces and no percent signs, and are not case-sensitive. Studio's dialogs and Compile reject anything else.
 - **Using a variable.** Anywhere in any text field, `%APP_DIR%` is replaced by the variable's value when the action runs. A reference to a variable that has not been set is left unchanged, as in Wise. `%%` produces one `%`.
 
@@ -89,7 +91,7 @@ item: Remark
 ...
 ```
 
-**Installer details.** `Product Name`, `Company`, `Description`, `Version`, and `Copyright` are written into the installer as its version information, which Windows shows in the file's properties and when it asks for consent. A version is one to four numbers from 0 to 65535 with full stops between them. Without a description the product name is used. An installer whose script gives none of the five keeps the details of the Setup program. The uninstaller written by `Register Uninstall` carries the same details.
+**Installer details.** `Product Name`, `Company`, `Description`, `Version`, and `Copyright` are written into the installer as its version information, which Windows shows in the file's properties and when it asks for consent. `Icon` names an `.ico` file, relative to the script, that becomes the installer's icon in place of Setup's own; it may contain compiler variables, and the file's name is not carried into the installer. A version is one to four numbers from 0 to 65535 with full stops between them. Without a description the product name is used. An installer whose script gives none of the five keeps the details of the Setup program. The uninstaller written by `Register Uninstall` carries the same details.
 
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 

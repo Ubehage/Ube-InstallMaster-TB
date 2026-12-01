@@ -1,0 +1,171 @@
+Module VariableNames
+    ' Variable names are written in capitals, so that they stand out from
+    ' the text around them. The interpreter does not mind how a name is
+    ' written; this module is what puts a script right: every field that
+    ' names a variable, every %name% in a text, and every variable in an
+    ' expression. Studio applies it to whatever the author enters or opens.
+    '
+    ' Label names are the author's own and are left as they are.
+
+    ' Puts every variable name of a script in capitals. Returns True when
+    ' anything was changed.
+    Public Function UppercaseVariableNames(ByVal script As InstallScript) As Boolean
+        Dim changed As Boolean
+        Dim line As Long
+        Dim item As ScriptItem
+        Dim control As ScriptItem
+        For line = 1 To script.Count
+            Set item = script.Item(line)
+            If UppercaseItem(item, FindAction(item.Action)) Then changed = True
+            For Each control In item.Controls
+                If UppercaseItem(control, FindControlType(control.Action)) Then changed = True
+            Next
+        Next
+
+        ' The compiler variables in the settings are NAME=value.
+        Dim settings As ScriptItem = script.Settings
+        Dim index As Long
+        Dim entry As String
+        Dim separator As Long
+        For index = 0 To settings.FieldCount - 1
+            If StrComp(settings.FieldKey(index), CompilerVariableField, vbTextCompare) = 0 Then
+                entry = settings.FieldValue(index)
+                separator = InStr(entry, "=")
+                If separator > 1 Then
+                    If PutValue(settings, index, UCase$(Left$(entry, separator - 1)) & Mid$(entry, separator)) Then changed = True
+                End If
+            End If
+        Next
+        Return changed
+    End Function
+
+    Private Function UppercaseItem(ByVal item As ScriptItem, ByVal definition As ActionDef) As Boolean
+        If definition Is Nothing Then Return False
+        Dim namesLabels As Boolean = (StrComp(item.Action, "Label", vbTextCompare) = 0 Or StrComp(item.Action, "Jump To", vbTextCompare) = 0)
+        ' The Value of a condition on an expression, and of a Set Variable
+        ' that evaluates one, is an expression and not a text.
+        Dim valueIsExpression As Boolean = (StrComp(item.GetField("Comparison"), ExpressionTrue, vbTextCompare) = 0) Or (StrComp(item.GetField("Operation"), "Evaluate Expression", vbTextCompare) = 0)
+
+        Dim changed As Boolean
+        Dim index As Long
+        Dim field As FieldDef
+        Dim value As String
+        For index = 0 To item.FieldCount - 1
+            Set field = definition.FindField(item.FieldKey(index))
+            If Not field Is Nothing Then
+                value = item.FieldValue(index)
+                Select Case field.Kind
+                    Case fkVariable
+                        If Not namesLabels Then value = UCase$(value)
+                    Case fkText, fkMultiLine, fkPath, fkSourceFile
+                        If valueIsExpression And StrComp(field.Key, "Value", vbTextCompare) = 0 Then
+                            value = UppercaseExpression(value)
+                        Else
+                            value = UppercaseReferences(value)
+                        End If
+                    Case fkParameters
+                        value = UppercaseParameter(value)
+                End Select
+                If PutValue(item, index, value) Then changed = True
+            End If
+        Next
+        Return changed
+    End Function
+
+    Private Function PutValue(ByVal item As ScriptItem, ByVal index As Long, ByVal value As String) As Boolean
+        If item.FieldValue(index) = value Then Return False
+        item.SetFieldValue index, value
+        Return True
+    End Function
+
+    ' Puts the name of every %name% in a text in capitals. A pair of
+    ' percent signs with anything but a name between them is left alone.
+    Public Function UppercaseReferences(ByVal text As String) As String
+        If InStr(text, "%") = 0 Then Return text
+        Dim names As New ScriptVariables
+        Dim result As String
+        Dim position As Long = 1
+        Dim start As Long
+        Dim finish As Long
+        Do
+            start = InStr(position, text, "%")
+            If start = 0 Then Exit Do
+            If Mid$(text, start + 1, 1) = "%" Then
+                ' %% stands for one percent sign.
+                result = result & Mid$(text, position, start + 2 - position)
+                position = start + 2
+            Else
+                finish = InStr(start + 1, text, "%")
+                If finish = 0 Then Exit Do
+                If names.IsValidName(Mid$(text, start + 1, finish - start - 1)) Then
+                    result = result & Mid$(text, position, start - position) & UCase$(Mid$(text, start, finish - start + 1))
+                    position = finish + 1
+                Else
+                    ' Not a name: this sign stays, and the next may start one.
+                    result = result & Mid$(text, position, start + 1 - position)
+                    position = start + 1
+                End If
+            End If
+        Loop
+        Return result & Mid$(text, position)
+    End Function
+
+    ' Puts the variables of an expression in capitals: every word that is
+    ' not inside quotes, is not And, Or or Not, and is not a function, which
+    ' is a word followed by an opening bracket.
+    Public Function UppercaseExpression(ByVal expression As String) As String
+        Const Letters As String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
+        Const WordCharacters As String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789$"
+        Dim result As String
+        Dim position As Long = 1
+        Dim finish As Long
+        Dim character As String
+        Dim word As String
+        Do While position <= Len(expression)
+            character = Mid$(expression, position, 1)
+            If character = """" Then
+                ' Text in quotes is copied as it is; "" inside it is a quote.
+                finish = position + 1
+                Do While finish <= Len(expression)
+                    If Mid$(expression, finish, 1) = """" Then
+                        If Mid$(expression, finish + 1, 1) <> """" Then Exit Do
+                        finish = finish + 1
+                    End If
+                    finish = finish + 1
+                Loop
+                result = result & Mid$(expression, position, finish - position + 1)
+                position = finish + 1
+            ElseIf InStr(Letters, character) > 0 Then
+                finish = position
+                Do While finish <= Len(expression) AndAlso InStr(WordCharacters, Mid$(expression, finish, 1)) > 0
+                    finish = finish + 1
+                Loop
+                word = Mid$(expression, position, finish - position)
+                Select Case LCase$(word)
+                    Case "and", "or", "not"
+                    Case Else
+                        If Left$(LTrim$(Mid$(expression, finish)), 1) <> "(" Then word = UCase$(word)
+                End Select
+                result = result & word
+                position = finish
+            Else
+                ' Everything else, %name% included: its letters are a word.
+                result = result & character
+                position = position + 1
+            End If
+        Loop
+        Return result
+    End Function
+
+    ' One parameter of a DLL call: the variable it is passed through, or
+    ' the variables in its value.
+    Private Function UppercaseParameter(ByVal line As String) As String
+        Dim typeName As String, pass As String, length As String, value As String
+        ReadParameter line, typeName, pass, length, value
+        If Len(value) = 0 Then Return line
+        Dim renamed As String = UppercaseReferences(value)
+        If StrComp(pass, "Variable", vbTextCompare) = 0 Then renamed = UCase$(value)
+        ' The value is the last part of the line; the rest stays as written.
+        Return Left$(line, Len(line) - Len(value)) & renamed
+    End Function
+End Module

@@ -29,7 +29,9 @@ End
 
 **Compile** checks the script and packs it, together with the files it installs, into one `.exe` next to the script file.
 
-**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. *Installer details* are the product name, company, description, version and copyright that Windows shows for the installer file. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
+**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. *Installer details* are the product name, company, description, version, copyright and icon that Windows shows for the installer file. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
+
+Variable names are always in capitals, so they stand out in the listing; Studio fixes a name typed in lower case by itself.
 
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. It can carry files of any size up to the 4 GB that Windows allows a program file. `Setup.exe /S` runs silently, and `Setup.exe NAME=value` sets a script variable from the command line.
 

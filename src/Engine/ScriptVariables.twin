@@ -33,7 +33,8 @@ Class ScriptVariables
         If Exists(key) Then
             mValues.Remove key
         Else
-            mNames.Add name, key
+            ' Names are kept in capitals, however the script wrote them.
+            mNames.Add key, key
         End If
         mValues.Add value, key
     End Sub

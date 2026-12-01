@@ -51,6 +51,11 @@ Class ScriptItem
         Return mValues(index)
     End Function
 
+    ' Gives the field at an index a new value; its key and place stay.
+    Public Sub SetFieldValue(ByVal index As Long, ByVal value As String)
+        mValues(index) = value
+    End Sub
+
     Public Function HasField(ByVal key As String) As Boolean
         Return FindField(key) >= 0
     End Function

@@ -8,10 +8,12 @@ Class SettingsForm
     Private mNames As Collection        ' the compiler variables, in order
     Private mValues As Collection       ' their values, by upper-case name
     Private mAccepted As Boolean
+    Private mScriptFolder As String
 
     ' Edits the settings in place. Returns False when the author cancels,
     ' leaving them unchanged.
-    Public Function EditSettings(ByVal settings As ScriptItem, ByVal script As InstallScript) As Boolean
+    Public Function EditSettings(ByVal settings As ScriptItem, ByVal script As InstallScript, ByVal scriptFolder As String) As Boolean
+        mScriptFolder = scriptFolder
         DetailsHeader.FontBold = True
         VariablesHeader.FontBold = True
         ProductText.Text = settings.GetField(ProductNameField)
@@ -19,6 +21,7 @@ Class SettingsForm
         DescriptionText.Text = settings.GetField(DescriptionField)
         VersionText.Text = settings.GetField(VersionField)
         CopyrightText.Text = settings.GetField(CopyrightField)
+        IconText.Text = settings.GetField(IconField)
 
         Set mNames = New Collection
         Set mValues = New Collection
@@ -36,6 +39,16 @@ Class SettingsForm
         EditSettings = mAccepted
         Unload Me
     End Function
+
+    Private Sub IconBrowse_Click()
+        Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the installer's icon", "Icons|*.ico", mScriptFolder)
+        If Len(path) = 0 Then Exit Sub
+        ' An icon under the script's folder is stored relative to it, so
+        ' the script and its files can be moved together.
+        Dim prefix As String = WithoutTrailingBackslash(mScriptFolder) & "\"
+        If Len(mScriptFolder) > 0 And StrComp(Left$(path, Len(prefix)), prefix, vbTextCompare) = 0 Then path = Mid$(path, Len(prefix) + 1)
+        IconText.Text = path
+    End Sub
 
     ' ------------------------------------------------------------ compiler variables
 
@@ -60,7 +73,7 @@ Class SettingsForm
 
     ' Adds the variable named in the box, or gives it a new value.
     Private Sub SetButton_Click()
-        Dim name As String = Trim$(NameText.Text)
+        Dim name As String = UCase$(Trim$(NameText.Text))
         Dim checker As New ScriptVariables
         If Not checker.IsValidName(name) Then
             MsgBox "'" & name & "' is not a valid variable name." & vbCrLf & vbCrLf & VariableNameRule, vbExclamation, Me.Caption
@@ -128,6 +141,7 @@ Class SettingsForm
         StoreDetail settings, DescriptionField, DescriptionText.Text
         StoreDetail settings, VersionField, VersionText.Text
         StoreDetail settings, CopyrightField, CopyrightText.Text
+        StoreDetail settings, IconField, IconText.Text
 
         Dim variables As New ScriptVariables
         Dim name As Variant

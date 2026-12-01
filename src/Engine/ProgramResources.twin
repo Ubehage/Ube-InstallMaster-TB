@@ -1,0 +1,75 @@
+Module ProgramResources
+    ' Finds the resources of one type that a program file holds, so that
+    ' they can be taken out when an installer gets its own in their place.
+    '
+    ' A resource is listed as "<language>|<name>", where the name is "#"
+    ' and a number, or a text name.
+
+    Private Declare PtrSafe Function LoadLibraryExW Lib "kernel32" (ByVal fileName As LongPtr, ByVal file As LongPtr, ByVal flags As Long) As LongPtr
+    Private Declare PtrSafe Function FreeLibrary Lib "kernel32" (ByVal module As LongPtr) As Long
+    Private Declare PtrSafe Function EnumResourceNamesW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal callback As LongPtr, ByVal parameter As LongPtr) As Long
+    Private Declare PtrSafe Function EnumResourceLanguagesW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal callback As LongPtr, ByVal parameter As LongPtr) As Long
+    Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
+    Private Declare PtrSafe Function lstrlenW Lib "kernel32" (ByVal text As LongPtr) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    Private Const LoadAsDataFile As Long = 2
+    Private Const LargestNumberedName As Long = 65535
+
+    Private mNames As Collection
+    Private mFound As Collection
+    Private mCurrentName As String
+
+    ' The resources of a type in a program file. Call before the file is
+    ' opened for updating, which closes it to everything else.
+    Public Function ResourcesOf(ByVal programPath As String, ByVal resourceType As Long) As Collection
+        Set mNames = New Collection
+        Set mFound = New Collection
+        Dim module As LongPtr = LoadLibraryExW(StrPtr(programPath), 0, LoadAsDataFile)
+        If module = 0 Then Return mFound
+        EnumResourceNamesW module, resourceType, AddressOf NoteName, 0
+        Dim name As Variant
+        For Each name In mNames
+            mCurrentName = CStr(name)
+            If Left$(mCurrentName, 1) = "#" Then
+                EnumResourceLanguagesW module, resourceType, CLng(Mid$(mCurrentName, 2)), AddressOf NoteLanguage, 0
+            Else
+                EnumResourceLanguagesW module, resourceType, StrPtr(mCurrentName), AddressOf NoteLanguage, 0
+            End If
+        Next
+        FreeLibrary module
+        Return mFound
+    End Function
+
+    Private Function NoteName(ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal parameter As LongPtr) As Long
+        If resourceName >= 0 And resourceName <= LargestNumberedName Then
+            mNames.Add "#" & CLng(resourceName)
+        Else
+            Dim text As String = String$(lstrlenW(resourceName), vbNullChar)
+            If Len(text) > 0 Then CopyMemory StrPtr(text), resourceName, LenB(text)
+            mNames.Add text
+        End If
+        Return 1
+    End Function
+
+    Private Function NoteLanguage(ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal parameter As LongPtr) As Long
+        mFound.Add CLng(language) & "|" & mCurrentName
+        Return 1
+    End Function
+
+    ' Takes the listed resources out, in a resource update that is under way.
+    Public Sub RemoveResources(ByVal update As LongPtr, ByVal resourceType As Long, ByVal resources As Collection)
+        Dim entry As Variant
+        Dim separator As Long
+        Dim name As String
+        For Each entry In resources
+            separator = InStr(entry, "|")
+            name = Mid$(entry, separator + 1)
+            If Left$(name, 1) = "#" Then
+                UpdateResourceW update, resourceType, CLng(Mid$(name, 2)), CInt(Left$(entry, separator - 1)), 0, 0
+            Else
+                UpdateResourceW update, resourceType, StrPtr(name), CInt(Left$(entry, separator - 1)), 0, 0
+            End If
+        Next
+    End Sub
+End Module

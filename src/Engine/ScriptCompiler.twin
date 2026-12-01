@@ -11,6 +11,7 @@ Class ScriptCompiler
     Private mPayloadFiles As Collection
     Private mCompiled As InstallScript
     Private mExpanded As InstallScript
+    Private mIconPath As String
 
     ' Compiler variables given for this build, which replace the script's own.
     Public Overrides As ScriptVariables
@@ -34,6 +35,11 @@ Class ScriptCompiler
     ' place of their Include Script lines. This is what a test run runs.
     Public Property Get ExpandedScript() As InstallScript
         Return mExpanded
+    End Property
+
+    ' The full path of the installer's icon, or "" when the script names none.
+    Public Property Get IconPath() As String
+        Return mIconPath
     End Property
 
     ' The script line of each entry in Errors.
@@ -110,6 +116,7 @@ Class ScriptCompiler
         Next
         Set mCompiled.Settings = script.Settings.Clone()
         CheckSettings script.Settings
+        FindIcon script, scriptFolder
         Return mErrors.Count = 0
     End Function
 
@@ -265,6 +272,25 @@ Class ScriptCompiler
         If Not IsNumber(size) OrElse ToNumber(size) < 0 Then
             AddError line, definition.Name & ": '" & ItemValue(item, "Replace") & "' needs a size in bytes."
         End If
+    End Sub
+
+    ' The installer's icon is a file on the author's machine. Its place is
+    ' handed to whoever builds the package, and kept out of the compiled
+    ' script, which would otherwise carry the author's path to every user.
+    Private Sub FindIcon(ByVal script As InstallScript, ByVal scriptFolder As String)
+        mIconPath = ""
+        mCompiled.Settings.RemoveField IconField
+        Dim name As String = Trim$(CompilerVariablesOf(script).Expand(script.Settings.GetField(IconField)))
+        If Len(name) = 0 Then Exit Sub
+        Dim path As String = name
+        If Not IsAbsolutePath(name) Then path = WithoutTrailingBackslash(scriptFolder) & "\" & name
+        Dim problem As String = IconProblem(path)
+        If Len(problem) > 0 Then
+            mErrors.Add "Settings: the icon '" & name & "' cannot be used: " & problem
+            mErrorLines.Add 0
+            Exit Sub
+        End If
+        mIconPath = path
     End Sub
 
     Private Sub CheckSettings(ByVal settings As ScriptItem)

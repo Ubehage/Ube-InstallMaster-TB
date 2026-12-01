@@ -61,6 +61,12 @@ Module RunnerMain
                 Return RunScript(script, scriptPath, arguments)
             Case "list"
                 Return ListScript(script)
+            Case "capitals"
+                ' The script with its variable names put in capitals, as
+                ' Studio does with whatever is entered or opened.
+                UppercaseVariableNames script
+                PrintLine script.Serialize()
+                Return 0
             Case "format"
                 ' The script as Studio would save it. A script that is
                 ' printed unchanged survives being opened and saved.
@@ -81,7 +87,7 @@ Module RunnerMain
                     compiler.Overrides.SetValue Left$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") - 1), Mid$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") + 1)
                 Next
                 If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
-                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator
+                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath
                 PrintLine "Built " & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
                 PrintAdministratorNeed compiler
                 Return 0
@@ -164,6 +170,7 @@ Module RunnerMain
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner format <script.uis>"
+        PrintLine "  UbeRunner capitals <script.uis>"
         PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe> [COMPILER_VARIABLE=value ...]"
         PrintLine "  UbeRunner uninstall <Install.log> [--no]"
         Return 2

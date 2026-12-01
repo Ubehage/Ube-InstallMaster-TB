@@ -328,6 +328,15 @@ Verified: `tests\compilervars.uis` (kept and left-out blocks, nested both ways, 
 
 My own choices, open to change: the gear has no caption because the toolbar is full at the window's starting width; a compiler variable is written `%NAME%` like any other, not Wise's `%_NAME_%`; Compile does not ask for values each time.
 
+**2026-12-01 · Capitals for variable names, and the installer's icon.** The owner's words: "Variables should all be uppercase. It makes them easier to read against other text, in my mind. If the user writes a variable in lowercase, it must be fixed automatically." And: "Yes, I would like an icon field for the installer. We will also make a default installer-icon." The gear button without a caption was approved as it is.
+
+- *Capitals.* `VariableNames.UppercaseVariableNames` goes through a script by the catalog: variable fields, `%name%` in texts, paths and source names, variables in expressions (not words in quotes, not And/Or/Not, not functions), the variables of DLL parameters, the controls of dialogs, and compiler variables. Label names are left alone; that is my choice, since the owner spoke of variables. Studio applies it after every change and when a script is opened; an opened script that needed it is marked as changed and a message says so. `ScriptVariables` keeps names in capitals, so the Variables panel shows them that way for any script. The interpreter is as indifferent to case as before.
+- *Icon.* Settings has an `Icon` field with a Browse button. `IconResource` checks the `.ico` file and puts its pictures in place of the stub's icons; `ProgramResources` lists and removes a program's resources of a type, and `VersionResource` now uses it too. The compiler hands the icon's path to `WritePackage` and takes the field out of the compiled script, so the author's path does not travel in the installer.
+
+Verified: `tests\capitals.uis` through the runner's new `capitals` command (every kind of place, and the things that must stay as they are); `tools\test-package.ps1` reads the centre of the icon Windows shows for a built installer and finds the test icon's red, finds none in an installer without an icon, and checks that the icon's file name is not inside the installer; a file that is not an icon is refused by Compile; the installer with the new icon runs. In Studio, opening the lower-case test script showed the listing in capitals with the message, and the Settings window was captured with the icon row. Not verified: the Browse button of the icon row, an icon with classic (non-PNG) pictures, and typing a lower-case name into a dialog by hand (it goes through the same function when the dialog closes).
+
+Open: the default installer icon, which the owner wants to make together; it belongs in the Setup stub.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

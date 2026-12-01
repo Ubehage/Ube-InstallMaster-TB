@@ -7,15 +7,11 @@ Module VersionResource
     ' of its value, a type (1 for text, 0 for binary), its name, the value,
     ' and its children; names, values and children start on 4-byte bounds.
 
-    Private Declare PtrSafe Function LoadLibraryExW Lib "kernel32" (ByVal fileName As LongPtr, ByVal file As LongPtr, ByVal flags As Long) As LongPtr
-    Private Declare PtrSafe Function FreeLibrary Lib "kernel32" (ByVal module As LongPtr) As Long
-    Private Declare PtrSafe Function EnumResourceLanguagesW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal callback As LongPtr, ByVal parameter As LongPtr) As Long
     Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
     Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
 
-    Private Const ResourceTypeVersion As Long = 16
+    Public Const ResourceTypeVersion As Long = 16
     Private Const VersionResourceName As Long = 1
-    Private Const LoadAsDataFile As Long = 2
     Private Const EnglishUnitedStates As Long = 1033
     Private Const UnicodeCodePage As Long = 1200
     Private Const FixedInfoSignature As Long = -17890115    ' FEEF04BD
@@ -23,35 +19,13 @@ Module VersionResource
 
     Private mBytes() As Byte
     Private mUsed As Long
-    Private mLanguages As Collection
-
-    ' The languages under which a program file holds a version resource.
-    ' Call before the file is opened for updating.
-    Public Function VersionLanguages(ByVal programPath As String) As Collection
-        Set mLanguages = New Collection
-        Dim module As LongPtr = LoadLibraryExW(StrPtr(programPath), 0, LoadAsDataFile)
-        If module <> 0 Then
-            EnumResourceLanguagesW module, ResourceTypeVersion, VersionResourceName, AddressOf NoteLanguage, 0
-            FreeLibrary module
-        End If
-        Return mLanguages
-    End Function
-
-    Private Function NoteLanguage(ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal parameter As LongPtr) As Long
-        mLanguages.Add CLng(language)
-        Return 1
-    End Function
 
     ' Replaces the version resource in a resource update that is under way.
-    ' 'languages' is what VersionLanguages found in the file.
-    Public Sub ReplaceVersionResource(ByVal update As LongPtr, ByVal languages As Collection, ByVal settings As ScriptItem)
-        Dim language As Variant
-        Dim written As Long = EnglishUnitedStates
-        For Each language In languages
-            UpdateResourceW update, ResourceTypeVersion, VersionResourceName, CInt(language), 0, 0
-        Next
+    ' 'existing' is what ResourcesOf found in the file for ResourceTypeVersion.
+    Public Sub ReplaceVersionResource(ByVal update As LongPtr, ByVal existing As Collection, ByVal settings As ScriptItem)
+        RemoveResources update, ResourceTypeVersion, existing
         Build settings
-        If UpdateResourceW(update, ResourceTypeVersion, VersionResourceName, CInt(written), VarPtr(mBytes(0)), mUsed) = 0 Then
+        If UpdateResourceW(update, ResourceTypeVersion, VersionResourceName, CInt(EnglishUnitedStates), VarPtr(mBytes(0)), mUsed) = 0 Then
             Err.Raise vbObjectError + 1099, "Package", "Cannot write the installer's details (Windows error " & Err.LastDllError & ")."
         End If
     End Sub

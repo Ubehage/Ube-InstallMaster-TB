@@ -1,0 +1,97 @@
+Module IconResource
+    ' The installer's own icon. An .ico file holds one picture per size;
+    ' in a program each picture is a resource of its own, and a group
+    ' resource lists them. The stub's icons are taken out and the pictures
+    ' of the author's file put in as the only group, which is then the one
+    ' Windows shows for the file.
+
+    Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    Public Const ResourceTypeIcon As Long = 3
+    Public Const ResourceTypeIconGroup As Long = 14
+
+    Private Const EnglishUnitedStates As Long = 1033
+    Private Const FileHeaderBytes As Long = 6
+    Private Const FileEntryBytes As Long = 16       ' ends with where the picture is in the file
+    Private Const GroupEntryBytes As Long = 14      ' ends with the picture's resource number
+    Private Const SharedEntryBytes As Long = 12     ' what the two kinds of entry have in common
+    Private Const MostPictures As Long = 64
+
+    ' What is wrong with an icon file, or "" when it can be used.
+    Public Function IconProblem(ByVal path As String) As String
+        If Not FileExists(path) Then Return "the file does not exist."
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        On Error GoTo Unreadable
+        bytes = ReadFileBytes(path, byteCount)
+        On Error GoTo 0
+        Const NotAnIcon As String = "the file is not an icon (.ico) file."
+        If byteCount < FileHeaderBytes Then Return NotAnIcon
+        If Word(bytes, 0) <> 0 Or Word(bytes, 2) <> 1 Then Return NotAnIcon
+        Dim count As Long = Word(bytes, 4)
+        If count < 1 Or count > MostPictures Then Return NotAnIcon
+        If byteCount < FileHeaderBytes + count * FileEntryBytes Then Return NotAnIcon
+        Dim index As Long
+        Dim entry As Long
+        For index = 0 To count - 1
+            entry = FileHeaderBytes + index * FileEntryBytes
+            If PictureBytes(bytes, entry) < 1 Or PictureOffset(bytes, entry) < 0 Then Return NotAnIcon
+            If CDbl(PictureOffset(bytes, entry)) + PictureBytes(bytes, entry) > byteCount Then Return NotAnIcon
+        Next
+        Return ""
+    Unreadable:
+        Return "the file cannot be read: " & Err.Description
+    End Function
+
+    ' Puts the pictures of an icon file in place of the program's icons, in
+    ' a resource update that is under way. 'icons' and 'groups' are what
+    ' ResourcesOf found in the file for the two resource types.
+    Public Sub ReplaceIcons(ByVal update As LongPtr, ByVal icons As Collection, ByVal groups As Collection, ByVal iconPath As String)
+        Dim problem As String = IconProblem(iconPath)
+        If Len(problem) > 0 Then Err.Raise vbObjectError + 1094, "Package", "The icon '" & iconPath & "' cannot be used: " & problem
+        RemoveResources update, ResourceTypeIcon, icons
+        RemoveResources update, ResourceTypeIconGroup, groups
+
+        Dim byteCount As Long
+        Dim bytes() As Byte = ReadFileBytes(iconPath, byteCount)
+        Dim count As Long = Word(bytes, 4)
+        Dim group() As Byte
+        ReDim group(0 To FileHeaderBytes + count * GroupEntryBytes - 1)
+        CopyMemory VarPtr(group(0)), VarPtr(bytes(0)), FileHeaderBytes
+
+        Dim index As Long
+        Dim entry As Long
+        Dim groupEntry As Long
+        For index = 0 To count - 1
+            entry = FileHeaderBytes + index * FileEntryBytes
+            groupEntry = FileHeaderBytes + index * GroupEntryBytes
+            CopyMemory VarPtr(group(groupEntry)), VarPtr(bytes(entry)), SharedEntryBytes
+            group(groupEntry + SharedEntryBytes) = index + 1
+            Add update, ResourceTypeIcon, index + 1, VarPtr(bytes(PictureOffset(bytes, entry))), PictureBytes(bytes, entry)
+        Next
+        Add update, ResourceTypeIconGroup, 1, VarPtr(group(0)), UBound(group) + 1
+    End Sub
+
+    Private Sub Add(ByVal update As LongPtr, ByVal resourceType As Long, ByVal name As Long, ByVal data As LongPtr, ByVal byteCount As Long)
+        If UpdateResourceW(update, resourceType, name, CInt(EnglishUnitedStates), data, byteCount) = 0 Then
+            Err.Raise vbObjectError + 1094, "Package", "Cannot write the installer's icon (Windows error " & Err.LastDllError & ")."
+        End If
+    End Sub
+
+    Private Function Word(ByRef bytes() As Byte, ByVal offset As Long) As Long
+        Return bytes(offset) + 256& * bytes(offset + 1)
+    End Function
+
+    Private Function PictureBytes(ByRef bytes() As Byte, ByVal entry As Long) As Long
+        Dim value As Long
+        CopyMemory VarPtr(value), VarPtr(bytes(entry + 8)), 4
+        Return value
+    End Function
+
+    Private Function PictureOffset(ByRef bytes() As Byte, ByVal entry As Long) As Long
+        Dim value As Long
+        CopyMemory VarPtr(value), VarPtr(bytes(entry + 12)), 4
+        Return value
+    End Function
+End Module

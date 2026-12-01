@@ -248,12 +248,15 @@ Class MainForm
         Dim loaded As New InstallScript
         On Error GoTo Failed
         loaded.LoadFile path
+        ' A script written by hand may name its variables in any case.
+        Dim renamed As Boolean = UppercaseVariableNames(loaded)
         Set mScript = loaded
         mPath = path
-        mModified = False
+        mModified = renamed
         ClearHistory
         ClearMessages
         RefreshListing 1
+        If renamed Then AddMessage "Variable names in this script were put in capitals. Save the script to keep the change.", 0
         Exit Sub
     Failed:
         MsgBox "Cannot open " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
@@ -544,6 +547,8 @@ Class MainForm
     ' to currentLine.
     Private Sub ScriptChanged(ByVal anchorLine As Long, ByVal currentLine As Long)
         mModified = True
+        ' Whatever was entered, variable names are shown and saved in capitals.
+        UppercaseVariableNames mScript
         RefreshListing anchorLine
         If currentLine <> anchorLine Then mView.SelectRange anchorLine, currentLine
     End Sub
@@ -596,7 +601,7 @@ Class MainForm
     ' and is saved with the script.
     Private Sub EditSettings()
         Dim edited As ScriptItem = mScript.Settings.Clone()
-        If Not SettingsForm.EditSettings(edited, mScript) Then Exit Sub
+        If Not SettingsForm.EditSettings(edited, mScript, ScriptFolder()) Then Exit Sub
         RememberForUndo
         Set mScript.Settings = edited
         ScriptChanged mView.FirstSelectedLine, mView.FirstSelectedLine
@@ -617,7 +622,7 @@ Class MainForm
         Dim outputPath As String = WithoutExtension(mPath) & ".exe"
         On Error GoTo Failed
         Me.MousePointer = vbHourglass
-        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator
+        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath
         Me.MousePointer = vbDefault
         AddMessage "Built " & outputPath & " (" & CountOf(mScript.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ").", 0
         If compiler.NeedsAdministrator Then AddMessage "The installer will ask for administrator rights: " & compiler.AdministratorReason & ".", 0

@@ -11,6 +11,10 @@ Module ScriptSettings
     Public Const VersionField As String = "Version"
     Public Const CopyrightField As String = "Copyright"
 
+    ' The installer's own icon: an .ico file on the author's machine,
+    ' relative to the script. It is not carried into the compiled script.
+    Public Const IconField As String = "Icon"
+
     ' One field per compiler variable, holding NAME=value.
     Public Const CompilerVariableField As String = "Compiler Variable"
 
