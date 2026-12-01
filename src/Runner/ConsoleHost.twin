@@ -9,7 +9,7 @@ Class ConsoleHost
     Public AnswerYes As Boolean
 
     ' Buttons to press on the dialogs that come, one per dialog, each named
-    ' by its result: Next, Back, Cancel, or what a Close button stores. A
+    ' by its wizard role (Back, Cancel), the value it stores, or its caption. A
     ' dialog met after the list is used up gets its default button.
     Public Presses As Collection
 
@@ -47,7 +47,7 @@ Class ConsoleHost
     End Function
 
     ' Prints the dialog: its inputs with their starting values, and the
-    ' button taken. AnswerYes takes the default button, otherwise Cancel.
+    ' button taken with what it stores. AnswerYes takes the default button, otherwise Cancel.
     Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
         PrintLine "[Dialog] " & ItemValue(dialog, "Name") & ": " & variables.Expand(ItemValue(dialog, "Title"))
         If Len(ItemValue(dialog, "Picture")) > 0 Then
@@ -68,15 +68,45 @@ Class ConsoleHost
 
         Dim button As ScriptItem = StandInButton(dialog, variables, Not AnswerYes)
         If button Is Nothing Then Set button = StandInButton(dialog, variables, False)
-        Dim result As String = "Close"
-        If Not button Is Nothing Then result = ButtonResult(button, variables)
+        Dim role As String
         If Presses.Count > 0 Then
-            result = CStr(Presses(1))
+            Dim wanted As String = CStr(Presses(1))
             Presses.Remove 1
+            Set button = NamedButton(dialog, variables, wanted)
+            ' Back and Cancel without such a button stand for the close box.
+            If button Is Nothing And (wanted = "Back" Or wanted = "Cancel") Then role = wanted
         End If
-        If result <> "Cancel" And result <> "Back" Then StoreStartingValues dialog, variables
-        PrintLine "  -> " & result
-        Return result
+        If Not button Is Nothing Then role = ButtonRole(button)
+
+        If Len(role) = 0 Then StoreStartingValues dialog, variables
+        If button Is Nothing Then
+            PrintLine "  -> " & IIf(Len(role) > 0, role, "(no button)")
+        Else
+            PressButton button, variables
+            Dim stored As String
+            If Len(ControlValue(button, "Variable")) > 0 Then stored = " (" & ControlValue(button, "Variable") & "=" & ButtonValue(button, variables) & ")"
+            PrintLine "  -> " & variables.Expand(ControlValue(button, "Text")) & stored
+        End If
+        Return role
+    End Function
+
+    ' The button a press names: by its wizard role, by the value it stores,
+    ' or by its caption.
+    Private Function NamedButton(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal name As String) As ScriptItem
+        Dim control As ScriptItem
+        For Each control In dialog.Controls
+            If IsControl(control, "Push Button") AndAlso ControlShown(control, variables) Then
+                If ButtonRole(control) = name Then Return control
+            End If
+        Next
+        For Each control In dialog.Controls
+            If IsControl(control, "Push Button") AndAlso ControlShown(control, variables) Then
+                If Len(ButtonRole(control)) = 0 Then
+                    If StrComp(ButtonValue(control, variables), name, vbTextCompare) = 0 Or StrComp(variables.Expand(ControlValue(control, "Text")), name, vbTextCompare) = 0 Then Return control
+                End If
+            End If
+        Next
+        Return Nothing
     End Function
 
     Private Sub ISetupHost_EndWizard()

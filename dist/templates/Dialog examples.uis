@@ -12,7 +12,6 @@ end
 item: Custom Dialog
   Name=Licence
   Title=%APPTITLE% Setup
-  Variable=LICENCE
   control: Label
     Left=24
     Top=20
@@ -37,6 +36,7 @@ item: Custom Dialog
     Text=I accept
     Value=Accepted
     Default Button=Yes
+    Variable=LICENCE
   end
   control: Push Button
     Left=360
@@ -45,6 +45,7 @@ item: Custom Dialog
     Height=28
     Text=I do not accept
     Value=Declined
+    Variable=LICENCE
   end
 end
 item: If Statement
@@ -113,7 +114,6 @@ end
 item: Custom Dialog
   Name=Options
   Title=%APPTITLE% Setup
-  Variable=BUTTON
   control: Label
     Left=24
     Top=24
@@ -171,6 +171,7 @@ item: Custom Dialog
     Height=28
     Text=OK
     Default Button=Yes
+    Variable=BUTTON
   end
   control: Push Button
     Left=392
@@ -178,7 +179,9 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Cancel
-    Action=Cancel
+    Variable=BUTTON
+    Value=Cancel
+    Wizard Role=Cancel
   end
 end
 item: Display Message

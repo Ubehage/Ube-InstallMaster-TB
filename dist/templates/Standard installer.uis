@@ -52,8 +52,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Next >
-    Action=Next
     Default Button=Yes
+    Value=Next
   end
   control: Push Button
     Left=392
@@ -61,7 +61,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Cancel
-    Action=Cancel
+    Value=Cancel
+    Wizard Role=Cancel
   end
 end
 item: Custom Dialog
@@ -83,13 +84,13 @@ item: Custom Dialog
     Variable=MAINDIR
     Required=Yes
   end
-  control: Push Button
+  control: Browse Button
     Left=390
     Top=79
     Width=86
     Height=26
     Text=Browse...
-    Action=Browse for Folder
+    Kind=Folder
     Target Variable=MAINDIR
   end
   control: Check Box
@@ -107,7 +108,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=< Back
-    Action=Back
+    Value=Back
+    Wizard Role=Back
   end
   control: Push Button
     Left=296
@@ -115,8 +117,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Next >
-    Action=Next
     Default Button=Yes
+    Value=Next
   end
   control: Push Button
     Left=392
@@ -124,7 +126,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Cancel
-    Action=Cancel
+    Value=Cancel
+    Wizard Role=Cancel
   end
 end
 item: Custom Dialog
@@ -157,7 +160,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=< Back
-    Action=Back
+    Value=Back
+    Wizard Role=Back
   end
   control: Push Button
     Left=296
@@ -165,8 +169,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Install
-    Action=Next
     Default Button=Yes
+    Value=Next
   end
   control: Push Button
     Left=392
@@ -174,7 +178,8 @@ item: Custom Dialog
     Width=88
     Height=28
     Text=Cancel
-    Action=Cancel
+    Value=Cancel
+    Wizard Role=Cancel
   end
 end
 item: End Statement

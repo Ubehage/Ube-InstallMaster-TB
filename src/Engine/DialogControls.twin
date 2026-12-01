@@ -11,7 +11,9 @@ Module DialogControls
     ' are shown, what value a control starts with, what a button means. The
     ' hosts only differ in how they put a dialog in front of the user.
 
-    Public Const ButtonActions As String = "Close|Cancel|Next|Back|Browse for Folder|Browse for File"
+    ' What a Push Button means to a wizard, besides what every button does.
+    Public Const WizardRoles As String = "None|Back|Cancel"
+    Public Const BrowseKinds As String = "Folder|File"
 
     ' Where a dialog's picture goes. PictureFiles, with the dialog window,
     ' works out the rectangle.
@@ -119,31 +121,44 @@ Module DialogControls
         Next
     End Sub
 
-    ' What a button stores in the dialog's result variable.
-    Public Function ButtonResult(ByVal button As ScriptItem, ByVal variables As ScriptVariables) As String
-        Select Case LCase$(ControlValue(button, "Action"))
-            Case "next": Return "Next"
-            Case "back": Return "Back"
-            Case "cancel": Return "Cancel"
-        End Select
+    ' A Push Button does two things: it stores its value in its variable,
+    ' and it closes the window. PressButton does the first for every host.
+
+    ' The value a button stores: its Value, or its caption when it has none.
+    Public Function ButtonValue(ByVal button As ScriptItem, ByVal variables As ScriptVariables) As String
         If Len(ControlValue(button, "Value")) > 0 Then Return variables.Expand(ControlValue(button, "Value"))
         Return variables.Expand(ControlValue(button, "Text"))
     End Function
 
+    Public Sub PressButton(ByVal button As ScriptItem, ByVal variables As ScriptVariables)
+        Dim name As String = ControlValue(button, "Variable")
+        If Len(name) > 0 Then variables.SetValue name, ButtonValue(button, variables)
+    End Sub
+
+    ' What a button means to a wizard: "Back", "Cancel", or "" for a button
+    ' that goes on. This is also what a host returns from showing a dialog.
+    Public Function ButtonRole(ByVal button As ScriptItem) As String
+        Select Case LCase$(ControlValue(button, "Wizard Role"))
+            Case "back": Return "Back"
+            Case "cancel": Return "Cancel"
+        End Select
+        Return ""
+    End Function
+
     ' The button that stands for the dialog when nobody presses one: the
-    ' one marked as default, else the first that goes on or closes. With
-    ' wantCancel, the Cancel button when there is one. Nothing when the
-    ' dialog has no such button.
+    ' one marked as default, else the first without a wizard role. With
+    ' wantCancel, the button with the Cancel role when there is one.
+    ' Nothing when the dialog has no such button.
     Public Function StandInButton(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal wantCancel As Boolean) As ScriptItem
         Dim control As ScriptItem
         Dim firstUsable As ScriptItem
-        Dim action As String
+        Dim role As String
         For Each control In dialog.Controls
             If IsControl(control, "Push Button") AndAlso ControlShown(control, variables) Then
-                action = LCase$(ControlValue(control, "Action"))
+                role = ButtonRole(control)
                 If wantCancel Then
-                    If action = "cancel" Then Return control
-                ElseIf action = "close" Or action = "next" Then
+                    If role = "Cancel" Then Return control
+                ElseIf Len(role) = 0 Then
                     If StrComp(ControlValue(control, "Default Button"), "Yes", vbTextCompare) = 0 Then Return control
                     If firstUsable Is Nothing Then Set firstUsable = control
                 End If
@@ -191,12 +206,17 @@ Module DialogControls
         control.AddField "Options", "Options, one per line", fkMultiLine
         control.AddField "Default", "Option chosen at first", fkText
 
-        Set control = DefineType("Push Button", "A button. Its action decides what pressing it does.", 88, 28)
+        Set control = DefineType("Push Button", "A button. Pressing it stores its value in its variable and closes the window.", 88, 28)
         control.AddField "Text", "Caption", fkText, , , True
-        control.AddField "Action", "Action", fkChoice, "Close", ButtonActions
-        control.AddField "Value", "Result stored by Close (the caption when empty)", fkText
-        control.AddField "Target Variable", "Variable of the Text Box that Browse fills", fkVariable
+        control.AddField "Variable", "Variable", fkVariable
+        control.AddField "Value", "Value stored (the caption when empty)", fkText
+        control.AddField "Wizard Role", "In a wizard", fkChoice, "None", WizardRoles
         control.AddField "Default Button", "Pressed by the Enter key", fkFlag
+
+        Set control = DefineType("Browse Button", "Opens the folder or file chooser and puts the choice in a Text Box. It does not close the window.", 88, 26)
+        control.AddField "Text", "Caption", fkText, "Browse...", , True
+        control.AddField "Kind", "Choose a", fkChoice, "Folder", BrowseKinds
+        control.AddField "Target Variable", "Variable of the Text Box to fill", fkVariable, , , True
 
         Set control = DefineType("Group Box", "A frame with a caption around related controls.", 300, 120)
         control.AddField "Text", "Caption", fkText

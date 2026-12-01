@@ -275,6 +275,10 @@ Verified: `tests\textfile.uis` (a missing file, reading, updating one line, a lo
 
 The rest of A-04 needs the owner: services, fonts and self-registration need administrator rights to try, which a test here cannot get without the Windows consent prompt; Call DLL Function and the lists of edits need a decision on how the author enters them.
 
+**2026-12-01 · Buttons redefined by the owner.** Every Push Button stores its `Value` in its `Variable` and closes the window; nothing else. The owner's three answers: a button keeps a `Wizard Role` (None, Back, Cancel); browsing is a control of its own, `Browse Button`; every button stores the inputs except Back and Cancel. The dialog's own `Variable` and the button's `Action` and `Target Variable` are gone. `ISetupHost.ShowDialog` now returns the wizard role of the button, and `DialogControls.PressButton` stores the value for every host. The templates and test scripts were converted; a script written before this needs its buttons given a variable by hand, since Compile reports the old fields as unknown.
+
+Verified: the dialog and wizard tests store the same values and take the same paths as before, and the packaged and uninstall suites pass. The Browse Button and the designer's button properties were looked at in Studio.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

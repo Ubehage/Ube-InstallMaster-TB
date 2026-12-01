@@ -150,8 +150,8 @@ Class ScriptRunner
         Host.EndWizard
     End Sub
 
-    ' Shows a dialog the author designed and stores the result of the button
-    ' that closed it. Inside a wizard the dialog is a page: Back returns to
+    ' Shows a dialog the author designed. The button that closes it stores
+    ' its value in its own variable. Inside a wizard the dialog is a page: Back returns to
     ' the page shown before it, whatever lines lie between the two, and
     ' Cancel ends the installation once the user confirms.
     Private Sub ShowCustomDialog(ByVal item As ScriptItem)
@@ -162,8 +162,6 @@ Class ScriptRunner
         Dim pictureFile As String
         If Not Payload Is Nothing Then pictureFile = Payload.PictureOf(item)
         Dim result As String = Host.ShowDialog(item, Variables, canGoBack, isPage, pictureFile)
-        Dim resultVariable As String = VariableName(item, "Variable")
-        If Len(resultVariable) > 0 Then Variables.SetValue resultVariable, result
         If Not isPage Then Exit Sub
 
         Select Case result

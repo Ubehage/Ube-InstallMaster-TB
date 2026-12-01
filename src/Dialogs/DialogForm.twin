@@ -40,8 +40,10 @@ Class DialogForm
     Private mButtons As Long
     Private mFrames As Long
 
-    ' Shows the dialog and returns the result of the button that closed it.
-    ' The inputs are stored in the variables unless the dialog was cancelled.
+    ' Shows the dialog. The button that closes it stores its value in its
+    ' variable, after the inputs have been stored. Returns the wizard role
+    ' of that button: "Back", "Cancel" (also for the close box), or "".
+    ' A button with a role leaves the inputs unstored.
     ' canGoBack enables Back buttons; it is True only inside a wizard, after
     ' its first page.
     '
@@ -203,11 +205,14 @@ Class DialogForm
             Case "push button"
                 Set window = NextButton()
                 PageButton(mButtons - 1).Caption = text
-                Select Case LCase$(ControlValue(part, "Action"))
-                    Case "back": PageButton(mButtons - 1).Enabled = mCanGoBack
-                    Case "cancel": PageButton(mButtons - 1).Cancel = True
+                Select Case ButtonRole(part)
+                    Case "Back": PageButton(mButtons - 1).Enabled = mCanGoBack
+                    Case "Cancel": PageButton(mButtons - 1).Cancel = True
                 End Select
                 If StrComp(ControlValue(part, "Default Button"), "Yes", vbTextCompare) = 0 Then PageButton(mButtons - 1).Default = True
+            Case "browse button"
+                Set window = NextButton()
+                PageButton(mButtons - 1).Caption = text
             Case "group box"
                 Set window = NextFrame()
                 DrawGroupBox part, text
@@ -351,21 +356,19 @@ Class DialogForm
     Private Sub PageButton_Click(Index As Integer)
         Dim button As ScriptItem = PartOf(PageButton(Index))
         If button Is Nothing Then Exit Sub
-        Select Case LCase$(ControlValue(button, "Action"))
-            Case "cancel"
-                CloseWith "Cancel"
-            Case "back"
-                CloseWith "Back"
-            Case "browse for folder"
-                Browse button, True
-            Case "browse for file"
-                Browse button, False
-            Case Else
-                ' Close and Next accept the dialog.
-                If Not InputsAreValid() Then Exit Sub
-                StoreInputs
-                CloseWith ButtonResult(button, mVariables)
-        End Select
+        If IsControl(button, "Browse Button") Then
+            Browse button, StrComp(ControlValue(button, "Kind"), "File", vbTextCompare) <> 0
+            Exit Sub
+        End If
+        ' Every Push Button stores its value and closes the window. One
+        ' without a wizard role accepts the dialog first.
+        Dim role As String = ButtonRole(button)
+        If Len(role) = 0 Then
+            If Not InputsAreValid() Then Exit Sub
+            StoreInputs
+        End If
+        PressButton button, mVariables
+        CloseWith role
     End Sub
 
     ' Closing the window with its close box cancels the dialog.

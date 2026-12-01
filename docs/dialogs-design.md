@@ -1,6 +1,6 @@
 # Custom dialogs and wizards: design
 
-Status: agreed with the owner on 2026-12-01. The owner's six decisions are built into the text and listed at the end. "Building it" says which parts exist.
+Status: agreed with the owner on 2026-12-01. The owner's decisions are built into the text and listed at the end. "Building it" says which parts exist.
 
 ## What this adds
 
@@ -24,7 +24,8 @@ A dialog has a title, a client size in pixels, an optional picture, and a list o
 | Check Box | `Text`, `Variable`, `Default` (`Yes` or `No`) | `Yes` or `No`. |
 | Radio Button | `Text`, `Variable`, `Value`, `Default` (`Yes` for the one selected at first) | `Value` of the selected button. |
 | Drop-down List | `Variable`, `Options` (one per line), `Default` | The chosen option. |
-| Push Button | `Text`, `Action`, `Value`, `Target Variable`, `Default Button` | See below. |
+| Push Button | `Text`, `Variable`, `Value`, `Wizard Role`, `Default Button` | `Value` in `Variable`. See below. |
+| Browse Button | `Text`, `Kind` (`Folder` or `File`), `Target Variable` | Nothing itself. See below. |
 | Group Box | `Text` | Nothing. |
 
 Rules that follow from earlier decisions:
@@ -38,16 +39,21 @@ Rules that follow from earlier decisions:
 
 The author places the buttons. A dialog has only the buttons it is given, so a window can be designed entirely by hand.
 
-| `Action` | What the button does |
-| --- | --- |
-| `Close` | Checks the dialog, stores the inputs, closes it, and stores the button's `Value` (its `Text` when `Value` is empty) in the dialog's result variable. |
-| `Cancel` | Closes the dialog without storing the inputs. The result is `Cancel`. In a wizard it first asks whether to cancel the installation. |
-| `Next` | In a wizard: checks and stores the inputs and goes on. Outside a wizard it works as `Close` with the result `Next`. |
-| `Back` | In a wizard: returns to the page shown before this one. Outside a wizard, and on a wizard's first page, the button is disabled. |
-| `Browse for Folder` | Opens the folder chooser and puts the choice in the Text Box whose variable is the button's `Target Variable`. |
-| `Browse for File` | The same with the file chooser. |
+Every Push Button does the same two things: it stores its `Value` in its `Variable`, and it closes the window. The script that follows tests the variable to see which button was pressed. Several buttons may share a variable, each with a value of its own. A button without a `Value` stores its caption, and one without a `Variable` only closes the window.
 
-A dialog is checked before `Close` or `Next` closes it: a `Required` Text Box may not be empty. Closing the window with its close box counts as `Cancel`.
+Before a button closes the window, what the user entered is stored in the variables of the input controls. The dialog is checked first: a `Required` Text Box may not be empty.
+
+`Wizard Role` says what a button means to a Wizard Loop. It is the one thing a button has besides its variable and value.
+
+| `Wizard Role` | In a wizard |
+| --- | --- |
+| `None` | The wizard goes on with the script after the page. |
+| `Back` | The wizard returns to the page shown before this one. On a wizard's first page, and outside a wizard, the button is disabled. |
+| `Cancel` | The wizard asks whether to cancel the installation. |
+
+A button with the role `Back` or `Cancel` stores its own value but not what the user entered, in a wizard or outside one, and the Esc key presses the `Cancel` button. Closing the window with its close box counts as `Cancel` and presses no button.
+
+A **Browse Button** is a control of its own, because it does not close the window: it opens the folder or file chooser and puts the choice in the Text Box whose variable is its `Target Variable`.
 
 ### Picture
 
@@ -78,10 +84,10 @@ End
 
 `Wizard Loop` opens one window and `End` closes it. Each `Custom Dialog` inside is shown as a page of that window.
 
-- **Next** stores the page's inputs and carries on with the script after the page. Lines between pages run on the way.
+- **A button without a wizard role**, such as Next, stores the page's inputs and carries on with the script after the page. Lines between pages run on the way.
 - **Back** returns to the page that was shown before this one, whatever script lies between the two. The script then continues from that page again. Back exists only inside a wizard.
 - **Cancel** asks whether to cancel the installation and, on Yes, ends the script with the exit code set on the Wizard Loop.
-- **Next on the last page** leaves the loop.
+- **Going on from the last page** leaves the loop.
 
 ## Progress
 
@@ -100,7 +106,6 @@ item: Custom Dialog
   Title=%APPTITLE% Setup
   Width=500
   Height=320
-  Variable=BUTTON
   Picture=images\banner.png
   Picture Layout=Header Banner
   control: Label
@@ -119,14 +124,34 @@ item: Custom Dialog
     Default=%LOCALAPPDATA%\Programs\UbeDemo
     Required=Yes
   end
-  control: Push Button
+  control: Browse Button
     Left=398
     Top=103
     Width=82
     Height=26
     Text=Browse...
-    Action=Browse for Folder
+    Kind=Folder
     Target Variable=MAINDIR
+  end
+  control: Push Button
+    Left=304
+    Top=276
+    Width=88
+    Height=28
+    Text=Next >
+    Variable=BUTTON
+    Value=Next
+    Default Button=Yes
+  end
+  control: Push Button
+    Left=398
+    Top=276
+    Width=82
+    Height=28
+    Text=Cancel
+    Variable=BUTTON
+    Value=Cancel
+    Wizard Role=Cancel
   end
 end
 ```
@@ -160,7 +185,7 @@ New in Studio offers a blank script or a template. Templates are ordinary `.uis`
 
 ## Other behaviour
 
-- **Silent installs (`/S`)** show no dialogs. Each control's variable gets its starting value, and each dialog's result is that of its default button.
+- **Silent installs (`/S`)** show no dialogs. Each control's variable gets its starting value, and each dialog's default button is pressed: the one marked as default, or else the first without a wizard role.
 - **Test runs** show dialogs, since showing one changes nothing on the machine.
 - **Display scaling:** positions and sizes are for 100% scaling. Setup scales them to the user's setting.
 
@@ -181,3 +206,4 @@ Each step ends with the README updated and a push.
 4. One picture per window, the author's choice of header banner, tall picture on the left, or anywhere in the window.
 5. The progress bar is on unless the author turns it off, for the whole project or for single file and folder lines.
 6. Simple standard templates and examples are offered.
+7. Every button does precisely two things: it sets a variable the author names to a value the author gives, and it closes the window. A button keeps one more field, its role in a wizard (none, Back, or Cancel). Browsing for a folder or file is a control of its own. Every button stores what the user entered, except Back and Cancel.

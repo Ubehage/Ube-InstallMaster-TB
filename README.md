@@ -31,7 +31,7 @@ End
 
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently.
 
-**Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name. A dialog can show a picture: a banner across the top, a tall picture down the left side, or one placed anywhere. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
+**Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name, and every button stores a value of your choice in a variable of your choice before it closes the window. A dialog can show a picture: a banner across the top, a tall picture down the left side, or one placed anywhere. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
 
 **Templates** give you a head start. New in Studio offers a complete standard installer (a wizard that asks where to install, the file copy, a Start menu shortcut, and an uninstaller) and a set of example dialogs to copy from. They are ordinary scripts in the `templates` folder, so you can add your own.
 

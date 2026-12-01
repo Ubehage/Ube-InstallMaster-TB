@@ -148,7 +148,11 @@ Class DesignerForm
         added.SetField "Top", CStr(offset)
         added.SetField "Width", controlType.FindField("Width").DefaultValue
         added.SetField "Height", controlType.FindField("Height").DefaultValue
-        If Not controlType.FindField("Text") Is Nothing And controlType.Name <> "Long Text" Then added.SetField "Text", controlType.Name
+        If controlType.Name = "Browse Button" Then
+            added.SetField "Text", controlType.FindField("Text").DefaultValue
+        ElseIf Not controlType.FindField("Text") Is Nothing And controlType.Name <> "Long Text" Then
+            added.SetField "Text", controlType.Name
+        End If
         mDialog.Controls.Add added
         SelectControl mDialog.Controls.Count
         Surface.SetFocus
@@ -318,7 +322,7 @@ Class DesignerForm
                 DrawBox x, y, w, h, vbWhite, BorderColor
                 PrintAt x + 5, middle, Fit(ControlValue(part, "Default"), w - 26), InkColor
                 PrintAt x + w - 16, middle, "v", FaintInkColor
-            Case "push button"
+            Case "push button", "browse button"
                 DrawBox x, y, w, h, ButtonColor, IIf(StrComp(ControlValue(part, "Default Button"), "Yes", vbTextCompare) = 0, SelectionColor, BorderColor)
                 caption = Fit(caption, w - 8)
                 PrintAt x + (w - Surface.TextWidth(caption)) \ 2, middle, caption, InkColor
