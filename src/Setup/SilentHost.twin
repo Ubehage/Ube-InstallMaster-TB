@@ -38,6 +38,10 @@ Class SilentHost
     Private Sub ISetupHost_Note(ByVal lineNumber As Long, ByVal text As String)
     End Sub
 
+    Private Function ISetupHost_ConfirmRestart(ByVal uninstalling As Boolean) As Boolean
+        Return False
+    End Function
+
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
     End Sub
 End Class

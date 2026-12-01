@@ -85,6 +85,11 @@ Class ConsoleHost
         PrintLine "[Test] Line " & lineNumber & ": " & text
     End Sub
 
+    Private Function ISetupHost_ConfirmRestart(ByVal uninstalling As Boolean) As Boolean
+        PrintLine "[Restart] A restart is needed to finish. -> later"
+        Return False
+    End Function
+
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
         PrintLine "[Error] Line " & lineNumber & " (" & lineText & "): " & message
     End Sub

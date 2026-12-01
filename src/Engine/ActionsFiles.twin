@@ -8,7 +8,6 @@ Module ActionsFiles
     ' directory the matching files go into.
     Public Sub DoInstallFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim destination As String = runner.Arg(item, "Destination")
-        Dim replacePolicy As String = ItemValue(item, "Replace")
         Dim entry As Variant
         Dim target As String
         ' The source is not expanded: it names files packed when the script
@@ -18,10 +17,7 @@ Module ActionsFiles
         For Each entry In files
             target = EntryDestination(destination, CStr(entry))
             ShowFileProgress runner, item, done, files.Count, target
-            If PrepareDestination(runner, target, replacePolicy) Then
-                runner.Payload.ExtractTo EntryToken(CStr(entry)), DiskPath(target)
-                runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
-            End If
+            PlaceFile runner, item, target, EntryToken(CStr(entry)), True
             done = done + 1
         Next
         ShowFileProgress runner, item, done, files.Count, ""
@@ -32,7 +28,6 @@ Module ActionsFiles
     Public Sub DoCopyLocalFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim source As String = runner.Arg(item, "Source")
         Dim destination As String = runner.Arg(item, "Destination")
-        Dim replacePolicy As String = ItemValue(item, "Replace")
         If Not IsAbsolutePath(source) Then Err.Raise vbObjectError + 1054, "Copy Local File(s)", "The source '" & source & "' is not a full path."
         If Not HasWildcard(source) And Not SeenFile(source) Then Err.Raise vbObjectError + 1050, "Copy Local File(s)", "The file '" & source & "' does not exist."
 
@@ -50,14 +45,139 @@ Module ActionsFiles
         For Each entry In files
             target = EntryDestination(destination, CStr(entry))
             ShowFileProgress runner, item, done, files.Count, target
-            If PrepareDestination(runner, target, replacePolicy) Then
-                FileCopy EntryToken(CStr(entry)), DiskPath(target)
-                runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
-            End If
+            PlaceFile runner, item, target, EntryToken(CStr(entry)), False
             done = done + 1
         Next
         ShowFileProgress runner, item, done, files.Count, ""
     End Sub
+
+    ' Puts one file at its destination, as the line's options say.
+    '
+    ' An existing file is replaced or kept by the Replace rule. A file that
+    ' cannot be deleted because it is in use is dealt with in one of two
+    ' ways: with Force Locked Files it is moved aside and the new file is
+    ' written now; otherwise, with Replace At Restart, the new file is
+    ' written beside it and Windows is asked to swap them when it next
+    ' starts. Either way RESTART is set. With both off, or when neither
+    ' works, the line fails.
+    '
+    ' 'token' identifies the new file: a packed file for Install File(s),
+    ' the source path for Copy Local File(s).
+    Private Sub PlaceFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal target As String, ByVal token As String, ByVal isPacked As Boolean)
+        If Not IsAbsolutePath(target) Then Err.Raise vbObjectError + 1053, item.Action, "The destination '" & target & "' is not a full path."
+        Dim disk As String = DiskPath(target)
+        Dim rule As String = LCase$(ItemValue(item, "Replace"))
+        Dim staged As String            ' the new file, when it is written beside the target first
+
+        If SeenFile(target) Then
+            Select Case rule
+                Case "never"
+                    Exit Sub
+                Case "if existing is smaller than", "if existing is larger than", "if existing size equals"
+                    If Not SizeRuleHolds(rule, FileLen(SeenPath(target)), ToNumber(runner.Arg(item, "Size"))) Then Exit Sub
+                Case "if existing is older", "if existing is newer", "if version differs"
+                    ' The new file's version is known only once it is on
+                    ' disk, so it is written beside the target and compared.
+                    MakeDirectory runner, ParentPath(target)
+                    staged = StagedName(disk)
+                    WriteNewFile runner, token, staged, isPacked
+                    If Not VersionRuleHolds(rule, CompareFileVersions(SeenPath(target), staged)) Then
+                        Kill staged
+                        Exit Sub
+                    End If
+            End Select
+        End If
+
+        MakeDirectory runner, ParentPath(target)
+        If FileExists(disk) Then
+            If Not TryDelete(disk) Then
+                ' The file is in use.
+                If ItemFlag(item, "Force Locked Files") AndAlso TryMoveAside(runner, disk) Then
+                    ' Out of the way; the new file is written below.
+                ElseIf ItemFlag(item, "Replace At Restart") Then
+                    If Len(staged) = 0 Then
+                        staged = StagedName(disk)
+                        WriteNewFile runner, token, staged, isPacked
+                    End If
+                    If Not ReplaceAtRestart(staged, disk) Then
+                        Kill staged
+                        Err.Raise vbObjectError + 1056, item.Action, "The file '" & target & "' is in use. Installing it at the next restart needs administrator rights, which this installer does not have. Close the program that uses the file, or turn on 'Force the overwrite of a file that is in use' for this line."
+                    End If
+                    runner.Variables.SetValue RestartVariable, "1"
+                    ' The target is recorded although the new file arrives
+                    ' later: after the restart it is this installer's file.
+                    runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
+                    Exit Sub
+                Else
+                    If Len(staged) > 0 Then Kill staged
+                    Err.Raise vbObjectError + 1055, item.Action, "The file '" & target & "' is in use and cannot be replaced. Close the program that uses it and try again."
+                End If
+            End If
+        End If
+
+        If Len(staged) > 0 Then
+            Name staged As disk
+        Else
+            WriteNewFile runner, token, disk, isPacked
+        End If
+        runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
+    End Sub
+
+    Private Sub WriteNewFile(ByVal runner As ScriptRunner, ByVal token As String, ByVal path As String, ByVal isPacked As Boolean)
+        If isPacked Then
+            runner.Payload.ExtractTo token, path
+        Else
+            FileCopy token, path
+        End If
+    End Sub
+
+    ' A name beside the target that no file has yet.
+    Private Function StagedName(ByVal path As String) As String
+        Dim attempt As Long
+        Dim name As String
+        Do
+            attempt = attempt + 1
+            name = path & ".new-" & attempt
+        Loop While FileExists(name)
+        Return name
+    End Function
+
+    Private Function SizeRuleHolds(ByVal rule As String, ByVal existingSize As Double, ByVal size As Double) As Boolean
+        Select Case rule
+            Case "if existing is smaller than": Return existingSize < size
+            Case "if existing is larger than": Return existingSize > size
+        End Select
+        Return existingSize = size
+    End Function
+
+    ' existingAgainstNew is negative when the existing file is the older one.
+    Private Function VersionRuleHolds(ByVal rule As String, ByVal existingAgainstNew As Long) As Boolean
+        Select Case rule
+            Case "if existing is older": Return existingAgainstNew < 0
+            Case "if existing is newer": Return existingAgainstNew > 0
+        End Select
+        Return existingAgainstNew <> 0
+    End Function
+
+    Private Function TryDelete(ByVal path As String) As Boolean
+        On Error GoTo InUse
+        DeleteOneFile path
+        Return True
+    InUse:
+        Return False
+    End Function
+
+    ' Moves a file that is in use out of the way. Returns False when it
+    ' cannot be renamed either.
+    Private Function TryMoveAside(ByVal runner As ScriptRunner, ByVal path As String) As Boolean
+        On Error GoTo Stuck
+        Dim aside As String = MoveAsideUntilRestart(path)
+        runner.Variables.SetValue RestartVariable, "1"
+        runner.Log.RecordFile aside, "Remove"
+        Return True
+    Stuck:
+        Return False
+    End Function
 
     ' Reports how far a file action has come, unless the progress bar is off
     ' for the script or for this line.
@@ -154,9 +274,27 @@ Module ActionsFiles
         If Not IsAbsolutePath(destination) Then Err.Raise vbObjectError + 1053, "Install File(s)", "The destination '" & destination & "' is not a full path."
         If SeenFile(destination) And StrComp(replacePolicy, "Never", vbTextCompare) = 0 Then Return False
         MakeDirectory runner, ParentPath(destination)
-        If FileExists(DiskPath(destination)) Then DeleteOneFile DiskPath(destination)
+        If FileExists(DiskPath(destination)) Then RemoveForReplacement runner, DiskPath(destination)
         Return True
     End Function
+
+    ' Removes an existing file so that a new one can take its place. A file
+    ' that is in use cannot be deleted; it is moved aside instead, to be
+    ' deleted when Windows next starts, and RESTART is set, because the
+    ' program that holds it is still running the old file.
+    Private Sub RemoveForReplacement(ByVal runner As ScriptRunner, ByVal path As String)
+        On Error GoTo InUse
+        DeleteOneFile path
+        Exit Sub
+    InUse:
+        On Error GoTo CannotReplace
+        Dim aside As String = MoveAsideUntilRestart(path)
+        runner.Variables.SetValue RestartVariable, "1"
+        runner.Log.RecordFile aside, "Remove"
+        Exit Sub
+    CannotReplace:
+        Err.Raise vbObjectError + 1055, "Install File(s)", "The file '" & path & "' is in use and cannot be replaced. Close the program that uses it and try again."
+    End Sub
 
     Private Sub DeleteOneFile(ByVal path As String)
         SetAttr path, vbNormal

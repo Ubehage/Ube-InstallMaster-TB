@@ -59,6 +59,7 @@ Setup defines these before the first line runs:
 | `INST` | The directory containing the running Setup executable. |
 | `CMDLINE` | Setup's command-line arguments. |
 | `CRLF` | A line break. |
+| `RESTART` | `0`. See [Restarting Windows](#restarting-windows). |
 
 Paths have no trailing backslash.
 
@@ -138,8 +139,8 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 
 | Action | Fields |
 | --- | --- |
-| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (`Always`, `Never`), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`), `Progress Bar` (`Default`, `Off`). Compile stores the files in `Setup.exe`. |
-| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `On Uninstall`, `Progress Bar`. Copies files that are already on the target machine. |
+| Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (see below), `Size`, `Force Locked Files` (yes/no), `Replace At Restart` (yes/no, default yes), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`), `Progress Bar` (`Default`, `Off`). Compile stores the files in `Setup.exe`. |
+| Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `Size`, `Force Locked Files`, `Replace At Restart`, `On Uninstall`, `Progress Bar`. Copies files that are already on the target machine. |
 | Create Directory | `Path`. Creates missing parent directories. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Rename File/Directory | `Path`, `New Name` |
@@ -150,7 +151,41 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 - **One file.** `Source=app.exe`, `Destination=%MAINDIR%\app.exe`. The destination names the installed file, so a file can be renamed as it is installed.
 - **A pattern.** When the file name in the source contains `*` or `?`, such as `data\*.txt` or `data\*.*`, the destination names the directory that receives the matching files. With `Include Subdirectories=Yes`, matching files in every directory below the pattern's directory are included, and that part of the tree is rebuilt below the destination. Directories that contain no matching file are not created.
 
-`Replace` is applied to each file separately. For `Install File(s)`, a pattern that matches no file is a compile error; for `Copy Local File(s)` it copies nothing.
+For `Install File(s)`, a pattern that matches no file is a compile error; for `Copy Local File(s)` it copies nothing.
+
+#### Replacing a file that is already there
+
+`Replace` says what happens when the destination already holds a file. It is applied to each file separately. A file that is not there yet is always installed.
+
+| `Replace` | The existing file is replaced |
+| --- | --- |
+| `Always` | every time. This is the default. |
+| `Never` | never. |
+| `If Existing Is Older` | when its version number is lower than the new file's. |
+| `If Existing Is Newer` | when its version number is higher than the new file's. |
+| `If Version Differs` | when its version number is lower or higher. |
+| `If Existing Is Smaller Than` | when it has fewer bytes than `Size`. |
+| `If Existing Is Larger Than` | when it has more bytes than `Size`. |
+| `If Existing Size Equals` | when it has exactly `Size` bytes. |
+
+The version number is the file version Windows keeps in a program file, such as `2.1.0.37`. A file without one counts as `0.0.0.0`, so two text files never differ in version. `Size` is a number of bytes and may contain variables; the size rules need it, and Compile reports a size rule without one.
+
+#### A file that is in use
+
+A file that a running program has open cannot be overwritten. Two fields say what to do then.
+
+- **`Replace At Restart`**, on unless turned off. The new file is written beside the old one as `name.new-1`, and Windows is asked to put it in place when it next starts. This needs administrator rights. Without them the line fails and says so; the script is not given administrator rights for this alone, because whether a file is in use is not known until the line runs. Use `Require Administrator` in a script that must be able to do this.
+- **`Force Locked Files`**, off unless turned on. The file in use is renamed to `name.old-1`, which Windows allows for most running programs, and the new file is written at once. The program that is running keeps using the old file until it is closed. The old file is deleted at the next restart when the installer has administrator rights, and otherwise by the uninstaller. When both fields are on, this is tried first.
+
+Either way the installer sets `RESTART` to `1`. With both fields off, a file in use makes the line fail.
+
+### Restarting Windows
+
+The variable `RESTART` says whether Windows must be restarted to finish. It is `0` when a script starts. The installer sets it to `1` when it replaces a file that is in use, and a script may set it itself with `Set Variable`, to `1` to ask for a restart or back to `0` to prevent one.
+
+When the script ends without an error and `RESTART` holds anything but `0` or nothing, Setup asks the user whether to restart now or later. Setup's exit code is then `3010` when the script itself ended with `0`, the number Windows Installer uses for "restart needed". In silent mode nothing is asked and nothing restarts; the exit code tells whoever started Setup. In a test run the need for a restart is listed in Messages and nothing is asked.
+
+The uninstaller does the same. A file it cannot delete because it is in use is left for Windows to delete at the next start, and the user is asked about restarting when the uninstall is done.
 
 ### System
 

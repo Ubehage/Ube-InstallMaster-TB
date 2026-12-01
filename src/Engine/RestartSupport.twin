@@ -1,0 +1,63 @@
+Module RestartSupport
+    ' Restarting Windows to finish an installation.
+    '
+    ' The variable RESTART says whether a restart is needed. It is 0 when a
+    ' script starts. The script may set it, and the installer sets it to 1
+    ' when it replaces a file that is in use. When a script ends without an
+    ' error and RESTART is set, the user is asked whether to restart now.
+
+    Public Const RestartVariable As String = "RESTART"
+
+    ' What Setup returns when the script ended with 0 but a restart is
+    ' needed. Windows Installer uses the same number for the same thing.
+    Public Const RestartExitCode As Long = 3010
+
+    Private Const DelayUntilReboot As Long = 4
+    Private Const ReplaceExisting As Long = 1
+
+    Private Declare PtrSafe Function MoveFileExW Lib "kernel32" (ByVal existingName As LongPtr, ByVal newName As LongPtr, ByVal flags As Long) As Long
+
+    ' Whether the variables ask for a restart: RESTART holds something other
+    ' than nothing and zero.
+    Public Function RestartWanted(ByVal variables As ScriptVariables) As Boolean
+        Dim value As String = Trim$(variables.GetValue(RestartVariable))
+        If IsNumber(value) Then Return ToNumber(value) <> 0
+        Return Len(value) > 0
+    End Function
+
+    ' A file that is in use, such as a running program, cannot be deleted
+    ' or overwritten, but it can be renamed. This moves it aside so that a
+    ' new file can take its name, and asks Windows to delete it at the next
+    ' start. Returns the name it was moved to. Raises an error when the file
+    ' cannot be renamed either.
+    Public Function MoveAsideUntilRestart(ByVal path As String) As String
+        Dim aside As String
+        Dim attempt As Long
+        Do
+            attempt = attempt + 1
+            aside = path & ".old-" & attempt
+        Loop While FileExists(aside)
+        Name path As aside
+        DeleteAtRestart aside
+        Return aside
+    End Function
+
+    ' Asks Windows to delete a file when it next starts. This needs
+    ' administrator rights; without them it returns False and the file stays.
+    Public Function DeleteAtRestart(ByVal path As String) As Boolean
+        Return MoveFileExW(StrPtr(path), 0, DelayUntilReboot) <> 0
+    End Function
+
+    ' Asks Windows to put newFile in the place of target when it next
+    ' starts, replacing the file that is there now. This needs administrator
+    ' rights; without them it returns False.
+    Public Function ReplaceAtRestart(ByVal newFile As String, ByVal target As String) As Boolean
+        Return MoveFileExW(StrPtr(newFile), StrPtr(target), DelayUntilReboot Or ReplaceExisting) <> 0
+    End Function
+
+    ' Restarts Windows after a few seconds, which leaves time for this
+    ' program to end.
+    Public Sub RestartWindows()
+        Shell Environ$("SystemRoot") & "\System32\shutdown.exe /r /t 5", vbHide
+    End Sub
+End Module

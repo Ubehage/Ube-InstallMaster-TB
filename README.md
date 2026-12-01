@@ -61,10 +61,12 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 | --- | --- |
 | Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Exit Installation, Pause, Remark |
 | Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists |
-| Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees; Create Directory, Delete File(s), Rename File/Directory, Edit INI File |
+| Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees, with rules for replacing an existing file (always, never, by version, by size) and for files that are in use; Create Directory, Delete File(s), Rename File/Directory, Edit INI File |
 | System | Edit Registry, Create Shortcut, Execute Program, Require Administrator |
 | Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
 | User interface | Custom Dialog, Wizard Loop, Set Progress Bar, Display Message, Prompt for Text, Browse for Directory, Display Progress Message |
+
+When an installer or uninstaller meets a file that is in use, it can install it at the next restart or force the overwrite. It sets the variable `%RESTART%`, which a script can also set itself, and asks the user at the end whether to restart now or later.
 
 [docs/script-format.md](docs/script-format.md) describes every action and its fields, and the `.uis` script file, which is plain text.
 

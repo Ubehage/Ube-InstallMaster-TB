@@ -21,6 +21,7 @@ Class ScriptRunner
     Public LineNumber As Long       ' the line being run, from 1
 
     Private mStopped As Boolean
+    Private mFailed As Boolean          ' True when an error stopped the script
     Private mLabels As Collection       ' the line of each Label, by upper-case name
     Private mJumpLine As Long           ' set by a line to say which line runs next, when it is not the one below
     Private mLayout As ScriptLayout
@@ -54,6 +55,7 @@ Class ScriptRunner
         End If
 
         mStopped = False
+        mFailed = False
         ExitCode = 0
         Set mLayout = layout
         mWizardLine = 0
@@ -96,8 +98,21 @@ Class ScriptRunner
         Loop
         LeaveWizard
         EndSandbox
+        OfferRestart
         Return ExitCode
     End Function
+
+    ' When the script ended without an error and RESTART is set, asks the
+    ' user whether to restart Windows now. A test run only notes it.
+    Private Sub OfferRestart()
+        If mFailed Or Not RestartWanted(Variables) Then Exit Sub
+        If Mode <> rmInstall Then
+            Host.Note LineNumber, "The installer would now ask to restart the computer, because RESTART is " & Variables.GetValue(RestartVariable) & "."
+            Exit Sub
+        End If
+        If ExitCode = 0 Then ExitCode = RestartExitCode
+        If Host.ConfirmRestart(False) Then RestartWindows
+    End Sub
 
     ' In a test run, decides whether a line is carried out, and notes what
     ' happens to a line that changes the computer. Returns False for a line
@@ -241,6 +256,7 @@ Class ScriptRunner
         Dim message As String = Err.Description
         On Error GoTo 0
         Host.ReportError LineNumber, DescribeItem(item), message
+        mFailed = True
         StopScript 1
         Return False
     End Function

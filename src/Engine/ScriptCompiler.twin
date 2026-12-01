@@ -78,6 +78,7 @@ Class ScriptCompiler
                 CheckCondition line, item, definition
                 NoteAdministratorNeed line, item
                 CheckControls line, item
+                CheckReplaceRule line, item, definition
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 And Not WithoutSourceFiles Then PackSource line, item, scriptFolder
             End If
             mCompiled.Append item
@@ -221,6 +222,16 @@ Class ScriptCompiler
                 End If
             End If
         Next
+    End Sub
+
+    ' A size rule needs a size to compare with.
+    Private Sub CheckReplaceRule(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
+        If definition.FindField("Replace") Is Nothing Then Exit Sub
+        If InStr(1, ItemValue(item, "Replace"), "Size", vbTextCompare) = 0 And InStr(1, ItemValue(item, "Replace"), "Than", vbTextCompare) = 0 Then Exit Sub
+        Dim size As String = Trim$(ItemValue(item, "Size"))
+        If Not IsNumber(size) OrElse ToNumber(size) < 0 Then
+            AddError line, definition.Name & ": '" & ItemValue(item, "Replace") & "' needs a size in bytes."
+        End If
     End Sub
 
     ' Checks the controls of a Custom Dialog line against their types.

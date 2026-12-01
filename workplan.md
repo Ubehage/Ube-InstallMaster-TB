@@ -24,6 +24,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | D-01 · Dialog model and Setup's renderer | Done |
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
+| A-05 · Restart support, replace rules, files in use | Done |
 | D-04 · Dialog pictures and templates | Ready |
 | P-01 · Large payloads | Pending |
 | P-02 · Include Script and compiler variables | Pending |
@@ -37,6 +38,9 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 .\tools\test.ps1             # runs tests\*.uis through the interpreter and compares with tests\*.expected
 .\tools\test-package.ps1     # builds a Setup.exe, runs it silently, checks the installed files
 .\tools\test-uninstall.ps1   # installs with a log and uninstalls, through the runner and as a packaged Setup
+.\tools\test-modes.ps1       # Simulate and Walk through leave the machine untouched
+.\tools\test-restart.ps1     # replaces a file that is in use; never restarts anything
+.\tools\test-replace.ps1     # the Replace rules of the file actions
 .\tools\release.ps1          # all of the above, then copies the three programs to dist\ (committed)
 .\tools\export.ps1 -Project Studio   # after editing src\Studio.twinproj in the IDE: writes the changes back to src
 ```
@@ -243,6 +247,12 @@ Two templates: *Standard installer* (wizard of Welcome, Destination, and Ready; 
 A walk-through no longer needs the files a script installs (`ScriptCompiler.WithoutSourceFiles`), so a template can be walked through before its `files` folder exists.
 
 Verified: both templates in the console; the chooser and the three wizard pages captured in Studio during a walk-through; and an installer built from the standard template with two sample files, installed silently, checked (files, subdirectory, shortcut, Windows uninstall entry), and removed by its own uninstaller with nothing left.
+
+**2026-12-01 · Restart, replace rules, files in use (A-05).** Asked for by the owner. `RESTART` is a standard variable, 0 at the start; a script may set it, and the file actions set it when they meet a file in use. `ScriptRunner.OfferRestart` asks through `ISetupHost.ConfirmRestart` when a script ends without an error; exit code 3010. The uninstaller leaves files in use for Windows to delete at the next start and asks too. `Install File(s)` and `Copy Local File(s)` share `PlaceFile` in `ActionsFiles`: eight `Replace` rules (always, never, three by version through the new `FileVersions` module, three by size with a `Size` field), `Force Locked Files` (off by default) and `Replace At Restart` (on by default, as the owner asked).
+
+A decision the owner may want to revisit: `Replace At Restart` needs administrator rights (`MoveFileEx` writes under `HKEY_LOCAL_MACHINE`). An installer without them fails that line with a message that says so, instead of quietly forcing the overwrite or asking for rights for every script that installs a file.
+
+Verified: `tools\test-replace.ps1` 22 of 22 (every rule both ways, for both actions, and no staged file left behind), `tools\test-restart.ps1` 13 of 13 without administrator rights (both options off; the default; forced overwrite of a running program), `tests\restart.uis`. Not verified: the swap at restart itself and the restart, which need an elevated run and a real restart; and the restart question as `DialogHost` shows it.
 
 Where the owner's input is needed before going on:
 

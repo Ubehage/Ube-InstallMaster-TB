@@ -5,6 +5,9 @@ Module Uninstaller
     Public Const InstallLogHeader As String = "Ube InstallMaster Install Log 1"
     Public Const AdministratorRecord As String = "Administrator"
 
+    ' Set while removing, when a file in use was left for the next restart.
+    Private mRestartNeeded As Boolean
+
     Private Declare PtrSafe Function WritePrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal value As LongPtr, ByVal fileName As LongPtr) As Long
 
     ' How a file's time is written in the log and compared at uninstall.
@@ -41,6 +44,7 @@ Module Uninstaller
         Kill logPath
 
         Dim kept As New Collection
+        mRestartNeeded = False
         Dim fields() As String
         Dim index As Long
         For index = UBound(lines) To 1 Step -1
@@ -59,6 +63,10 @@ Module Uninstaller
             Next
         End If
         host.ShowMessage title, report, "Information", "OK"
+        If mRestartNeeded Then
+            If host.ConfirmRestart(True) Then RestartWindows
+            Return RestartExitCode
+        End If
         Return 0
 
     BadLog:
@@ -117,7 +125,13 @@ Module Uninstaller
                     Exit Sub
                 End If
         End Select
+        ' A file that is in use is left for Windows to delete when it next
+        ' starts, which needs a restart to finish the removal.
+        On Error GoTo InUse
         SetAttr path, vbNormal
         Kill path
+        Exit Sub
+    InUse:
+        If DeleteAtRestart(path) Then mRestartNeeded = True
     End Sub
 End Module

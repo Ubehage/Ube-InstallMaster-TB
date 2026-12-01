@@ -43,6 +43,12 @@ Class ISetupHost
     Public Sub Note(ByVal lineNumber As Long, ByVal text As String)
     End Sub
 
+    ' Tells the user that the computer must be restarted to finish, and asks
+    ' whether to restart now. Returns True for now. A host without a user
+    ' returns False: a restart is never started unasked.
+    Public Function ConfirmRestart(ByVal uninstalling As Boolean) As Boolean
+    End Function
+
     ' Reports the error that stopped the script.
     Public Sub ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
     End Sub

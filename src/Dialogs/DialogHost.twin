@@ -72,6 +72,14 @@ Class DialogHost
         NoteTexts.Add text
     End Sub
 
+    Private Function ISetupHost_ConfirmRestart(ByVal uninstalling As Boolean) As Boolean
+        Dim text As String = "The computer must be restarted to finish the installation."
+        If uninstalling Then text = "The computer must be restarted to finish removing the program."
+        ' "No" is the default button: a restart should take a deliberate choice.
+        Return MsgBox(text & vbCrLf & vbCrLf & "Do you want to restart now?" & vbCrLf & vbCrLf & _
+                      "Choose No to restart later yourself.", vbQuestion Or vbYesNo Or vbDefaultButton2, DefaultTitle) = vbYes
+    End Function
+
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
         MsgBox "Setup could not continue." & vbCrLf & vbCrLf & message & vbCrLf & vbCrLf & _
                "Script line " & lineNumber & ": " & lineText, vbCritical, DefaultTitle

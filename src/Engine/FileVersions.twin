@@ -1,0 +1,71 @@
+Module FileVersions
+    ' The version number Windows keeps in a program file, such as 2.1.0.37.
+
+    Private Type FixedFileInfo
+        Signature As Long
+        StructureVersion As Long
+        FileVersionHigh As Long     ' the first two parts, 16 bits each
+        FileVersionLow As Long      ' the last two parts
+        ProductVersionHigh As Long
+        ProductVersionLow As Long
+        FlagsMask As Long
+        Flags As Long
+        OperatingSystem As Long
+        FileType As Long
+        FileSubtype As Long
+        DateHigh As Long
+        DateLow As Long
+    End Type
+
+    Private Declare PtrSafe Function GetFileVersionInfoSizeW Lib "version" (ByVal fileName As LongPtr, ByRef handle As Long) As Long
+    Private Declare PtrSafe Function GetFileVersionInfoW Lib "version" (ByVal fileName As LongPtr, ByVal handle As Long, ByVal byteCount As Long, ByVal data As LongPtr) As Long
+    Private Declare PtrSafe Function VerQueryValueW Lib "version" (ByVal block As LongPtr, ByVal subBlock As LongPtr, ByRef buffer As LongPtr, ByRef byteCount As Long) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    ' Compares the versions of two files: negative when the first is older,
+    ' zero when they are the same, positive when the first is newer. A file
+    ' without a version number counts as 0.0.0.0.
+    Public Function CompareFileVersions(ByVal firstPath As String, ByVal secondPath As String) As Long
+        Dim firstHigh As Double, firstLow As Double
+        Dim secondHigh As Double, secondLow As Double
+        ReadVersion firstPath, firstHigh, firstLow
+        ReadVersion secondPath, secondHigh, secondLow
+        If firstHigh <> secondHigh Then Return Sgn(firstHigh - secondHigh)
+        Return Sgn(firstLow - secondLow)
+    End Function
+
+    ' The version as text, "0.0.0.0" for a file without one.
+    Public Function FileVersionText(ByVal path As String) As String
+        Dim high As Double, low As Double
+        ReadVersion path, high, low
+        Return Fix(high / 65536) & "." & (high - Fix(high / 65536) * 65536) & "." & Fix(low / 65536) & "." & (low - Fix(low / 65536) * 65536)
+    End Function
+
+    ' Reads the two halves of a file's version as numbers from 0 to 2^32-1.
+    Private Sub ReadVersion(ByVal path As String, ByRef high As Double, ByRef low As Double)
+        high = 0
+        low = 0
+        Dim handle As Long
+        Dim byteCount As Long = GetFileVersionInfoSizeW(StrPtr(path), handle)
+        If byteCount <= 0 Then Exit Sub
+        Dim data() As Byte
+        ReDim data(0 To byteCount - 1)
+        If GetFileVersionInfoW(StrPtr(path), 0, byteCount, VarPtr(data(0))) = 0 Then Exit Sub
+
+        Dim root As String = "\"
+        Dim address As LongPtr
+        Dim infoBytes As Long
+        If VerQueryValueW(VarPtr(data(0)), StrPtr(root), address, infoBytes) = 0 Then Exit Sub
+        If address = 0 Or infoBytes < 16 Then Exit Sub
+        Dim info As FixedFileInfo
+        CopyMemory VarPtr(info), address, LenB(info)
+        high = Unsigned(info.FileVersionHigh)
+        low = Unsigned(info.FileVersionLow)
+    End Sub
+
+    ' A 32-bit value read as a number without a sign.
+    Private Function Unsigned(ByVal value As Long) As Double
+        If value < 0 Then Return CDbl(value) + 4294967296#
+        Return value
+    End Function
+End Module

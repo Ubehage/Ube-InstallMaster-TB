@@ -38,6 +38,10 @@ Module ActionCatalog
     ' has happened to it. Keep If Changed leaves a file that was changed
     ' after it was installed. Keep leaves it always.
     Public Const UninstallRules As String = "Remove|Keep If Changed|Keep"
+    ' When an existing file is replaced. The version rules compare the
+    ' version numbers of the existing and the new file; the size rules
+    ' compare the existing file's size with the Size field.
+    Public Const ReplaceRules As String = "Always|Never|If Existing Is Older|If Existing Is Newer|If Version Differs|If Existing Is Smaller Than|If Existing Is Larger Than|If Existing Size Equals"
     Public Const RegistryRoots As String = "HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKEY_CLASSES_ROOT|HKEY_USERS"
 
     Private mActions As Collection
@@ -255,23 +259,32 @@ Module ActionCatalog
         action.AddField "Text", "Message text", fkMultiLine
     End Sub
 
+    ' What Install File(s) and Copy Local File(s) do about a file that is
+    ' already at the destination, and about one that is in use.
+    Private Sub AddReplaceFields(ByVal action As ActionDef)
+        action.AddField "Replace", "Replace an existing file", fkChoice, "Always", ReplaceRules
+        action.AddField "Size", "Size in bytes (for the size rules)", fkText
+        action.AddField "Force Locked Files", "Force the overwrite of a file that is in use", fkFlag
+        action.AddField "Replace At Restart", "Install at the next restart when a file is in use", fkFlag, "Yes"
+    End Sub
+
     Private Sub DefineFileActions()
         Const Category As String = "Files"
         Dim action As ActionDef
 
-        Set action = Define("Install File(s)", Category, "Install File(s) {Source} to {Destination}", "Installs files that are packed into Setup.exe when the script is compiled. For one file, the destination is the installed file. With * or ? in the source name, the destination is the directory that receives the matching files.")
+        Set action = Define("Install File(s)", Category, "Install File(s) {Source} to {Destination}", "Installs files packed into Setup.exe at compile time. The destination names the installed file, or with * or ? in the source name, the directory that receives the files.")
         action.AddField "Source", "Source file or pattern", fkSourceFile, , , True
         action.AddField "Destination", "Destination", fkPath, , , True
         action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
-        action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
+        AddReplaceFields action
         action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
         action.AddField "Progress Bar", "Progress bar", fkChoice, "Default", "Default|Off"
 
-        Set action = Define("Copy Local File(s)", Category, "Copy Local File(s) {Source} to {Destination}", "Copies files that are already on the target machine. For one file, the destination is the new file. With * or ? in the source name, the destination is the directory that receives the matching files.")
+        Set action = Define("Copy Local File(s)", Category, "Copy Local File(s) {Source} to {Destination}", "Copies files that are already on the target machine. The destination names the new file, or with * or ? in the source name, the directory that receives the files.")
         action.AddField "Source", "Source file or pattern", fkPath, , , True
         action.AddField "Destination", "Destination", fkPath, , , True
         action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
-        action.AddField "Replace", "Replace existing files", fkChoice, "Always", "Always|Never"
+        AddReplaceFields action
         action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
         action.AddField "Progress Bar", "Progress bar", fkChoice, "Default", "Default|Off"
 
@@ -330,7 +343,7 @@ Module ActionCatalog
         Const Category As String = "Uninstall"
         Dim action As ActionDef
 
-        Set action = Define("Open/Close Install.log", Category, "Install.log: {Operation} {File}", "Starts, pauses or resumes the install log. While the log is open and writing, the files, directories, shortcuts, registry values and INI values the script creates are recorded in it, and uninstall removes them.")
+        Set action = Define("Open/Close Install.log", Category, "Install.log: {Operation} {File}", "Starts, pauses or resumes the install log. While the log is writing, the files, directories, shortcuts, registry and INI values the script creates are recorded for uninstall.")
         action.AddField "Operation", "Operation", fkChoice, "Open Log", "Open Log|Stop Writing|Resume Writing"
         action.AddField "File", "Log file (to open a log)", fkPath
 
@@ -361,7 +374,7 @@ Module ActionCatalog
         action.AddField "Variable", "Variable for the answer", fkVariable
         action.AddField "Start Block", "Start a block that runs for Yes or OK", fkFlag
 
-        Set action = Define("Wizard Loop", Category, "Wizard Loop", "Opens a wizard: the Custom Dialogs up to the matching End are shown as pages of one window. A Back button returns to the page before, a Next button goes on, and Cancel ends the installation.", brOpen)
+        Set action = Define("Wizard Loop", Category, "Wizard Loop", "Opens a wizard: the Custom Dialogs up to the matching End are shown as pages of one window, with Back and Next between them. Cancel ends the installation.", brOpen)
         action.AddField "Exit Code", "Exit code when the user cancels", fkText, "1"
 
         Set action = Define("Set Progress Bar", Category, "Set Progress Bar {State}", "Turns the progress bar of the file actions on or off for the lines that follow. It is on when a script starts.")
