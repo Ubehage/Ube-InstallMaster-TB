@@ -369,6 +369,8 @@ Version 0.9.0 was published as a pre-release from commit `720611c`, tag `v0.9.0`
 
 Verified: `tools\test-registration.ps1` 10 of 10, for real and without administrator rights: a test library built by `tools\make-test-library.ps1` (an ActiveX DLL that registers itself for the current user) is installed, registered, created and called from another process, and a font is registered for the current user under a given name and under its file's name; uninstall from the log unregisters, takes the fonts out and removes every file. `tests\services.uis` and `tests\services-font.uis` cover Check Service on a running and a missing service, starting and stopping a missing one, and the refusals. The Settings window and the Create Service dialog were captured. Not verified: creating, updating, starting, stopping and removing a service, which need administrator rights (`tests\manual\4-services.uis` and `5-after-uninstall.uis` are for the owner); Register Font for all users; a 32-bit library; the icon in the title bars, the installer file name through Studio's Compile, and the template as a whole, on screen.
 
+**2026-12-01 · Run in Studio and administrator rights.** The owner pressed Run on the services test in a Studio without the rights and got a clumsy message. `ActionsServices.OpenManager` now says plainly that changing a service needs administrator rights, and Studio asks before a real run of a script that has lines needing the rights when Studio itself lacks them (`ScriptCompiler.HasLinesNeedingRights`), pointing to Compile, Simulate and Walk. The question was captured from Studio.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.

@@ -646,6 +646,14 @@ Class MainForm
         compiler.WithoutSourceFiles = (mode = rmWalkThrough)
         If Not CheckScript(compiler) Then Exit Sub
 
+        ' A run here has Studio's rights, not those the installer would ask
+        ' for. Better said before the first line than found at the tenth.
+        If mode = rmInstall And compiler.HasLinesNeedingRights And Not IsElevated() Then
+            If MsgBox("This script has lines that need administrator rights. The installer would ask for them when it starts, but a run from Studio has only the rights Studio was started with, so those lines will fail." & vbCrLf & vbCrLf & _
+                      "To try the script for real, press Compile and run the installer. Simulate and Walk need no rights." & vbCrLf & vbCrLf & _
+                      "Run it here anyway?", vbExclamation Or vbYesNo Or vbDefaultButton2, AppTitle) <> vbYes Then Exit Sub
+        End If
+
         Dim host As New DialogHost
         Dim payload As New DiskPayload
         payload.ScriptFolder = ScriptFolder()

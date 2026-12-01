@@ -223,7 +223,11 @@ Module ActionsServices
 
     Private Function OpenManager(ByVal access As Long) As LongPtr
         Dim manager As LongPtr = OpenSCManagerW(0, 0, access)
-        If manager = 0 Then Fail "Services", "reach the services of", "this computer", Err.LastDllError
+        If manager = 0 Then
+            Dim failure As Long = Err.LastDllError
+            If failure = AccessDenied Then Err.Raise vbObjectError + 1122, "Services", "Changing a Windows service needs administrator rights, which this program does not have."
+            Err.Raise vbObjectError + 1122, "Services", "Cannot reach the Windows services (Windows error " & failure & ")."
+        End If
         Return manager
     End Function
 

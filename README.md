@@ -23,6 +23,7 @@ This is version 0.9.0: a beta, close to a release candidate. Everything a typica
 - Added a setting for the name of the installer file.
 - Added folders shared by all users: `%COMMON_PROGRAMS%`, `%COMMON_DESKTOP%`, `%COMMON_STARTMENU%`.
 - Changed the Standard installer template to install into Program Files for all users.
+- Added a warning in Studio before running a script that needs administrator rights.
 - Fixed the title bar icon of the installer's windows.
 
 ### 0.9.0 (1 December 2026)

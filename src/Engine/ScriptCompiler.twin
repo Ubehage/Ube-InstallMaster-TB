@@ -46,6 +46,12 @@ Class ScriptCompiler
         Return mIconPath
     End Property
 
+    ' True when the script has lines that need administrator rights,
+    ' whether or not the installer asks for them.
+    Public Property Get HasLinesNeedingRights() As Boolean
+        Return mRightsLines.Count > 0
+    End Property
+
     ' What will not work in the installer although it can be built, as text
     ' for the author, and the script line of each.
     Public Property Get Warnings() As Collection
