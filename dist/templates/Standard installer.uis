@@ -197,6 +197,7 @@ item: Install File(s)
   Source=files\*.*
   Destination=%MAINDIR%
   Include Subdirectories=Yes
+  Replace At Restart=No
 end
 item: If Statement
   Variable=STARTMENU_SHORTCUT

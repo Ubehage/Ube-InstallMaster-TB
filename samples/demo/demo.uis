@@ -69,6 +69,7 @@ end
 item: Install File(s)
   Source=Readme.txt
   Destination=%MAINDIR%\Readme.txt
+  Replace At Restart=No
 end
 item: Create Shortcut
   Shortcut=%PROGRAMS%\%APPTITLE% Readme.lnk
