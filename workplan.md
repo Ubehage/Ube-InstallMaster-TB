@@ -341,6 +341,8 @@ Later the same day the owner put three icons from the 2000s in `media` (`go.ico`
 
 **2026-12-01 · Studio's icon, and the README's status.** The owner approved the same box with the lines of a script on its front for Studio. `tools\make-icons.ps1` now draws both icons and writes `projects\Studio\Resources\ICON\#1.ico` too. `ProgramIcon.ShowProgramIcon` (`src/Dialogs`) gives a window the program's first icon resource; Studio's main window uses it. At 16 pixels the two icons differ only by two thin lines, which the owner was told. The owner also said the program is "no longer a Beta Preview" but "almost release-candidate in beta": the README's title and Status section now say so, and list what still separates it from a release.
 
+**2026-12-01 · Name, version and signing, decided by the owner.** The owner's name is Ube Hage and the company name is Ubehage; the version is 0.9.0 now and 1.0.0 at release; there is no code-signing certificate yet ("It may come later"), so the programs are released unsigned. The three files under `projects\<Program>\Settings` now carry company `Ubehage`, `Copyright © 2026 Ube Hage`, version 0.9.0.0, and each program's name as product name and description. Verified by reading the details back from the three built programs. Two things to know: twinBASIC writes the version's text as `0.09`, in the manner of VB6, while the numbers are 0.9.0.0; and an installer whose script gives no details of its own shows these, Ubehage's, in its file properties.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.
