@@ -98,6 +98,7 @@ Class ScriptRunner
         Loop
         LeaveWizard
         EndSandbox
+        If Not Payload Is Nothing Then Payload.RemoveTemporaryFiles
         OfferRestart
         Return ExitCode
     End Function
@@ -157,7 +158,9 @@ Class ScriptRunner
         Dim canGoBack As Boolean
         If isPage Then canGoBack = mPages.Count > 0
 
-        Dim result As String = Host.ShowDialog(item, Variables, canGoBack, isPage)
+        Dim pictureFile As String
+        If Not Payload Is Nothing Then pictureFile = Payload.PictureOf(item)
+        Dim result As String = Host.ShowDialog(item, Variables, canGoBack, isPage, pictureFile)
         Dim resultVariable As String = VariableName(item, "Variable")
         If Len(resultVariable) > 0 Then Variables.SetValue resultVariable, result
         If Not isPage Then Exit Sub

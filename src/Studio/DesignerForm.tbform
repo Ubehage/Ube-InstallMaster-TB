@@ -241,6 +241,20 @@
 			{
 				"FontName": "Segoe UI",
 				"FontSize": 9,
+				"Name": "PictureBrowse",
+				"Left": 1138,
+				"Top": 51,
+				"Width": 30,
+				"Height": 25,
+				"TabIndex": 18,
+				"Caption": "...",
+				"Visible": false,
+				"_className": "CommandButton",
+				"_clsid": "{33AD4EF0-6699-11CF-B70C-00AA0060D393}"
+			},
+			{
+				"FontName": "Segoe UI",
+				"FontSize": 9,
 				"Name": "OkButton",
 				"Left": 990,
 				"Top": 662,

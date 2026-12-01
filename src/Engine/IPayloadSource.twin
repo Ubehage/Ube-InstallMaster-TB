@@ -13,6 +13,16 @@ Class IPayloadSource
     Public Sub ExtractTo(ByVal token As String, ByVal destination As String)
     End Sub
 
+    ' The picture of a Custom Dialog line as a file on disk, or "" when the
+    ' line has no picture or the picture cannot be supplied.
+    Public Function PictureOf(ByVal dialog As ScriptItem) As String
+    End Function
+
+    ' Called when the script has ended. Removes what PictureOf wrote to the
+    ' temporary directory.
+    Public Sub RemoveTemporaryFiles()
+    End Sub
+
     ' Writes the program that removes the installation: Setup without a
     ' script or files.
     Public Sub WriteUninstaller(ByVal destination As String)

@@ -25,7 +25,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
 | A-05 · Restart support, replace rules, files in use | Done |
-| D-04 · Dialog pictures and templates | Ready |
+| D-04 · Dialog pictures and templates | Done |
 | P-01 · Large payloads | Pending |
 | P-02 · Include Script and compiler variables | Pending |
 | P-03 · Command-line variables, clean-VM verification, signing | Pending |
@@ -253,6 +253,12 @@ Verified: both templates in the console; the chooser and the three wizard pages 
 A decision the owner may want to revisit: `Replace At Restart` needs administrator rights (`MoveFileEx` writes under `HKEY_LOCAL_MACHINE`). An installer without them fails that line with a message that says so, instead of quietly forcing the overwrite or asking for rights for every script that installs a file.
 
 Verified: `tools\test-replace.ps1` 22 of 22 (every rule both ways, for both actions, and no staged file left behind), `tools\test-restart.ps1` 13 of 13 without administrator rights (both options off; the default; forced overwrite of a running program), `tests\restart.uis`. Not verified: the swap at restart itself and the restart, which need an elevated run and a real restart; and the restart question as `DialogHost` shows it.
+
+**2026-12-01 · Pictures in dialogs (second half of D-04).** A Custom Dialog line has `Picture`, `Picture Layout` (Header Banner, Left Side, Custom) and four numbers for the Custom layout. `ScriptCompiler.PackPicture` adds the file to the payload and names it in `Packed Picture`. `IPayloadSource.PictureOf` hands the interpreter a file on disk: the author's own file in Studio and the runner, a file unpacked to `%TEMP%` in Setup, removed again by `RemoveTemporaryFiles` when the script ends. `ISetupHost.ShowDialog` passes the path on. `PictureFiles` (`src/Dialogs`) reads the size and draws with GDI+, for `DialogForm` and for the designer, which has a `...` button for choosing the file.
+
+Verified: `tests\picture.uis` and `tests\picture-check.uis`; `tools\test-package.ps1` 19 of 19 (the picture is packed once; a silent run passes the dialog over and leaves nothing in `%TEMP%`); the three layouts captured from Studio's Run and from a packaged `Setup.exe`, and the designer's surface with a picture and with a missing one; a packaged run closed dialog by dialog left no unpacked picture behind. `tools\make-test-pictures.ps1` draws the two test pictures. Not verified: the designer's `...` button (it opens the Windows file chooser), Preview with a picture, and display scaling above 100%.
+
+Found and fixed on the way: Studio started with a script path written with forward slashes, or a relative one, did not find the files beside the script. `FullPath` moved from the runner to `TextFiles` and Studio uses it for its command line.
 
 Where the owner's input is needed before going on:
 

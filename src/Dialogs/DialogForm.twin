@@ -18,6 +18,7 @@ Class DialogForm
     Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
 
     Private mDialog As ScriptItem
+    Private mPictureFile As String      ' full path of the dialog's picture, or ""
     Private mWaiting As Boolean         ' True while a wizard page waits for a button
     Private mVariables As ScriptVariables
     Private mCanGoBack As Boolean
@@ -47,8 +48,11 @@ Class DialogForm
     ' With keepOpen the dialog is a wizard page: the window is not closed
     ' when a button is pressed, so that the next page can replace this one
     ' in the same window. CloseWindow closes it when the wizard ends.
-    Public Function ShowDialogItem(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, Optional ByVal keepOpen As Boolean = False) As String
+    '
+    ' pictureFile is the full path of the dialog's picture, or "".
+    Public Function ShowDialogItem(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, Optional ByVal keepOpen As Boolean = False, Optional ByVal pictureFile As String = "") As String
         Set mDialog = dialog
+        mPictureFile = pictureFile
         Set mVariables = variables
         mCanGoBack = canGoBack
         mResult = "Cancel"
@@ -121,6 +125,8 @@ Class DialogForm
         Me.Width = Me.Width + (Px(CLng(ToNumber(ItemValue(mDialog, "Width")))) - Me.ScaleWidth) * Screen.TwipsPerPixelX
         Me.Height = Me.Height + (Px(CLng(ToNumber(ItemValue(mDialog, "Height")))) - Me.ScaleHeight) * Screen.TwipsPerPixelY
 
+        DrawDialogPicture
+
         ' Group Boxes first, so that the controls inside them can be put
         ' into them as they are made.
         Dim part As ScriptItem
@@ -152,6 +158,16 @@ Class DialogForm
                 End If
             Next
         Next
+        Me.Refresh
+    End Sub
+
+    ' Draws the dialog's picture on the form, under the controls. A picture
+    ' that cannot be read is left out: the dialog works without it.
+    Private Sub DrawDialogPicture()
+        Dim left As Long, top As Long, width As Long, height As Long
+        If Len(mPictureFile) = 0 Then Exit Sub
+        If Not PictureRectangle(mDialog, mPictureFile, left, top, width, height) Then Exit Sub
+        DrawPicture Me.hDC, mPictureFile, Px(left), Px(top), Px(width), Px(height)
     End Sub
 
     Private Function Px(ByVal designPixels As Long) As Long

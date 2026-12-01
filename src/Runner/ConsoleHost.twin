@@ -43,8 +43,11 @@ Class ConsoleHost
 
     ' Prints the dialog: its inputs with their starting values, and the
     ' button taken. AnswerYes takes the default button, otherwise Cancel.
-    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean) As String
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
         PrintLine "[Dialog] " & ItemValue(dialog, "Name") & ": " & variables.Expand(ItemValue(dialog, "Title"))
+        If Len(ItemValue(dialog, "Picture")) > 0 Then
+            PrintLine "  Picture (" & ItemValue(dialog, "Picture Layout") & "): " & ItemValue(dialog, "Picture") & IIf(Len(pictureFile) = 0, " (not found)", "")
+        End If
         Dim control As ScriptItem
         For Each control In dialog.Controls
             If ControlShown(control, variables) Then

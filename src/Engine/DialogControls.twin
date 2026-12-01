@@ -13,6 +13,13 @@ Module DialogControls
 
     Public Const ButtonActions As String = "Close|Cancel|Next|Back|Browse for Folder|Browse for File"
 
+    ' Where a dialog's picture goes. PictureFiles, with the dialog window,
+    ' works out the rectangle.
+    Public Const PictureLayouts As String = "Header Banner|Left Side|Custom"
+
+    ' The field of a compiled Custom Dialog line that names its packed picture.
+    Public Const PackedPictureField As String = "Packed Picture"
+
     Private mTypes As Collection
 
     ' All control types, in the order the designer lists them.
@@ -41,6 +48,22 @@ Module DialogControls
 
     Public Function ControlNumber(ByVal control As ScriptItem, ByVal key As String) As Long
         Return CLng(ToNumber(ControlValue(control, key)))
+    End Function
+
+    ' The full path of a dialog's picture, or "" when it has none. baseFolder
+    ' is where a relative name starts from.
+    Public Function PicturePath(ByVal dialog As ScriptItem, ByVal baseFolder As String) As String
+        Dim name As String = Trim$(ItemValue(dialog, "Picture"))
+        If Len(name) = 0 Then Return ""
+        If IsAbsolutePath(name) Then Return name
+        Return WithoutTrailingBackslash(baseFolder) & "\" & name
+    End Function
+
+    ' Whether a file name ends like a picture the dialogs can show.
+    Public Function IsPictureName(ByVal name As String) As Boolean
+        Dim dot As Long = InStrRev(name, ".")
+        If dot = 0 Then Return False
+        Return InStr(1, "|bmp|gif|jpg|jpeg|png|", "|" & Mid$(name, dot + 1) & "|", vbTextCompare) > 0
     End Function
 
     Public Function IsControl(ByVal control As ScriptItem, ByVal typeName As String) As Boolean

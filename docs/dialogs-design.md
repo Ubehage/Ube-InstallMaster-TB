@@ -51,11 +51,17 @@ A dialog is checked before `Close` or `Next` closes it: a `Required` Text Box ma
 
 ### Picture
 
-A dialog shows at most one picture. `Picture` names the file, which Compile packs like an installed file. `Picture Layout` says where it goes:
+A dialog shows at most one picture. `Picture` names a BMP, GIF, JPEG, or PNG file on the author's machine, relative to the script. Compile packs it into `Setup.exe` like an installed file; a picture used by several dialogs is packed once. `Picture Layout` says where it goes:
 
-- `Header Banner`: across the top of the window, the usual place in installers today.
-- `Left Side`: a tall picture down the left edge, the classic installer look.
-- `Custom`: at `Picture Left`, `Picture Top`, with `Picture Width` and `Picture Height`, anywhere in the window.
+- `Header Banner` (the default): across the top of the window, as wide as the window. This is the usual place in installers today.
+- `Left Side`: down the left edge, as tall as the window. This is the classic installer look.
+- `Custom`: at `Picture Left` and `Picture Top`, anywhere in the window. It is shown at its own size, or at `Picture Width` and `Picture Height` when they are given. With only one of the two, the other follows from the picture's proportions.
+
+The picture always keeps its proportions in the first two layouts: a banner 500 pixels wide and 60 high takes the top 60 pixels of a dialog 500 wide. It is scaled smoothly when the window and the picture differ in size.
+
+The picture lies under the controls and does not move them. Place the controls beside or below it; the designer shows the picture where Setup will, so there is nothing to work out. A control placed on the picture covers that part of it, since controls are not see-through.
+
+A picture that is missing when the script is compiled is an error. One that cannot be shown when the installer runs is left out, and the dialog works without it.
 
 ## Wizards
 
@@ -95,16 +101,18 @@ item: Custom Dialog
   Width=500
   Height=320
   Variable=BUTTON
+  Picture=images\banner.png
+  Picture Layout=Header Banner
   control: Label
     Left=20
-    Top=20
+    Top=80
     Width=460
     Height=20
     Text=Install %APPTITLE% to:
   end
   control: Text Box
     Left=20
-    Top=44
+    Top=104
     Width=370
     Height=24
     Variable=MAINDIR
@@ -113,7 +121,7 @@ item: Custom Dialog
   end
   control: Push Button
     Left=398
-    Top=43
+    Top=103
     Width=82
     Height=26
     Text=Browse...
@@ -143,7 +151,7 @@ Double-clicking a `Custom Dialog` line opens the designer:
 
 - **The surface** in the middle shows the dialog at its real size. Click a control to select it. Drag it to move it; drag one of its eight handles to resize it. Dragging snaps to a 4-pixel grid. Arrow keys move the selected control by one pixel, Shift with an arrow key resizes it by one pixel, and Delete removes it. Click the empty part of the dialog to select the dialog itself, which is resized by the handle at its bottom right corner. A Group Box is selected by its frame or caption, so that the controls inside it can be reached.
 - **Add** on the left puts a new control of that kind on the surface. **Earlier** and **Later** change the selected control's place in the order, which is the order the Tab key follows and the order the controls are drawn in.
-- **Properties** on the right shows the selected control: `Left`, `Top`, `Width`, and `Height` as numbers that can be typed, followed by the control's own properties. With nothing selected it shows the dialog's own properties.
+- **Properties** on the right shows the selected control: `Left`, `Top`, `Width`, and `Height` as numbers that can be typed, followed by the control's own properties. With nothing selected it shows the dialog's own properties, among them the picture: type its file name or choose it with the `...` button, and it appears on the surface.
 - **Preview** shows the dialog as Setup will, using the same code.
 
 ## Templates
@@ -161,7 +169,7 @@ New in Studio offers a blank script or a template. Templates are ordinary `.uis`
 1. **The dialog model and Setup's renderer.** The file format, the control types, `Custom Dialog` shown on its own, checks, and the console tests. *Done, 2026-12-01.* `tests/dialog.uis` is an example with every control.
 2. **The designer** in Studio. *Done, 2026-12-01.* `DesignerForm` in `src/Studio`. What it does not have yet: undo inside the designer (Cancel discards everything), selecting several controls at once, alignment commands, and scrolling for a dialog larger than the surface (about 700 by 590 pixels).
 3. **Wizards and the progress bar.** *Done, 2026-12-01.* The progress window is separate from the wizard window, and its bar shows the files of the line being carried out, not of the whole script.
-4. **Pictures and templates.** Templates are *done, 2026-12-01*: `templates/Standard installer.uis` and `templates/Dialog examples.uis`, offered by New through `TemplateForm`. Pictures are not built yet.
+4. **Pictures and templates.** Templates are *done, 2026-12-01*: `templates/Standard installer.uis` and `templates/Dialog examples.uis`, offered by New through `TemplateForm`. Pictures are *done, 2026-12-01*: `PictureFiles` in `src/Dialogs` reads and draws them for both Setup's window and the designer. The picture cannot be dragged in the designer; a Custom picture is placed by its numbers.
 
 Each step ends with the README updated and a push.
 

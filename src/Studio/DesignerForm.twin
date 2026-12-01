@@ -33,6 +33,13 @@ Class DesignerForm
     Private Const FaintInkColor As Long = &H808080
     Private Const SelectionColor As Long = &HD47800
 
+    Private Const PictureFilter As String = "Pictures|*.bmp;*.gif;*.jpg;*.jpeg;*.png|All files|*.*"
+    Private Const BrowseWidth As Long = 30
+
+    Private Declare PtrSafe Function SaveDC Lib "gdi32" (ByVal hdc As LongPtr) As Long
+    Private Declare PtrSafe Function RestoreDC Lib "gdi32" (ByVal hdc As LongPtr, ByVal savedState As Long) As Long
+    Private Declare PtrSafe Function IntersectClipRect Lib "gdi32" (ByVal hdc As LongPtr, ByVal left As Long, ByVal top As Long, ByVal right As Long, ByVal bottom As Long) As Long
+
     Private Enum DragKind
         dkNone
         dkMove
@@ -45,6 +52,8 @@ Class DesignerForm
     Private mAccepted As Boolean
     Private mFilling As Boolean             ' True while the panel is being filled, so its events are ignored
     Private mRowFields As Collection        ' the FieldDef shown by each property row
+    Private mScriptFolder As String         ' where a relative picture name starts from
+    Private mBrowseRow As Long              ' the property row the Browse button belongs to
 
     Private mDrag As DragKind
     Private mDragHandle As Long
@@ -57,8 +66,10 @@ Class DesignerForm
 
     ' Opens the designer on a Custom Dialog line. Returns False when the
     ' author cancels, leaving the line unchanged.
-    Public Function EditDialog(ByVal dialog As ScriptItem) As Boolean
+    ' scriptFolder is where the dialog's picture is looked for.
+    Public Function EditDialog(ByVal dialog As ScriptItem, ByVal scriptFolder As String) As Boolean
         Set mDialog = dialog.Clone()
+        mScriptFolder = scriptFolder
         mSelected = 0
         mAccepted = False
         FillProperties
@@ -182,7 +193,9 @@ Class DesignerForm
         Dim variables As New ScriptVariables
         DefineStandardVariables variables
         On Error GoTo Failed
-        DialogForm.ShowDialogItem mDialog.Clone(), variables, True
+        Dim pictureFile As String = PicturePath(mDialog, mScriptFolder)
+        If Not FileExists(pictureFile) Then pictureFile = ""
+        DialogForm.ShowDialogItem mDialog.Clone(), variables, True, False, pictureFile
         Exit Sub
     Failed:
         MsgBox "The dialog cannot be shown: " & Err.Description, vbExclamation, Me.Caption
@@ -225,6 +238,7 @@ Class DesignerForm
         Surface.Line (OriginX, OriginY)-(OriginX + dialogWidth - 1, OriginY + dialogHeight - 1), DialogColor, BF
         Surface.Line (OriginX - 1, OriginY - TitleBarHeight - 1)-(OriginX + dialogWidth, OriginY + dialogHeight), BorderColor, B
         PrintAt OriginX + 8, OriginY - TitleBarHeight + 5, Fit(ItemValue(mDialog, "Title"), dialogWidth - 16), InkColor
+        DrawDialogPicture dialogWidth, dialogHeight
 
         Dim index As Long
         For index = 1 To mDialog.Controls.Count
@@ -238,6 +252,34 @@ Class DesignerForm
             DrawSelection mDialog.Controls(mSelected)
         End If
         Surface.Refresh
+    End Sub
+
+    ' Draws the dialog's picture where Setup will show it, cut off at the
+    ' edges of the dialog. A picture that cannot be read is shown as a box
+    ' that says so.
+    Private Sub DrawDialogPicture(ByVal dialogWidth As Long, ByVal dialogHeight As Long)
+        Dim pictureFile As String = PicturePath(mDialog, mScriptFolder)
+        If Len(pictureFile) = 0 Then Exit Sub
+        Dim left As Long, top As Long, width As Long, height As Long
+        Dim saved As Long = SaveDC(Surface.hDC)
+        IntersectClipRect Surface.hDC, OriginX, OriginY, OriginX + dialogWidth, OriginY + dialogHeight
+        If PictureRectangle(mDialog, pictureFile, left, top, width, height) Then
+            DrawPicture Surface.hDC, pictureFile, OriginX + left, OriginY + top, width, height
+        Else
+            ' Where the picture would be, as far as that is known without it.
+            Select Case LCase$(ItemValue(mDialog, "Picture Layout"))
+                Case "left side": width = 160: height = dialogHeight
+                Case "custom"
+                    left = CLng(ToNumber(ItemValue(mDialog, "Picture Left")))
+                    top = CLng(ToNumber(ItemValue(mDialog, "Picture Top")))
+                    width = AtLeast(CLng(ToNumber(ItemValue(mDialog, "Picture Width"))), 120)
+                    height = AtLeast(CLng(ToNumber(ItemValue(mDialog, "Picture Height"))), 40)
+                Case Else: width = dialogWidth: height = 60
+            End Select
+            DrawBox OriginX + left, OriginY + top, width, height, vbWhite, FaintInkColor
+            PrintAt OriginX + left + 6, OriginY + top + 6, Fit("Picture not found: " & ItemValue(mDialog, "Picture"), width - 12), FaintInkColor
+        End If
+        RestoreDC Surface.hDC, saved
     End Sub
 
     Private Sub DrawControl(ByVal part As ScriptItem)
@@ -553,6 +595,7 @@ Class DesignerForm
             PropChoice(row).Visible = False
             PropFlag(row).Visible = False
         Next
+        PictureBrowse.Visible = False
 
         PropertiesLabel.Caption = IIf(mSelected = 0, "Dialog", Target().Action)
         DescriptionText.Caption = definition.Description
@@ -585,6 +628,14 @@ Class DesignerForm
                     PropMemo(row).Move RowLeft, top + LabelHeight, RowWidth, 58
                     PropMemo(row).Visible = True
                     top = top + 82
+                Case fkSourceFile
+                    PropText(row).Text = TargetValue(field.Key)
+                    PropText(row).Move RowLeft, top + LabelHeight, RowWidth - BrowseWidth - 4, 23
+                    PropText(row).Visible = True
+                    PictureBrowse.Move RowLeft + RowWidth - BrowseWidth, top + LabelHeight - 1, BrowseWidth, 25
+                    PictureBrowse.Visible = True
+                    mBrowseRow = row
+                    top = top + 46
                 Case Else
                     PropText(row).Text = TargetValue(field.Key)
                     PropText(row).Move RowLeft, top + LabelHeight, RowWidth, 23
@@ -613,6 +664,16 @@ Class DesignerForm
         End If
         DrawSurface
         ShowPosition
+    End Sub
+
+    ' Chooses the picture file. A file in or below the script's folder is
+    ' stored by its path from there, so the script can be moved with it.
+    Private Sub PictureBrowse_Click()
+        Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the picture", PictureFilter, mScriptFolder)
+        If Len(path) = 0 Then Exit Sub
+        Dim prefix As String = WithoutTrailingBackslash(mScriptFolder) & "\"
+        If Len(mScriptFolder) > 0 And StrComp(Left$(path, Len(prefix)), prefix, vbTextCompare) = 0 Then path = Mid$(path, Len(prefix) + 1)
+        PropText(mBrowseRow).Text = path
     End Sub
 
     Private Sub PropText_Change(Index As Integer)

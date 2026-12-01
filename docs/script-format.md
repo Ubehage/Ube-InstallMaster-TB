@@ -43,7 +43,7 @@ A variable is written in two ways, and the two are never mixed.
 - **Naming a variable.** A field that says which variable to set or test holds the bare name: `APP_DIR`. Names are letters, digits, and underscores, with no spaces and no percent signs, and are not case-sensitive. Studio's dialogs and Compile reject anything else.
 - **Using a variable.** Anywhere in any text field, `%APP_DIR%` is replaced by the variable's value when the action runs. A reference to a variable that has not been set is left unchanged, as in Wise. `%%` produces one `%`.
 
-Fields that hold a fixed choice, and the `Source` of `Install File(s)`, are not text fields: a choice is one of a list, and the source file is read when the script is compiled, before any variable exists.
+Fields that hold a fixed choice, the `Source` of `Install File(s)`, and the `Picture` of `Custom Dialog` are not text fields: a choice is one of a list, and a source file or picture is read when the script is compiled, before any variable exists.
 
 An action that can end in more than one way stores which way in a variable the author names. `Display Message` stores the button chosen, `Check If File/Dir Exists` stores `Yes` or `No`, and `Execute Program` stores the exit code. These variables are optional.
 
@@ -251,7 +251,7 @@ Reopening an existing log continues it, so installing over an earlier installati
 | Display Message | `Title`, `Text` (multi-line), `Icon` (`None`, `Information`, `Warning`, `Question`, `Error`), `Buttons` (`OK`, `Yes/No`, `OK/Cancel`, `Yes/No/Cancel`), `Variable` (optional; receives the button chosen: `OK`, `Yes`, `No`, or `Cancel`), `Start Block` (yes/no). In silent mode the answer is the first button. |
 | Wizard Loop | `Exit Code` (default `1`; the script's exit code when the user cancels). Opens a block, closed by `End Statement`. Each `Custom Dialog` in the block is shown as a page of one window: a Back button returns to the page shown before, Next goes on, and Cancel asks whether to cancel the installation. |
 | Set Progress Bar | `State` (`On`, `Off`). Switches the progress bar of the file actions for the lines that follow. It is on when a script starts. |
-| Custom Dialog | `Name`, `Title`, `Width`, `Height`, `Variable` (optional; receives the result of the button that closed the dialog), and the dialog's controls. See [dialogs-design.md](dialogs-design.md) for the controls, their properties, and how they are stored. |
+| Custom Dialog | `Name`, `Title`, `Width`, `Height`, `Variable` (optional; receives the result of the button that closed the dialog), `Picture` (a BMP, GIF, JPEG, or PNG file on the author's machine, relative to the script; Compile stores it in `Setup.exe`), `Picture Layout` (`Header Banner`, `Left Side`, `Custom`), `Picture Left`, `Picture Top`, `Picture Width`, `Picture Height` (for `Custom`), and the dialog's controls. See [dialogs-design.md](dialogs-design.md) for the controls, their properties, and how they are stored. |
 | Prompt for Text | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Browse for Directory | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Display Progress Message | `Text`. Empty text hides the progress window. |

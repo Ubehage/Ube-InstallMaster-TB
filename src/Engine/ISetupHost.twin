@@ -22,8 +22,9 @@ Class ISetupHost
     ' it. The host stores the dialog's inputs in the variables, unless the
     ' dialog is cancelled. DialogControls holds the rules. Inside a wizard,
     ' keepOpen is True: the window stays for the next page until EndWizard,
-    ' and canGoBack is True after the first page.
-    Public Function ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean) As String
+    ' and canGoBack is True after the first page. pictureFile is the full
+    ' path of the dialog's picture, or "" when it has none.
+    Public Function ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
     End Function
 
     ' Closes the window that a wizard's pages were shown in.

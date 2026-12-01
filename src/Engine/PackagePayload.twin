@@ -5,6 +5,11 @@ Class PackagePayload
 
     Implements IPayloadSource
 
+    Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
+
+    ' The pictures written to the temporary directory so far, by token.
+    Private mPictures As New Collection
+
     Private Function IPayloadSource_FilesOf(ByVal item As ScriptItem) As Collection
         Dim files As New Collection
         Dim index As Long
@@ -22,6 +27,35 @@ Class PackagePayload
             Err.Raise vbObjectError + 1091, "Install File(s)", "'" & token & "' is not a packed file. Compile the script again."
         End If
         ExtractPayload CLng(ToNumber(Mid$(token, 2))), destination
+    End Sub
+
+    ' A dialog's picture is unpacked to the temporary directory the first
+    ' time it is asked for.
+    Private Function IPayloadSource_PictureOf(ByVal dialog As ScriptItem) As String
+        Dim token As String = ItemValue(dialog, PackedPictureField)
+        If Len(token) = 0 Then Return ""
+        Dim path As String
+        On Error Resume Next
+        path = mPictures(token)
+        On Error GoTo NoPicture
+        If Len(path) = 0 Then
+            path = Environ$("TEMP") & "\UbeSetup-" & GetCurrentProcessId() & "-" & Mid$(token, 2) & ".picture"
+            IPayloadSource_ExtractTo token, path
+            mPictures.Add path, token
+        End If
+        Return path
+    NoPicture:
+        ' A dialog without its picture is still a dialog.
+        Return ""
+    End Function
+
+    Private Sub IPayloadSource_RemoveTemporaryFiles()
+        Dim path As Variant
+        On Error Resume Next
+        For Each path In mPictures
+            Kill CStr(path)
+        Next
+        Set mPictures = New Collection
     End Sub
 
     Private Sub IPayloadSource_WriteUninstaller(ByVal destination As String)

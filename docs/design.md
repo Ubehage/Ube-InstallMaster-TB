@@ -88,6 +88,7 @@ The three `.twinproj` files can be opened in the twinBASIC IDE to use the form d
 | `Actions*` | The action handlers, grouped by area. |
 | `ScriptCompiler` | Validates a script and replaces `Install File(s)` sources with payload references. |
 | `PackageWriter`, `PackageReader` | Stores the compiled script and compressed files as resources in `Setup.exe` and reads them back. |
+| `DialogControls` | The control types of a Custom Dialog and the rules every host follows for them. `PictureFiles` in `src/Dialogs` reads and draws a dialog's picture. |
 | `FileVersions` | Reads and compares the version numbers of program files, for the `Replace` rules of the file actions. |
 | `RestartSupport` | The `RESTART` variable, replacing or deleting a file at the next start of Windows, and the restart itself. |
 | `ISetupHost`, `IPayloadSource` | The interfaces between the interpreter and its host. |

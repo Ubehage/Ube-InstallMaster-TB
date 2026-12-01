@@ -434,7 +434,7 @@ Class MainForm
     Private Function EditLine(ByVal item As ScriptItem, ByVal definition As ActionDef, ByVal isNew As Boolean) As Boolean
         If StrComp(item.Action, "Custom Dialog", vbTextCompare) = 0 Then
             If isNew Then StartDialog item
-            Return DesignerForm.EditDialog(item)
+            Return DesignerForm.EditDialog(item, ScriptFolder())
         End If
         If definition.Fields.Count = 0 Then Return isNew
         Return ItemForm.EditItem(item, definition, ScriptFolder())

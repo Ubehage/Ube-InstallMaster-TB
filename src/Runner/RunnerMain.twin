@@ -152,12 +152,6 @@ Module RunnerMain
         Return 2
     End Function
 
-    Private Function FullPath(ByVal path As String) As String
-        path = Replace(path, "/", "\")
-        If IsAbsolutePath(path) Then Return path
-        Return WithoutTrailingBackslash(CurDir$()) & "\" & path
-    End Function
-
     ' Splits a command line into arguments. Double quotes group words.
     Private Function SplitCommandLine(ByVal commandLine As String) As Collection
         Dim arguments As New Collection

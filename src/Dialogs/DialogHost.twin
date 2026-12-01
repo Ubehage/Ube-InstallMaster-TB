@@ -47,8 +47,8 @@ Class DialogHost
         Return BrowseForFolder(prompt, path)
     End Function
 
-    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean) As String
-        Return DialogForm.ShowDialogItem(dialog, variables, canGoBack, keepOpen)
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
+        Return DialogForm.ShowDialogItem(dialog, variables, canGoBack, keepOpen, pictureFile)
     End Function
 
     Private Sub ISetupHost_EndWizard()

@@ -138,6 +138,14 @@ Module TextFiles
     End Function
 
     ' "1 file", "3 files": a count with its noun in the right number.
+    ' A path as typed on a command line, made full: forward slashes become
+    ' backslashes, and a relative path starts from the current directory.
+    Public Function FullPath(ByVal path As String) As String
+        path = Replace(path, "/", "\")
+        If IsAbsolutePath(path) Then Return path
+        Return WithoutTrailingBackslash(CurDir$()) & "\" & path
+    End Function
+
     Public Function CountOf(ByVal count As Long, ByVal noun As String) As String
         If count = 1 Then Return "1 " & noun
         Return count & " " & noun & "s"

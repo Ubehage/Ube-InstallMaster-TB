@@ -3,7 +3,8 @@ Class ScriptCompiler
     '
     ' Compile validates every line against the action catalog, and produces
     ' the compiled script: a copy in which each Install File(s) line lists the
-    ' files packed for it in Packed fields, such as "Packed=#1000|docs\a.txt".
+    ' files packed for it in Packed fields, such as "Packed=#1000|docs\a.txt",
+    ' and each Custom Dialog line with a picture names it in Packed Picture.
 
     Private mErrors As Collection
     Private mErrorLines As Collection
@@ -79,6 +80,7 @@ Class ScriptCompiler
                 NoteAdministratorNeed line, item
                 CheckControls line, item
                 CheckReplaceRule line, item, definition
+                PackPicture line, item, scriptFolder
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 And Not WithoutSourceFiles Then PackSource line, item, scriptFolder
             End If
             mCompiled.Append item
@@ -263,6 +265,25 @@ Class ScriptCompiler
         ElseIf Len(ItemValue(item, "Variable")) = 0 Then
             AddError line, definition.Name & ": 'Variable' is required."
         End If
+    End Sub
+
+    ' Adds the picture of a Custom Dialog line to the payload and names it
+    ' in the line's Packed Picture field.
+    Private Sub PackPicture(ByVal line As Long, ByVal item As ScriptItem, ByVal scriptFolder As String)
+        If StrComp(item.Action, "Custom Dialog", vbTextCompare) <> 0 Then Exit Sub
+        item.RemoveField PackedPictureField
+        Dim fullPath As String = PicturePath(item, scriptFolder)
+        If Len(fullPath) = 0 Then Exit Sub
+        If Not IsPictureName(fullPath) Then
+            AddError line, "Custom Dialog: the picture '" & ItemValue(item, "Picture") & "' is not a BMP, GIF, JPEG or PNG file."
+            Exit Sub
+        End If
+        If WithoutSourceFiles Then Exit Sub
+        If Not FileExists(fullPath) Then
+            AddError line, "Custom Dialog: the picture '" & ItemValue(item, "Picture") & "' does not exist."
+            Exit Sub
+        End If
+        item.AddField PackedPictureField, "#" & (FirstPayloadId + PayloadPosition(fullPath) - 1)
     End Sub
 
     ' Lists the files of one Install File(s) line in its Packed fields and

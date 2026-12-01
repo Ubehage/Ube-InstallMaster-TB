@@ -387,6 +387,12 @@ Module ActionCatalog
         action.AddField "Width", "Width", fkText, "500"
         action.AddField "Height", "Height", fkText, "360"
         action.AddField "Variable", "Variable for the button pressed", fkVariable
+        action.AddField "Picture", "Picture file (BMP, GIF, JPEG or PNG)", fkSourceFile
+        action.AddField "Picture Layout", "Picture layout", fkChoice, "Header Banner", PictureLayouts
+        action.AddField "Picture Left", "Picture left (Custom layout)", fkText, "0"
+        action.AddField "Picture Top", "Picture top (Custom layout)", fkText, "0"
+        action.AddField "Picture Width", "Picture width (Custom; 0 for its own)", fkText, "0"
+        action.AddField "Picture Height", "Picture height (Custom; 0 for its own)", fkText, "0"
 
         Set action = Define("Prompt for Text", Category, "Prompt for Text into {Variable}", "Asks the user to type a value.")
         action.AddField "Title", "Title", fkText

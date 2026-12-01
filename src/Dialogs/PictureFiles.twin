@@ -1,0 +1,114 @@
+Module PictureFiles
+    ' The picture of a dialog: reading a picture file's size, working out
+    ' where it goes, and drawing it. Shared by Setup's dialog window and
+    ' Studio's designer, so both show the same thing.
+    '
+    ' The files are read with GDI+, which is part of Windows and reads BMP,
+    ' GIF, JPEG and PNG. A file is opened, used and closed again in each
+    ' call, so the author's file is never kept locked.
+
+    Private Type GdiplusStartupInput
+        Version As Long
+        DebugEventCallback As LongPtr
+        SuppressBackgroundThread As Long
+        SuppressExternalCodecs As Long
+    End Type
+
+    Private Const HighQualityBicubic As Long = 7
+    Private Const HalfPixelOffset As Long = 4
+
+    Private Declare PtrSafe Function GdiplusStartup Lib "gdiplus" (ByRef token As LongPtr, ByRef startup As GdiplusStartupInput, ByVal output As LongPtr) As Long
+    Private Declare PtrSafe Function GdipLoadImageFromFile Lib "gdiplus" (ByVal fileName As LongPtr, ByRef image As LongPtr) As Long
+    Private Declare PtrSafe Function GdipDisposeImage Lib "gdiplus" (ByVal image As LongPtr) As Long
+    Private Declare PtrSafe Function GdipGetImageWidth Lib "gdiplus" (ByVal image As LongPtr, ByRef width As Long) As Long
+    Private Declare PtrSafe Function GdipGetImageHeight Lib "gdiplus" (ByVal image As LongPtr, ByRef height As Long) As Long
+    Private Declare PtrSafe Function GdipCreateFromHDC Lib "gdiplus" (ByVal hdc As LongPtr, ByRef graphics As LongPtr) As Long
+    Private Declare PtrSafe Function GdipDeleteGraphics Lib "gdiplus" (ByVal graphics As LongPtr) As Long
+    Private Declare PtrSafe Function GdipSetInterpolationMode Lib "gdiplus" (ByVal graphics As LongPtr, ByVal mode As Long) As Long
+    Private Declare PtrSafe Function GdipSetPixelOffsetMode Lib "gdiplus" (ByVal graphics As LongPtr, ByVal mode As Long) As Long
+    Private Declare PtrSafe Function GdipDrawImageRectI Lib "gdiplus" (ByVal graphics As LongPtr, ByVal image As LongPtr, ByVal x As Long, ByVal y As Long, ByVal width As Long, ByVal height As Long) As Long
+
+    Private mToken As LongPtr       ' GDI+ is started once and stays until the program ends
+
+    ' The size of a picture in its own pixels. Returns False when the file
+    ' cannot be read as a picture.
+    Public Function PictureSize(ByVal path As String, ByRef width As Long, ByRef height As Long) As Boolean
+        Dim image As LongPtr = OpenPicture(path)
+        If image = 0 Then Return False
+        GdipGetImageWidth image, width
+        GdipGetImageHeight image, height
+        GdipDisposeImage image
+        Return width > 0 And height > 0
+    End Function
+
+    ' Draws a picture into a rectangle of a device context, stretched to
+    ' fill it. Returns False when the file cannot be read as a picture.
+    Public Function DrawPicture(ByVal hdc As LongPtr, ByVal path As String, ByVal left As Long, ByVal top As Long, ByVal width As Long, ByVal height As Long) As Boolean
+        If width <= 0 Or height <= 0 Then Return False
+        Dim image As LongPtr = OpenPicture(path)
+        If image = 0 Then Return False
+        Dim graphics As LongPtr
+        Dim drawn As Boolean
+        If GdipCreateFromHDC(hdc, graphics) = 0 Then
+            GdipSetInterpolationMode graphics, HighQualityBicubic
+            GdipSetPixelOffsetMode graphics, HalfPixelOffset
+            drawn = (GdipDrawImageRectI(graphics, image, left, top, width, height) = 0)
+            GdipDeleteGraphics graphics
+        End If
+        GdipDisposeImage image
+        Return drawn
+    End Function
+
+    ' Where the picture of a dialog goes, in the dialog's design pixels.
+    '
+    '   Header Banner   across the top, as wide as the dialog
+    '   Left Side       down the left edge, as tall as the dialog
+    '   Custom          at Picture Left and Picture Top
+    '
+    ' The picture keeps its proportions. A Custom picture is shown at its
+    ' own size, or at Picture Width and Picture Height when they are given;
+    ' with only one of the two, the other follows from the proportions.
+    ' Returns False when the file cannot be read as a picture.
+    Public Function PictureRectangle(ByVal dialog As ScriptItem, ByVal pictureFile As String, ByRef left As Long, ByRef top As Long, ByRef width As Long, ByRef height As Long) As Boolean
+        Dim ownWidth As Long
+        Dim ownHeight As Long
+        If Not PictureSize(pictureFile, ownWidth, ownHeight) Then Return False
+        left = 0
+        top = 0
+        Select Case LCase$(ItemValue(dialog, "Picture Layout"))
+            Case "left side"
+                height = CLng(ToNumber(ItemValue(dialog, "Height")))
+                width = CLng(height * ownWidth / ownHeight)
+            Case "custom"
+                left = CLng(ToNumber(ItemValue(dialog, "Picture Left")))
+                top = CLng(ToNumber(ItemValue(dialog, "Picture Top")))
+                width = CLng(ToNumber(ItemValue(dialog, "Picture Width")))
+                height = CLng(ToNumber(ItemValue(dialog, "Picture Height")))
+                If width <= 0 And height <= 0 Then
+                    width = ownWidth
+                    height = ownHeight
+                ElseIf height <= 0 Then
+                    height = CLng(width * ownHeight / ownWidth)
+                ElseIf width <= 0 Then
+                    width = CLng(height * ownWidth / ownHeight)
+                End If
+            Case Else
+                width = CLng(ToNumber(ItemValue(dialog, "Width")))
+                height = CLng(width * ownHeight / ownWidth)
+        End Select
+        Return width > 0 And height > 0
+    End Function
+
+    ' Opens a picture file. Returns 0 when it cannot be read as a picture.
+    Private Function OpenPicture(ByVal path As String) As LongPtr
+        If Len(path) = 0 OrElse Not FileExists(path) Then Return 0
+        If mToken = 0 Then
+            Dim startup As GdiplusStartupInput
+            startup.Version = 1
+            If GdiplusStartup(mToken, startup, 0) <> 0 Then Return 0
+        End If
+        Dim image As LongPtr
+        If GdipLoadImageFromFile(StrPtr(path), image) <> 0 Then Return 0
+        Return image
+    End Function
+End Module
