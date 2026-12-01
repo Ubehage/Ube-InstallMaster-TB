@@ -1,0 +1,72 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000204")]
+[PredeclaredId]
+Class TemplateForm
+    ' Asks what a new script starts from: nothing, or one of the templates.
+    ' A template is an ordinary script in the "templates" folder beside
+    ' Studio; its first Remark is shown as its description.
+
+    Private Const BlankName As String = "Blank script"
+    Private Const BlankDescription As String = "An empty script. Add actions from the list on the left."
+
+    Private mFolder As String
+    Private mAccepted As Boolean
+
+    ' Returns False when the author cancels. path receives the template's
+    ' file, or "" for a blank script.
+    Public Function Choose(ByVal folder As String, ByRef path As String) As Boolean
+        mFolder = folder
+        TemplatesList.Clear
+        TemplatesList.AddItem BlankName
+        Dim name As String = Dir$(folder & "\*.uis")
+        Do While Len(name) > 0
+            TemplatesList.AddItem Left$(name, Len(name) - 4)
+            name = Dir$()
+        Loop
+        TemplatesList.ListIndex = 0
+        mAccepted = False
+        Me.Show vbModal
+        path = ""
+        If mAccepted And TemplatesList.ListIndex > 0 Then path = SelectedPath()
+        Choose = mAccepted
+        Unload Me
+    End Function
+
+    Private Function SelectedPath() As String
+        Return mFolder & "\" & TemplatesList.List(TemplatesList.ListIndex) & ".uis"
+    End Function
+
+    Private Sub TemplatesList_Click()
+        If TemplatesList.ListIndex <= 0 Then
+            DescriptionText.Caption = BlankDescription
+            Exit Sub
+        End If
+        ' The description is the text of the template's first Remark.
+        Dim template As New InstallScript
+        Dim line As Long
+        DescriptionText.Caption = ""
+        On Error GoTo Unreadable
+        template.LoadFile SelectedPath()
+        For line = 1 To template.Count
+            If StrComp(template.Item(line).Action, "Remark", vbTextCompare) = 0 Then
+                DescriptionText.Caption = template.Item(line).GetField("Text")
+                Exit For
+            End If
+        Next
+        Exit Sub
+    Unreadable:
+        DescriptionText.Caption = "This template cannot be read: " & Err.Description
+    End Sub
+
+    Private Sub TemplatesList_DblClick()
+        OkButton_Click
+    End Sub
+
+    Private Sub OkButton_Click()
+        mAccepted = True
+        Me.Hide
+    End Sub
+
+    Private Sub CancelButton_Click()
+        Me.Hide
+    End Sub
+End Class

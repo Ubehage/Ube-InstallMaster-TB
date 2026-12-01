@@ -10,7 +10,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 This is an early preview. The core works from end to end: you can write a script in Studio, compile it, and run the resulting installer. It is not ready for shipping real products yet.
 
-- Dialogs and wizards work, but there are no ready-made templates yet, so every page is designed from an empty window. Pictures in dialogs are not built either.
+- Pictures in dialogs are not built yet.
 - It has only been run on the development machine, not on clean Windows installations.
 - The script format and the actions may still change.
 
@@ -33,6 +33,8 @@ End
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. `Setup.exe /S` runs silently.
 
 **Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
+
+**Templates** give you a head start. New in Studio offers a complete standard installer (a wizard that asks where to install, the file copy, a Start menu shortcut, and an uninstaller) and a set of example dialogs to copy from. They are ordinary scripts in the `templates` folder, so you can add your own.
 
 **A progress bar** appears by itself while files are installed. It can be switched off for a whole script or for single lines.
 
@@ -71,7 +73,7 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 Ready-to-run programs for 64-bit Windows 10 and 11 are in the [dist](dist/) folder, so you do not have to build anything. Download or clone the repository to get them together with the demo script. The programs are not code-signed, so Windows may warn before running them.
 
 1. Run `dist\UbeStudio.exe`.
-2. Open `samples\demo\demo.uis`.
+2. Open `samples\demo\demo.uis`. Or choose New and pick the Standard installer template to see a wizard.
 3. Press **Compile**. Studio writes `samples\demo\demo.exe`.
 4. Run `demo.exe`. It installs a readme file under your user profile, adds a Start menu shortcut, and lists itself as "Ube Demo" under Installed apps in Windows.
 5. Uninstall it from Installed apps. Everything the demo created is removed.
@@ -98,7 +100,8 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 | `src/*.twinproj` | The twinBASIC project of each program. |
 | `projects` | The settings and manifest of each project. |
 | `samples` | An example installer script. |
-| `dist` | The released programs. |
+| `templates` | The scripts that New in Studio offers. |
+| `dist` | The released programs, with a copy of the templates. |
 
 [docs/design.md](docs/design.md) explains the design, and [workplan.md](workplan.md) lists what is done and what comes next.
 
@@ -106,7 +109,7 @@ Programs built with the twinBASIC Community Edition show a short twinBASIC notic
 
 In rough order:
 
-- Pictures in dialogs, and templates to start a script from.
+- Pictures in dialogs.
 - More actions: services, fonts, text file editing, system information, and others.
 
 ## Licence

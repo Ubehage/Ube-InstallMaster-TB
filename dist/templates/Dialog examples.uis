@@ -1,0 +1,190 @@
+Document Type: UIS
+item: Remark
+  Text=Dialogs to copy into your own script: a licence to accept, a choice of installation type, and a page of options. Select a dialog's line, copy it, and paste it into another script.
+end
+item: Set Variable
+  Variable=APPTITLE
+  Value=My Application
+end
+item: Remark
+  Text=A licence. Each button closes the dialog and stores its value in LICENCE.
+end
+item: Custom Dialog
+  Name=Licence
+  Title=%APPTITLE% Setup
+  Variable=LICENCE
+  control: Label
+    Left=24
+    Top=20
+    Width=452
+    Height=20
+    Text=Please read the licence agreement.
+  end
+  control: Long Text
+    Left=24
+    Top=48
+    Width=452
+    Height=240
+    Text=Replace this text with your licence agreement.
+    Text=
+    Text=The text scrolls when it is longer than the box.
+  end
+  control: Push Button
+    Left=232
+    Top=312
+    Width=120
+    Height=28
+    Text=I accept
+    Value=Accepted
+    Default Button=Yes
+  end
+  control: Push Button
+    Left=360
+    Top=312
+    Width=120
+    Height=28
+    Text=I do not accept
+    Value=Declined
+  end
+end
+item: If Statement
+  Variable=LICENCE
+  Comparison=Not Equal
+  Value=Accepted
+end
+item: Exit Installation
+  Exit Code=1
+end
+item: End Statement
+end
+item: Remark
+  Text=A choice of one from several. The selected button stores its value in INSTALLTYPE.
+end
+item: Custom Dialog
+  Name=Installation type
+  Title=%APPTITLE% Setup
+  control: Group Box
+    Left=24
+    Top=20
+    Width=452
+    Height=130
+    Text=Choose the kind of installation
+  end
+  control: Radio Button
+    Left=44
+    Top=50
+    Width=400
+    Height=20
+    Text=Typical: the most common parts
+    Variable=INSTALLTYPE
+    Value=Typical
+    Default=Yes
+  end
+  control: Radio Button
+    Left=44
+    Top=80
+    Width=400
+    Height=20
+    Text=Complete: everything
+    Variable=INSTALLTYPE
+    Value=Complete
+  end
+  control: Radio Button
+    Left=44
+    Top=110
+    Width=400
+    Height=20
+    Text=Minimal: only what is needed to run
+    Variable=INSTALLTYPE
+    Value=Minimal
+  end
+  control: Push Button
+    Left=392
+    Top=312
+    Width=88
+    Height=28
+    Text=OK
+    Default Button=Yes
+  end
+end
+item: Remark
+  Text=A page of options: a list to choose from, boxes to tick, and a field that shows only for one choice.
+end
+item: Custom Dialog
+  Name=Options
+  Title=%APPTITLE% Setup
+  Variable=BUTTON
+  control: Label
+    Left=24
+    Top=24
+    Width=120
+    Height=20
+    Text=Language:
+  end
+  control: Drop-down List
+    Left=150
+    Top=20
+    Width=200
+    Height=24
+    Variable=LANGUAGE
+    Options=English
+    Options=Dansk
+    Options=Deutsch
+    Default=English
+  end
+  control: Check Box
+    Left=24
+    Top=64
+    Width=452
+    Height=20
+    Text=Create a desktop shortcut
+    Variable=DESKTOP_SHORTCUT
+  end
+  control: Check Box
+    Left=24
+    Top=92
+    Width=452
+    Height=20
+    Text=Start %APPTITLE% when Windows starts
+    Variable=AUTOSTART
+  end
+  control: Label
+    Left=24
+    Top=132
+    Width=120
+    Height=20
+    Text=Licence key:
+    Show When=INSTALLTYPE = "Complete"
+  end
+  control: Text Box
+    Left=150
+    Top=128
+    Width=200
+    Height=24
+    Variable=LICENCEKEY
+    Show When=INSTALLTYPE = "Complete"
+  end
+  control: Push Button
+    Left=296
+    Top=312
+    Width=88
+    Height=28
+    Text=OK
+    Default Button=Yes
+  end
+  control: Push Button
+    Left=392
+    Top=312
+    Width=88
+    Height=28
+    Text=Cancel
+    Action=Cancel
+  end
+end
+item: Display Message
+  Title=%APPTITLE%
+  Text=Licence: %LICENCE%
+  Text=Installation type: %INSTALLTYPE%
+  Text=Language: %LANGUAGE%
+  Text=Desktop shortcut: %DESKTOP_SHORTCUT%
+end

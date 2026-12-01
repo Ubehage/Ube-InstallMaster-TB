@@ -1,0 +1,239 @@
+Document Type: UIS
+item: Remark
+  Text=A complete installer: a wizard asks where to install, the files are copied with a progress bar, and the program can be uninstalled from Windows.
+end
+item: Remark
+  Text=1. Change APPTITLE and PUBLISHER below. 2. Put your program's files in a folder named "files" beside this script. 3. Change the shortcut near the end to point at your program.
+end
+item: Set Variable
+  Variable=APPTITLE
+  Value=My Application
+end
+item: Set Variable
+  Variable=PUBLISHER
+  Value=My Company
+end
+item: Set Variable
+  Variable=VERSION
+  Value=1.0
+end
+item: Remark
+  Text=MAINDIR is where the program is installed. This default needs no administrator rights.
+end
+item: Set Variable
+  Variable=MAINDIR
+  Value=%LOCALAPPDATA%\Programs\%APPTITLE%
+end
+item: Wizard Loop
+end
+item: Custom Dialog
+  Name=Welcome
+  Title=%APPTITLE% Setup
+  control: Label
+    Left=24
+    Top=24
+    Width=452
+    Height=40
+    Text=Welcome to the %APPTITLE% Setup.
+    Text=
+  end
+  control: Label
+    Left=24
+    Top=64
+    Width=452
+    Height=60
+    Text=This will install %APPTITLE% %VERSION% on your computer.
+    Text=
+    Text=Click Next to continue, or Cancel to leave Setup.
+  end
+  control: Push Button
+    Left=296
+    Top=312
+    Width=88
+    Height=28
+    Text=Next >
+    Action=Next
+    Default Button=Yes
+  end
+  control: Push Button
+    Left=392
+    Top=312
+    Width=88
+    Height=28
+    Text=Cancel
+    Action=Cancel
+  end
+end
+item: Custom Dialog
+  Name=Destination
+  Title=%APPTITLE% Setup
+  control: Label
+    Left=24
+    Top=24
+    Width=452
+    Height=40
+    Text=Setup will install %APPTITLE% in the folder below.
+    Text=To install in another folder, type it or click Browse.
+  end
+  control: Text Box
+    Left=24
+    Top=80
+    Width=358
+    Height=24
+    Variable=MAINDIR
+    Required=Yes
+  end
+  control: Push Button
+    Left=390
+    Top=79
+    Width=86
+    Height=26
+    Text=Browse...
+    Action=Browse for Folder
+    Target Variable=MAINDIR
+  end
+  control: Check Box
+    Left=24
+    Top=128
+    Width=452
+    Height=20
+    Text=Create a shortcut in the Start menu
+    Variable=STARTMENU_SHORTCUT
+    Default=Yes
+  end
+  control: Push Button
+    Left=200
+    Top=312
+    Width=88
+    Height=28
+    Text=< Back
+    Action=Back
+  end
+  control: Push Button
+    Left=296
+    Top=312
+    Width=88
+    Height=28
+    Text=Next >
+    Action=Next
+    Default Button=Yes
+  end
+  control: Push Button
+    Left=392
+    Top=312
+    Width=88
+    Height=28
+    Text=Cancel
+    Action=Cancel
+  end
+end
+item: Custom Dialog
+  Name=Ready
+  Title=%APPTITLE% Setup
+  control: Label
+    Left=24
+    Top=24
+    Width=452
+    Height=20
+    Text=Setup is ready to install %APPTITLE% in:
+  end
+  control: Label
+    Left=24
+    Top=52
+    Width=452
+    Height=40
+    Text=%MAINDIR%
+  end
+  control: Label
+    Left=24
+    Top=104
+    Width=452
+    Height=20
+    Text=Click Install to begin.
+  end
+  control: Push Button
+    Left=200
+    Top=312
+    Width=88
+    Height=28
+    Text=< Back
+    Action=Back
+  end
+  control: Push Button
+    Left=296
+    Top=312
+    Width=88
+    Height=28
+    Text=Install
+    Action=Next
+    Default Button=Yes
+  end
+  control: Push Button
+    Left=392
+    Top=312
+    Width=88
+    Height=28
+    Text=Cancel
+    Action=Cancel
+  end
+end
+item: End Statement
+end
+item: Display Progress Message
+  Text=Installing %APPTITLE%...
+end
+item: Remark
+  Text=From here on, everything the script creates is recorded, so that it can be uninstalled.
+end
+item: Open/Close Install.log
+  File=%MAINDIR%\Install.log
+end
+item: Install File(s)
+  Source=files\*.*
+  Destination=%MAINDIR%
+  Include Subdirectories=Yes
+end
+item: If Statement
+  Variable=STARTMENU_SHORTCUT
+  Value=Yes
+end
+item: Remark
+  Text=Change the target to your program's own file.
+end
+item: Create Shortcut
+  Shortcut=%PROGRAMS%\%APPTITLE%.lnk
+  Target=%MAINDIR%\MyApplication.exe
+end
+item: End Statement
+end
+item: Register Uninstall
+  Title=%APPTITLE%
+  Registry Name=%APPTITLE%
+  Uninstaller=%MAINDIR%\Uninstall.exe
+  Publisher=%PUBLISHER%
+  Version=%VERSION%
+end
+item: Display Progress Message
+end
+item: Custom Dialog
+  Name=Finished
+  Title=%APPTITLE% Setup
+  Height=200
+  control: Label
+    Left=24
+    Top=24
+    Width=452
+    Height=60
+    Text=%APPTITLE% has been installed on your computer.
+    Text=
+    Text=Click Finish to close Setup.
+  end
+  control: Push Button
+    Left=392
+    Top=152
+    Width=88
+    Height=28
+    Text=Finish
+    Default Button=Yes
+  end
+end

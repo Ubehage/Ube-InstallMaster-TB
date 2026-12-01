@@ -9,6 +9,10 @@ Class ScriptCompiler
     Private mErrorLines As Collection
     Private mPayloadFiles As Collection
     Private mCompiled As InstallScript
+
+    ' Set to check a script without looking for the files it installs. A
+    ' walk-through installs nothing, so it can run before the files exist.
+    Public WithoutSourceFiles As Boolean
     Private mAdministratorReason As String
     Private mProtectedVariables As Collection   ' variables that hold a protected location, by upper-case name
 
@@ -74,7 +78,7 @@ Class ScriptCompiler
                 CheckCondition line, item, definition
                 NoteAdministratorNeed line, item
                 CheckControls line, item
-                If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 Then PackSource line, item, scriptFolder
+                If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 And Not WithoutSourceFiles Then PackSource line, item, scriptFolder
             End If
             mCompiled.Append item
         Next

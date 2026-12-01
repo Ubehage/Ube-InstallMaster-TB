@@ -8,6 +8,8 @@ These are builds of Ube InstallMaster for 64-bit Windows 10 and 11. Keep the thr
 | `UbeSetup.exe` | The installer program without a script. Studio copies it and adds your script when you press Compile. You do not run it yourself. |
 | `UbeRunner.exe` | A command-line tool that checks, runs, or compiles a script. Run it without arguments to see its commands. |
 
+The `templates` folder holds the scripts that New in Studio offers. Keep it beside `UbeStudio.exe`.
+
 A build is copied here only after it compiles without errors and passes the project's tests.
 
 The programs are free to use and share under the MIT License; see the LICENSE file in the repository.

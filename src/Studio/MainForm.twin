@@ -216,7 +216,7 @@ Class MainForm
         End If
         If mRunning Then Exit Sub
         Select Case key
-            Case "New": If ConfirmDiscard() Then StartNewScript
+            Case "New": If ConfirmDiscard() Then StartFromTemplate
             Case "Open": ChooseAndOpenScript
             Case "Save": SaveScript False
             Case "SaveAs": SaveScript True
@@ -260,6 +260,27 @@ Class MainForm
         If Not ConfirmDiscard() Then Exit Sub
         Dim path As String = ChooseFileToOpen(Me.hWnd, "Open script", ScriptFilter, ScriptFolder())
         If Len(path) > 0 Then OpenScript path
+    End Sub
+
+    ' Starts a new script, blank or from a template the author picks. The
+    ' templates are the scripts in the "templates" folder beside Studio. A
+    ' script started from a template is new and unsaved, like a blank one.
+    Private Sub StartFromTemplate()
+        Dim folder As String = ParentPath(ProgramPath()) & "\templates"
+        Dim path As String
+        If DirectoryExists(folder) Then
+            If Not TemplateForm.Choose(folder, path) Then Exit Sub
+        End If
+        StartNewScript
+        If Len(path) = 0 Then Exit Sub
+        Dim template As New InstallScript
+        On Error GoTo Failed
+        template.LoadFile path
+        Set mScript = template
+        RefreshListing 1
+        Exit Sub
+    Failed:
+        MsgBox "Cannot read the template " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
     End Sub
 
     Private Sub StartNewScript()
@@ -599,6 +620,7 @@ Class MainForm
     Private Sub RunScript(ByVal mode As RunMode)
         ClearMessages
         Dim compiler As New ScriptCompiler
+        compiler.WithoutSourceFiles = (mode = rmWalkThrough)
         If Not CheckScript(compiler) Then Exit Sub
 
         Dim host As New DialogHost

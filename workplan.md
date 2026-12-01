@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `D-04`**, dialog pictures and templates.
+**Next task: `D-04`**, the rest of it: pictures in dialogs. Templates are done.
 
 | Task | Status |
 | --- | --- |
@@ -235,6 +235,14 @@ Verified: `tests\wizard.uis` forward; `wizard-back` (Back from the second page r
 A bug found by looking at the real window: a Radio Button that starts selected lost its selection when the next Radio Button was created. Selections are now applied after all controls exist.
 
 Not verified: the wizard window's close box, Cancel answered with No, the progress bar's text and file name while a large install runs, and `Set Progress Bar Off` as seen on screen.
+
+**2026-12-01 · Templates done (first half of D-04).** New in Studio opens `TemplateForm`, which lists the scripts in the `templates` folder beside Studio with the text of each one's first Remark. A script started from a template is new and unsaved. `tools\build.ps1` copies `templates\` beside the built Studio and `tools\release.ps1` copies it to `dist\`.
+
+Two templates: *Standard installer* (wizard of Welcome, Destination, and Ready; install log; `files\*.*` with subdirectories; optional Start menu shortcut; Register Uninstall; a Finished dialog) and *Dialog examples* (a licence with accept and decline buttons, a radio-button choice in a group box, and an options page with a field that shows only for one choice).
+
+A walk-through no longer needs the files a script installs (`ScriptCompiler.WithoutSourceFiles`), so a template can be walked through before its `files` folder exists.
+
+Verified: both templates in the console; the chooser and the three wizard pages captured in Studio during a walk-through; and an installer built from the standard template with two sample files, installed silently, checked (files, subdirectory, shortcut, Windows uninstall entry), and removed by its own uninstaller with nothing left.
 
 Where the owner's input is needed before going on:
 
