@@ -48,4 +48,6 @@ Reference `SUBAGENTS.md` for detailed rules on spawning new agents
 ## Git and GitHub
 Reference `Github.md` for details on using GitHub.
 
+Releases on GitHub (owner's decision, 2026-12-01): a release is made only when the owner asks for one, never as part of an ordinary push. Raise the version in the three `projects/<Program>/Settings` files (three numbers: 0.9.1 after 0.9.0, 1.0.0 when it leaves beta), add its entry to the README's change log, run `tools/release.ps1`, commit and push, then run `tools/publish.ps1`. It builds `Ube-InstallMaster_<version>.zip` (the programs) and `Ube-InstallMaster_<version>_source.zip`, lists them, and with `-Publish` tags the commit and creates the release. Show the owner what the two files contain before publishing.
+
 Standing instruction from the owner (2026-12-01): every time a milestone is reached or a step in `workplan.md` is completed, update `README.md` to match, run `tools/release.ps1`, commit, and push to `main`. This is the authorization `Github.md` asks for, for those pushes. Anything else that changes GitHub still needs to be asked for.

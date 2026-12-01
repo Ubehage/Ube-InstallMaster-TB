@@ -356,6 +356,10 @@ Verified afterwards with the owner at the consent prompt: an installer built wit
 
 Also this day, at the owner's request: `media\screenshot.png` was replaced by a new picture of Studio with the Standard installer template open, at 1104 by 892 so that 41 of the actions show (the old picture is kept in the session's scratch folder only); and the README has a Change log section, with 0.9.0 as its first entry.
 
+**2026-12-01 · Releases on GitHub; 0.9.0 published.** The owner asked for releases with two files, named `Ube-InstallMaster_<version>.zip` and `Ube-InstallMaster_<version>_source.zip`, and a version that rises with each release. Agreed with the owner: three numbers (0.9.0, 0.9.1, ... 1.0.0 at the end of the beta); a release only on the owner's word, not on every push; the console runner and the scripts in `tools` and `tests` in neither file. `tools\publish.ps1` checks that the commit is clean and pushed, that `dist` is newer than the last source change, that the programs and projects agree on the version, that the README's change log has its entry and that it was not released before; then it builds the two files, and with `-Publish` tags and releases. The program file was unzipped to a fresh folder and its Studio compiled the demo.
+
+Version 0.9.0 was published as a pre-release from commit `720611c`, tag `v0.9.0`: https://github.com/Ubehage/Ube-InstallMaster-TB/releases/tag/v0.9.0. On that first run the script stopped after pushing the tag, because it took git's progress output for an error; the release was then created by hand from the same two files, and the script's git helper was corrected. The corrected path has not been run end to end yet.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.
