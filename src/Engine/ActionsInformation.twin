@@ -1,0 +1,334 @@
+Module ActionsInformation
+    ' The actions that find things out about the computer without changing
+    ' it: Get System Information, Check Disk Space, Check In-use File,
+    ' Search for File and Find File in Path.
+
+    Public Const SystemInformationKinds As String = "Current Date/Time|Windows Version|Physical Memory (MB)|Computer Name|User Name|Installer Path|File Date/Time Modified|File Version|File Size|Drive Type|Free Disk Space (KB)|Volume Label|Volume Serial Number"
+
+    Private Const DateTimeFormat As String = "yyyy-mm-dd hh:nn:ss"
+
+    Private Type WindowsVersionInfo
+        Size As Long
+        Major As Long
+        Minor As Long
+        Build As Long
+        PlatformId As Long
+        ServicePack(0 To 255) As Byte
+    End Type
+
+    Private Type MemoryStatus
+        Size As Long
+        MemoryLoad As Long
+        TotalPhysical As LongLong
+        AvailablePhysical As LongLong
+        TotalPageFile As LongLong
+        AvailablePageFile As LongLong
+        TotalVirtual As LongLong
+        AvailableVirtual As LongLong
+        AvailableExtendedVirtual As LongLong
+    End Type
+
+    Private Type FileAttributeData
+        Attributes As Long
+        CreatedLow As Long
+        CreatedHigh As Long
+        AccessedLow As Long
+        AccessedHigh As Long
+        WrittenLow As Long
+        WrittenHigh As Long
+        SizeHigh As Long
+        SizeLow As Long
+    End Type
+
+    Private Const GenericRead As Long = &H80000000&
+    Private Const GenericWrite As Long = &H40000000&
+    Private Const ShareEverything As Long = 7
+    Private Const UserMappedFile As Long = 1224
+    Private Const OpenExisting As Long = 3
+    Private Const SharingViolation As Long = 32
+    Private Const LockViolation As Long = 33
+    Private Const ReparsePoint As Long = 1024
+    Private Const FixedDrive As Long = 3
+
+    Private Declare PtrSafe Function RtlGetVersion Lib "ntdll" (ByRef info As WindowsVersionInfo) As Long
+    Private Declare PtrSafe Function GlobalMemoryStatusEx Lib "kernel32" (ByRef status As MemoryStatus) As Long
+    Private Declare PtrSafe Function GetFileAttributesExW Lib "kernel32" (ByVal fileName As LongPtr, ByVal level As Long, ByRef data As FileAttributeData) As Long
+    Private Declare PtrSafe Function GetFileAttributesW Lib "kernel32" (ByVal fileName As LongPtr) As Long
+    Private Declare PtrSafe Function GetDriveTypeW Lib "kernel32" (ByVal root As LongPtr) As Long
+    Private Declare PtrSafe Function GetLogicalDrives Lib "kernel32" () As Long
+    Private Declare PtrSafe Function GetDiskFreeSpaceExW Lib "kernel32" (ByVal directory As LongPtr, ByRef freeToCaller As LongLong, ByRef total As LongLong, ByRef totalFree As LongLong) As Long
+    Private Declare PtrSafe Function GetVolumeInformationW Lib "kernel32" (ByVal root As LongPtr, ByVal nameBuffer As LongPtr, ByVal nameChars As Long, ByRef serialNumber As Long, ByRef maximumComponent As Long, ByRef flags As Long, ByVal systemBuffer As LongPtr, ByVal systemChars As Long) As Long
+    Private Declare PtrSafe Function CreateFileW Lib "kernel32" (ByVal fileName As LongPtr, ByVal access As Long, ByVal shareMode As Long, ByVal security As LongPtr, ByVal disposition As Long, ByVal flags As Long, ByVal template As LongPtr) As LongPtr
+    Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
+
+    ' ------------------------------------------------------------ Get System Information
+
+    Public Sub DoGetSystemInformation(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Path")
+        Dim value As String
+        Select Case LCase$(ItemValue(item, "Information"))
+            Case "current date/time": value = Format$(Now, DateTimeFormat)
+            Case "windows version": value = WindowsVersion()
+            Case "physical memory (mb)": value = CStr(PhysicalMemoryMegabytes())
+            Case "computer name": value = Environ$("COMPUTERNAME")
+            Case "user name": value = Environ$("USERNAME")
+            Case "installer path": value = ProgramPath()
+            Case "file date/time modified"
+                If SeenFile(path) Then value = Format$(FileDateTime(SeenPath(path)), DateTimeFormat)
+            Case "file version"
+                If SeenFile(path) Then value = FileVersionText(SeenPath(path))
+            Case "file size"
+                If SeenFile(path) Then value = CStr(FileSizeOf(SeenPath(path)))
+            Case "drive type": value = DriveTypeName(path)
+            Case "free disk space (kb)": value = CStr(FreeKilobytes(path))
+            Case "volume label": value = VolumeLabel(path)
+            Case "volume serial number": value = VolumeSerialNumber(path)
+            Case Else
+                Err.Raise vbObjectError + 1100, item.Action, "Unknown information '" & ItemValue(item, "Information") & "'."
+        End Select
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), value
+    End Sub
+
+    ' The version of Windows as major.minor.build, such as 10.0.26100.
+    Private Function WindowsVersion() As String
+        Dim info As WindowsVersionInfo
+        info.Size = LenB(info)
+        RtlGetVersion info
+        Return info.Major & "." & info.Minor & "." & info.Build
+    End Function
+
+    Private Function PhysicalMemoryMegabytes() As Long
+        Dim status As MemoryStatus
+        status.Size = LenB(status)
+        If GlobalMemoryStatusEx(status) = 0 Then Return 0
+        Return CLng(status.TotalPhysical \ 1048576)
+    End Function
+
+    ' The size of a file in bytes. Unlike FileLen it is right above 2 GB.
+    Public Function FileSizeOf(ByVal path As String) As Double
+        Dim data As FileAttributeData
+        If GetFileAttributesExW(StrPtr(path), 0, data) = 0 Then Return 0
+        Return Unsigned(data.SizeHigh) * 4294967296# + Unsigned(data.SizeLow)
+    End Function
+
+    Private Function Unsigned(ByVal value As Long) As Double
+        If value < 0 Then Return CDbl(value) + 4294967296#
+        Return value
+    End Function
+
+    ' The root of the drive or share a path is on, with a backslash at the
+    ' end: "C:\" or "\\server\share\".
+    Private Function DriveRoot(ByVal path As String) As String
+        If Left$(path, 2) = "\\" Then
+            Dim serverEnd As Long = InStr(3, path, "\")
+            If serverEnd = 0 Then Return path & "\"
+            Dim shareEnd As Long = InStr(serverEnd + 1, path, "\")
+            If shareEnd = 0 Then Return path & "\"
+            Return Left$(path, shareEnd)
+        End If
+        Return Left$(path, 2) & "\"
+    End Function
+
+    Private Function DriveTypeName(ByVal path As String) As String
+        Dim root As String = DriveRoot(path)
+        Select Case GetDriveTypeW(StrPtr(root))
+            Case 2: Return "Removable"
+            Case 3: Return "Fixed"
+            Case 4: Return "Network"
+            Case 5: Return "CD-ROM"
+            Case 6: Return "RAM Disk"
+        End Select
+        Return "Unknown"
+    End Function
+
+    ' The free space on the drive of a path that this user may use, in
+    ' kilobytes. 0 when the drive cannot be read.
+    Public Function FreeKilobytes(ByVal path As String) As Double
+        Dim root As String = DriveRoot(path)
+        Dim freeToCaller As LongLong, total As LongLong, totalFree As LongLong
+        If GetDiskFreeSpaceExW(StrPtr(root), freeToCaller, total, totalFree) = 0 Then Return 0
+        Return Fix(CDbl(freeToCaller) / 1024)
+    End Function
+
+    Private Function VolumeLabel(ByVal path As String) As String
+        Dim root As String = DriveRoot(path)
+        Dim label As String = String$(261, vbNullChar)
+        Dim serial As Long, component As Long, flags As Long
+        If GetVolumeInformationW(StrPtr(root), StrPtr(label), Len(label), serial, component, flags, 0, 0) = 0 Then Return ""
+        Return Left$(label, InStr(label, vbNullChar) - 1)
+    End Function
+
+    ' As Windows shows it: two groups of four hexadecimal digits.
+    Private Function VolumeSerialNumber(ByVal path As String) As String
+        Dim root As String = DriveRoot(path)
+        Dim serial As Long, component As Long, flags As Long
+        If GetVolumeInformationW(StrPtr(root), 0, 0, serial, component, flags, 0, 0) = 0 Then Return ""
+        Dim digits As String = Right$("0000000" & Hex$(serial), 8)
+        Return Left$(digits, 4) & "-" & Right$(digits, 4)
+    End Function
+
+    ' ------------------------------------------------------------ Check Disk Space
+
+    ' Stores Yes in the result variable when the drive has the space asked
+    ' for, and No when it has not. Returns whether there is too little,
+    ' which decides whether the action's block runs.
+    Public Function DoCheckDiskSpace(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
+        Dim needed As String = Trim$(runner.Arg(item, "Required"))
+        If Not IsNumber(needed) Then Err.Raise vbObjectError + 1101, item.Action, "'" & needed & "' is not a number of kilobytes."
+        Dim tooLittle As Boolean = FreeKilobytes(runner.Arg(item, "Path")) < ToNumber(needed)
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, IIf(tooLittle, "No", "Yes")
+        If Not tooLittle Then Return False
+
+        Dim text As String = runner.ArgLines(item, "Text")
+        Select Case LCase$(ItemValue(item, "Action"))
+            Case "display message"
+                runner.Host.ShowMessage runner.Arg(item, "Title"), text, "Warning", "OK"
+            Case "abort installation"
+                If Len(text) > 0 Then runner.Host.ShowMessage runner.Arg(item, "Title"), text, "Error", "OK"
+                runner.StopScript 1
+        End Select
+        Return True
+    End Function
+
+    ' ------------------------------------------------------------ Check In-use File
+
+    ' Stores In Use, Available or Missing. A file is in use when another
+    ' program has it open, as Windows has every program that is running.
+    Public Sub DoCheckInUseFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "Path")
+        Dim state As String = "Missing"
+        If SeenFile(path) Then
+            state = "Available"
+            ' Asking for the file with nothing shared fails while anyone
+            ' else has it open. A running program is not held open, but
+            ' Windows refuses to let it be written to, whatever is shared.
+            If OpenIsRefused(SeenPath(path), GenericRead, 0) OrElse OpenIsRefused(SeenPath(path), GenericWrite, ShareEverything) Then state = "In Use"
+        End If
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), state
+    End Sub
+
+    ' Whether a file cannot be opened because it is in use. A file that
+    ' cannot be opened for another reason, such as a file this user may not
+    ' write to, does not count: that says nothing about its being in use.
+    Private Function OpenIsRefused(ByVal path As String, ByVal access As Long, ByVal shareMode As Long) As Boolean
+        Dim handle As LongPtr = CreateFileW(StrPtr(path), access, shareMode, 0, OpenExisting, 0, 0)
+        If handle <> -1 Then
+            CloseHandle handle
+            Return False
+        End If
+        Dim reason As Long = Err.LastDllError
+        Return reason = SharingViolation Or reason = LockViolation Or reason = UserMappedFile
+    End Function
+
+    ' ------------------------------------------------------------ Search for File, Find File in Path
+
+    ' Looks through directory trees for the first file with a name. The
+    ' name may contain * and ?. With no directories given, every fixed drive
+    ' is searched. A simulation searches the real disk only.
+    Public Sub DoSearchForFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim name As String = runner.Arg(item, "Name")
+        Dim depth As Long = CLng(ToNumber(runner.Arg(item, "Depth")))
+        Dim found As String
+        Dim folder As Variant
+        For Each folder In SearchRoots(runner.Arg(item, "Search In"))
+            found = FindBelow(CStr(folder), name, depth)
+            If Len(found) > 0 Then Exit For
+        Next
+        StoreFoundFile runner, item, found
+    End Sub
+
+    ' Looks for a file in a list of directories, without going into their
+    ' subdirectories. With no directories given, those of the PATH
+    ' environment variable are used.
+    Public Sub DoFindFileInPath(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim name As String = runner.Arg(item, "Name")
+        Dim directories As String = runner.Arg(item, "Directories")
+        If Len(Trim$(directories)) = 0 Then directories = Environ$("PATH")
+        Dim found As String
+        Dim folder As Variant
+        For Each folder In SplitDirectories(directories)
+            If SeenFile(CStr(folder) & "\" & name) Then
+                found = CStr(folder) & "\" & name
+                Exit For
+            End If
+        Next
+        StoreFoundFile runner, item, found
+    End Sub
+
+    ' Stores what a search found: the file, or only its directory, or the
+    ' default when nothing was found.
+    Private Sub StoreFoundFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal found As String)
+        If Len(found) = 0 Then
+            found = runner.Arg(item, "Default")
+        ElseIf ItemFlag(item, "Directory Only") Then
+            found = ParentPath(found)
+        End If
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), found
+    End Sub
+
+    ' A list of directories separated by semicolons, without the empty ones,
+    ' the quotes around them and their trailing backslashes.
+    Private Function SplitDirectories(ByVal list As String) As Collection
+        Dim directories As New Collection
+        Dim part As Variant
+        Dim folder As String
+        For Each part In Split(list, ";")
+            folder = Trim$(Replace(CStr(part), """", ""))
+            If Len(folder) > 0 Then directories.Add WithoutTrailingBackslash(folder)
+        Next
+        Return directories
+    End Function
+
+    ' Where Search for File starts: the directories given, or every fixed drive.
+    Private Function SearchRoots(ByVal list As String) As Collection
+        Dim roots As Collection = SplitDirectories(list)
+        If roots.Count > 0 Then Return roots
+        Dim drives As Long = GetLogicalDrives()
+        Dim letter As Long
+        Dim root As String
+        For letter = 0 To 25
+            If (drives And (2 ^ letter)) <> 0 Then
+                root = Chr$(65 + letter) & ":\"
+                If GetDriveTypeW(StrPtr(root)) = FixedDrive Then roots.Add Chr$(65 + letter) & ":"
+            End If
+        Next
+        Return roots
+    End Function
+
+    ' The first file matching a name in a directory or below it, or "".
+    ' levels is how many levels of subdirectories may still be entered; 0
+    ' at the start means all of them.
+    Private Function FindBelow(ByVal folder As String, ByVal name As String, ByVal levels As Long, Optional ByVal level As Long = 0) As String
+        ' A directory this user may not read is passed over.
+        On Error Resume Next
+        Dim match As String = Dir$(folder & "\" & name, vbNormal Or vbReadOnly Or vbHidden Or vbSystem)
+        If Len(match) > 0 Then Return folder & "\" & match
+        If levels > 0 And level >= levels Then Return ""
+
+        ' Dir$ keeps one search at a time: list the subdirectories first.
+        Dim subdirectories As New Collection
+        Dim entry As String = Dir$(folder & "\*", vbDirectory Or vbHidden Or vbSystem)
+        Do While Len(entry) > 0
+            If entry <> "." And entry <> ".." Then
+                If IsPlainDirectory(folder & "\" & entry) Then subdirectories.Add entry
+            End If
+            entry = Dir$()
+        Loop
+        Dim subdirectory As Variant
+        Dim found As String
+        For Each subdirectory In subdirectories
+            found = FindBelow(folder & "\" & CStr(subdirectory), name, levels, level + 1)
+            If Len(found) > 0 Then Return found
+        Next
+        Return ""
+    End Function
+
+    ' A directory that is really there. A link to another directory is left
+    ' out, so that a search cannot go round in circles.
+    Private Function IsPlainDirectory(ByVal path As String) As Boolean
+        Dim attributes As Long = GetFileAttributesW(StrPtr(path))
+        If attributes = -1 Then Return False
+        Return (attributes And vbDirectory) <> 0 And (attributes And ReparsePoint) = 0
+    End Function
+End Module

@@ -213,6 +213,23 @@ Module ActionsFiles
         Next
     End Sub
 
+    ' Gives files exactly the attributes the line names. In a simulation
+    ' only what is in the sandbox is changed.
+    Public Sub DoSetFileAttributes(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim attributes As VbFileAttribute = vbNormal
+        If ItemFlag(item, "Read Only") Then attributes = attributes Or vbReadOnly
+        If ItemFlag(item, "Hidden") Then attributes = attributes Or vbHidden
+        If ItemFlag(item, "System") Then attributes = attributes Or vbSystem
+        If ItemFlag(item, "Archive") Then attributes = attributes Or vbArchive
+
+        Dim path As String = runner.Arg(item, "Path")
+        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1057, item.Action, "'" & path & "' is not a full path."
+        Dim entry As Variant
+        For Each entry In ExpandSource("", DiskPath(path), ItemFlag(item, "Include Subdirectories"))
+            If FileExists(EntryToken(CStr(entry))) Then SetAttr EntryToken(CStr(entry)), attributes
+        Next
+    End Sub
+
     Public Sub DoRename(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim path As String = WithoutTrailingBackslash(runner.Arg(item, "Path"))
         Dim newName As String = runner.Arg(item, "New Name")

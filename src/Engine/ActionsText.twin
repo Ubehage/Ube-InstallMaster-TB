@@ -1,0 +1,165 @@
+Module ActionsText
+    ' Insert Line Into Text File: changing a text file one line at a time.
+    '
+    ' The file keeps the encoding and the line endings it has. Four
+    ' encodings are told apart: UTF-16 and UTF-8 by their byte order mark,
+    ' UTF-8 without a mark by being valid UTF-8, and anything else is read
+    ' in the computer's own code page. A new file is written as UTF-8 with
+    ' Windows line endings.
+
+    Private Enum TextEncoding
+        teUtf8
+        teUtf8WithMark
+        teUtf16
+        teCodePage
+    End Enum
+
+    Private Const Utf8CodePage As Long = 65001
+    Private Const SystemCodePage As Long = 0
+    Private Const FailOnInvalidCharacters As Long = 8
+    Private Const ByteOrderMark As Long = 65279     ' the character U+FEFF
+
+    Private Declare PtrSafe Function MultiByteToWideChar Lib "kernel32" (ByVal codePage As Long, ByVal flags As Long, ByVal source As LongPtr, ByVal sourceBytes As Long, ByVal target As LongPtr, ByVal targetChars As Long) As Long
+    Private Declare PtrSafe Function WideCharToMultiByte Lib "kernel32" (ByVal codePage As Long, ByVal flags As Long, ByVal source As LongPtr, ByVal sourceChars As Long, ByVal target As LongPtr, ByVal targetBytes As Long, ByVal defaultChar As LongPtr, ByVal usedDefault As LongPtr) As Long
+
+    ' Puts a line into a text file.
+    '
+    ' With Search Text, the first line that matches decides the place: the
+    ' new line goes before it, after it, or replaces it. Without a match, or
+    ' without Search Text, the new line goes before line Line Number, or at
+    ' the end when that is 0 or beyond the end. A file that does not exist
+    ' is created. The result variable receives Yes or No: whether a line
+    ' matched.
+    Public Sub DoInsertLine(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim file As String = runner.Arg(item, "File")
+        If Not IsAbsolutePath(file) Then Err.Raise vbObjectError + 1110, item.Action, "The file '" & file & "' is not a full path."
+        Dim newLine As String = runner.Arg(item, "Text")
+        Dim search As String = runner.Arg(item, "Search Text")
+
+        Dim encoding As TextEncoding = teUtf8
+        Dim lineEnd As String = vbCrLf
+        Dim lines As New Collection
+        Dim existed As Boolean = SeenFile(file)
+        If existed Then ReadLines SeenPath(file), lines, encoding, lineEnd
+
+        Dim found As Long
+        If Len(search) > 0 Then found = FindLine(lines, search, ItemValue(item, "Match"), ItemFlag(item, "Ignore White Space"), ItemFlag(item, "Case Sensitive"))
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, IIf(found > 0, "Yes", "No")
+
+        If found > 0 Then
+            Select Case LCase$(ItemValue(item, "Insert"))
+                Case "before": lines.Add newLine, , found
+                Case "after": lines.Add newLine, , , found
+                Case Else
+                    lines.Add newLine, , , found
+                    lines.Remove found
+            End Select
+        Else
+            Dim lineNumber As Long = CLng(ToNumber(runner.Arg(item, "Line Number")))
+            If lineNumber >= 1 And lineNumber <= lines.Count Then
+                lines.Add newLine, , lineNumber
+            Else
+                lines.Add newLine
+            End If
+        End If
+
+        MakeDirectory runner, ParentPath(file)
+        If existed And ItemFlag(item, "Make Backup") Then
+            If FileExists(DiskPath(file & ".bak")) Then
+                SetAttr DiskPath(file & ".bak"), vbNormal
+                Kill DiskPath(file & ".bak")
+            End If
+            FileCopy SeenPath(file), DiskPath(file & ".bak")
+        End If
+        WriteLines DiskPath(file), lines, encoding, lineEnd
+    End Sub
+
+    ' The number of the first line that matches, or 0.
+    Private Function FindLine(ByVal lines As Collection, ByVal search As String, ByVal match As String, ByVal ignoreWhiteSpace As Boolean, ByVal caseSensitive As Boolean) As Long
+        Dim mode As VbCompareMethod = IIf(caseSensitive, vbBinaryCompare, vbTextCompare)
+        If ignoreWhiteSpace Then search = WithoutOuterSpace(search)
+        Dim index As Long
+        Dim line As String
+        Dim holds As Boolean
+        For index = 1 To lines.Count
+            line = lines(index)
+            If ignoreWhiteSpace Then line = WithoutOuterSpace(line)
+            Select Case LCase$(match)
+                Case "line begins with": holds = StrComp(Left$(line, Len(search)), search, mode) = 0
+                Case "line ends with": holds = StrComp(Right$(line, Len(search)), search, mode) = 0
+                Case Else: holds = InStr(1, line, search, mode) > 0
+            End Select
+            If holds Then Return index
+        Next
+        Return 0
+    End Function
+
+    ' Text without the spaces and tabs at its two ends.
+    Private Function WithoutOuterSpace(ByVal text As String) As String
+        Return Trim$(Replace(text, vbTab, " "))
+    End Function
+
+    ' Reads a file into its lines and finds out how it is encoded and how
+    ' its lines end.
+    Private Sub ReadLines(ByVal path As String, ByVal lines As Collection, ByRef encoding As TextEncoding, ByRef lineEnd As String)
+        Dim byteCount As Long
+        Dim bytes() As Byte = ReadFileBytes(path, byteCount)
+        Dim text As String
+        If byteCount >= 2 AndAlso (bytes(0) = &HFF And bytes(1) = &HFE) Then
+            encoding = teUtf16
+            ReDim Preserve bytes(0 To byteCount - 1)
+            text = bytes
+            text = Mid$(text, 2)
+        ElseIf byteCount >= 3 AndAlso (bytes(0) = &HEF And bytes(1) = &HBB And bytes(2) = &HBF) Then
+            encoding = teUtf8WithMark
+            text = Utf8ToText(bytes, byteCount)
+        ElseIf byteCount = 0 OrElse MultiByteToWideChar(Utf8CodePage, FailOnInvalidCharacters, VarPtr(bytes(0)), byteCount, 0, 0) > 0 Then
+            encoding = teUtf8
+            text = Utf8ToText(bytes, byteCount)
+        Else
+            encoding = teCodePage
+            text = String$(MultiByteToWideChar(SystemCodePage, 0, VarPtr(bytes(0)), byteCount, 0, 0), vbNullChar)
+            MultiByteToWideChar SystemCodePage, 0, VarPtr(bytes(0)), byteCount, StrPtr(text), Len(text)
+        End If
+
+        If InStr(text, vbCrLf) > 0 Then
+            lineEnd = vbCrLf
+        ElseIf InStr(text, vbLf) > 0 Then
+            lineEnd = vbLf
+        End If
+        If Len(text) = 0 Then Exit Sub
+        ' The line end after the last line does not start another line.
+        If Right$(text, Len(lineEnd)) = lineEnd Then text = Left$(text, Len(text) - Len(lineEnd))
+        Dim part As Variant
+        For Each part In Split(text, lineEnd)
+            lines.Add CStr(part)
+        Next
+    End Sub
+
+    Private Sub WriteLines(ByVal path As String, ByVal lines As Collection, ByVal encoding As TextEncoding, ByVal lineEnd As String)
+        Dim text As String
+        Dim line As Variant
+        For Each line In lines
+            text = text & CStr(line) & lineEnd
+        Next
+
+        Dim bytes() As Byte
+        Dim byteCount As Long
+        Select Case encoding
+            Case teUtf16
+                text = ChrW$(ByteOrderMark) & text
+                bytes = text
+                byteCount = LenB(text)
+            Case teCodePage
+                byteCount = WideCharToMultiByte(SystemCodePage, 0, StrPtr(text), Len(text), 0, 0, 0, 0)
+                ReDim bytes(0 To byteCount - 1)
+                WideCharToMultiByte SystemCodePage, 0, StrPtr(text), Len(text), VarPtr(bytes(0)), byteCount, 0, 0
+            Case Else
+                If encoding = teUtf8WithMark Then text = ChrW$(ByteOrderMark) & text
+                bytes = TextToUtf8(text, byteCount)
+        End Select
+        If FileExists(path) Then SetAttr path, vbNormal
+        WriteFileBytes path, bytes, byteCount
+    End Sub
+End Module

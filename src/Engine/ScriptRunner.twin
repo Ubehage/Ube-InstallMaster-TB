@@ -283,6 +283,12 @@ Class ScriptRunner
             Case "parse string": DoParseString Me, item
             Case "check if file/dir exists"
                 Return DoCheckIfExists(Me, item)
+            Case "get system information": DoGetSystemInformation Me, item
+            Case "check disk space"
+                Return DoCheckDiskSpace(Me, item)
+            Case "check in-use file": DoCheckInUseFile Me, item
+            Case "search for file": DoSearchForFile Me, item
+            Case "find file in path": DoFindFileInPath Me, item
 
             Case "install file(s)": DoInstallFile Me, item
             Case "copy local file(s)": DoCopyLocalFile Me, item
@@ -290,6 +296,8 @@ Class ScriptRunner
             Case "delete file(s)": DoDeleteFiles Me, item
             Case "rename file/directory": DoRename Me, item
             Case "edit ini file": DoEditIniFile Me, item
+            Case "set file attributes": DoSetFileAttributes Me, item
+            Case "insert line into text file": DoInsertLine Me, item
 
             Case "edit registry": DoEditRegistry Me, item
             Case "create shortcut": DoCreateShortcut Me, item

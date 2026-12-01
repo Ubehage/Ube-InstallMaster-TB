@@ -146,7 +146,7 @@ Module ActionCatalog
     ' Which actions change the computer, for the two kinds of test run.
     Private Sub MarkChangingActions()
         Dim name As Variant
-        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Edit Registry", "Create Shortcut", "Execute Program", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Create Shortcut", "Execute Program", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
             FindAction(CStr(name)).ChangesComputer = True
         Next
         ' A started program does what it likes, and the rights of this
@@ -257,6 +257,41 @@ Module ActionCatalog
         action.AddField "Action", "When the test holds", fkChoice, "Start Block", "Start Block|Display Message|Abort Installation"
         action.AddField "Title", "Message title", fkText
         action.AddField "Text", "Message text", fkMultiLine
+
+        Set action = Define("Get System Information", Category, "Get System Information: {Information} {Path} into {Variable}", "Finds out something about the computer, a drive or a file. The file and drive kinds need a path; a file that does not exist gives nothing.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Information", "Information", fkChoice, "Current Date/Time", SystemInformationKinds
+        action.AddField "Path", "File, or path on the drive", fkPath
+
+        Set action = Define("Check Disk Space", Category, "Check Disk Space: {Required} KB on {Path}", "Tests whether a drive has room. When there is too little it starts a block, shows a message, aborts, or only stores the result: Yes when there is room, No when not.")
+        action.BlockField = "Action"
+        action.BlockValue = "Start Block"
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Path", "Path on the drive", fkPath, , , True
+        action.AddField "Required", "Space needed, in kilobytes", fkText, , , True
+        action.AddField "Variable", "Variable for the result", fkVariable
+        action.AddField "Action", "When there is too little", fkChoice, "Start Block", "Start Block|Display Message|Abort Installation|Continue"
+        action.AddField "Title", "Message title", fkText
+        action.AddField "Text", "Message text", fkMultiLine
+
+        Set action = Define("Check In-use File", Category, "Check In-use File {Path} into {Variable}", "Tests whether a file is open in another program, or is a program that is running. Stores In Use, Available or Missing.")
+        action.AddField "Path", "File", fkPath, , , True
+        action.AddField "Variable", "Variable for the result", fkVariable, , , True
+
+        Set action = Define("Search for File", Category, "Search for File {Name} into {Variable}", "Looks through directories and everything below them for a file, and stores the first one found. With no directories it searches every hard drive, which can take long.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Name", "File name (* and ? allowed)", fkText, , , True
+        action.AddField "Search In", "Search in (separate with ;)", fkText
+        action.AddField "Depth", "Levels deep (0 for all)", fkText, "0"
+        action.AddField "Default", "Value when nothing is found", fkText
+        action.AddField "Directory Only", "Store only the directory", fkFlag
+
+        Set action = Define("Find File in Path", Category, "Find File in Path {Name} into {Variable}", "Looks for a file in a list of directories, without their subdirectories. With no directories it uses those of the PATH environment variable.")
+        action.AddField "Variable", "Variable", fkVariable, , , True
+        action.AddField "Name", "File name", fkText, , , True
+        action.AddField "Directories", "Directories (separate with ;)", fkText
+        action.AddField "Default", "Value when nothing is found", fkText
+        action.AddField "Directory Only", "Store only the directory", fkFlag
     End Sub
 
     ' What Install File(s) and Copy Local File(s) do about a file that is
@@ -303,6 +338,27 @@ Module ActionCatalog
         action.AddField "Section", "Section", fkText, , , True
         action.AddField "Key", "Key", fkText, , , True
         action.AddField "Value", "Value", fkText
+
+        Set action = Define("Set File Attributes", Category, "Set File Attributes of {Path}", "Gives files exactly the attributes ticked here; the ones not ticked are cleared. The file name may contain * and ?.")
+        action.AddField "Path", "File or pattern", fkPath, , , True
+        action.AddField "Read Only", "Read-only", fkFlag
+        action.AddField "Hidden", "Hidden", fkFlag
+        action.AddField "System", "System", fkFlag
+        action.AddField "Archive", "Archive", fkFlag
+        action.AddField "Include Subdirectories", "Include subdirectories (patterns only)", fkFlag
+
+        Set action = Define("Insert Line Into Text File", Category, "Insert Line ""{Text}"" into {File}", "Puts a line into a text file: before, after or in place of the first line that matches the search text, or else at a line number. The result is Yes when a line matched.")
+        action.ResultNote = "found into {Variable}"
+        action.AddField "File", "Text file", fkPath, , , True
+        action.AddField "Text", "Line to insert", fkText
+        action.AddField "Search Text", "Search for (empty for none)", fkText
+        action.AddField "Match", "A line matches when", fkChoice, "Line Contains", "Line Begins With|Line Contains|Line Ends With"
+        action.AddField "Insert", "Put the new line", fkChoice, "After", "Before|After|Replace"
+        action.AddField "Line Number", "Else before line (0 for the end)", fkText, "0"
+        action.AddField "Ignore White Space", "Ignore spaces at the ends of lines", fkFlag
+        action.AddField "Case Sensitive", "Capitals must match", fkFlag
+        action.AddField "Make Backup", "Keep the old file as .bak", fkFlag
+        action.AddField "Variable", "Variable for the result", fkVariable
     End Sub
 
     Private Sub DefineSystemActions()

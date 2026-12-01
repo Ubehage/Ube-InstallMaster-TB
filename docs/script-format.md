@@ -133,6 +133,11 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Read INI Value | `Variable`, `File`, `Section`, `Key`, `Default` |
 | Get Temporary Filename | `Variable`. Sets a file name that does not exist in `%TEMP%`. |
 | Parse String | `Source`, `Pattern`, `Variable1`, `Variable2`, `Split At` (`First`, `Last`), `Trim` (yes/no). Text before the pattern goes to `Variable1` and the rest to `Variable2`. Without a match, `Variable1` receives the whole source. |
+| Get System Information | `Variable`, `Information`, `Path`. `Information` is one of: `Current Date/Time`, `Windows Version` (as `10.0.26100`), `Physical Memory (MB)`, `Computer Name`, `User Name`, `Installer Path`; for the file `Path` names: `File Date/Time Modified`, `File Version`, `File Size` (bytes); for the drive `Path` is on: `Drive Type` (`Fixed`, `Removable`, `Network`, `CD-ROM`, `RAM Disk`, `Unknown`), `Free Disk Space (KB)`, `Volume Label`, `Volume Serial Number`. Dates are written `yyyy-mm-dd hh:nn:ss`. A file that does not exist gives an empty value. |
+| Check Disk Space | `Path` (anywhere on the drive), `Required` (kilobytes), `Variable` (optional; receives `Yes` when there is room, `No` when not), `Action` when there is too little (`Start Block`, `Display Message`, `Abort Installation`, `Continue`), `Title`, `Text`. |
+| Check In-use File | `Path`, `Variable` (receives `In Use`, `Available`, or `Missing`). A file is in use when another program has it open, or when it is a program that is running. |
+| Search for File | `Variable`, `Name` (may contain `*` and `?`), `Search In` (directories separated by `;`; empty for every hard drive), `Depth` (levels of subdirectories to enter; `0` for all), `Default` (the value when nothing is found), `Directory Only` (yes/no; store the directory without the file name). Stores the first file found. Links to other directories are not followed. |
+| Find File in Path | `Variable`, `Name`, `Directories` (separated by `;`; empty for those of the `PATH` environment variable), `Default`, `Directory Only`. Looks in each directory, not below it. |
 | Check If File/Dir Exists | `Path`, `Test` (`File Exists`, `File Does Not Exist`, `Directory Exists`, `Directory Does Not Exist`), `Variable` (optional; receives `Yes` when the test holds and `No` when it does not), `Action` (`Start Block`, `Display Message`, `Abort Installation`), `Title`, `Text` |
 
 ### Files
@@ -145,6 +150,8 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Rename File/Directory | `Path`, `New Name` |
 | Edit INI File | `File`, `Section`, `Key`, `Value` |
+| Set File Attributes | `Path` (a file, or a pattern with `*` and `?`), `Read Only`, `Hidden`, `System`, `Archive` (yes/no each), `Include Subdirectories`. Each file gets exactly the attributes set to yes; the others are cleared. |
+| Insert Line Into Text File | `File`, `Text` (the line), `Search Text`, `Match` (`Line Begins With`, `Line Contains`, `Line Ends With`), `Insert` (`Before`, `After`, `Replace`), `Line Number`, `Ignore White Space`, `Case Sensitive`, `Make Backup` (yes/no each), `Variable` (optional; receives `Yes` when a line matched, `No` when not). See below. |
 
 `Install File(s)` and `Copy Local File(s)` read their source and destination in one of two ways.
 
@@ -178,6 +185,16 @@ A file that a running program has open cannot be overwritten. Two fields say wha
 - **`Force Locked Files`**, off unless turned on. The file in use is renamed to `name.old-1`, which Windows allows for most running programs, and the new file is written at once. The program that is running keeps using the old file until it is closed. The old file is deleted at the next restart when the installer has administrator rights, and otherwise by the uninstaller. When both fields are on, this is tried first.
 
 Either way the installer sets `RESTART` to `1`. With both fields off, a file in use makes the line fail.
+
+#### Insert Line Into Text File
+
+With `Search Text`, the first line that matches decides where the new line goes: before it, after it, or in its place. When no line matches, or there is no `Search Text`, the new line goes before line `Line Number`, counted from 1, or at the end when that is `0` or past the end. A file that does not exist is created, with the directories above it.
+
+`Ignore White Space` leaves the spaces and tabs at the two ends of each line, and of the search text, out of the comparison. The comparison ignores capitals unless `Case Sensitive` is on. `Make Backup` keeps the file as it was under the same name with `.bak` added.
+
+The file keeps its encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and any other file is read and written in the computer's own code page. A new file is UTF-8 with Windows line ends.
+
+Wise's field for commenting out the matched line is left out: `Insert=Replace` with the commented line as `Text` does the same. What this action changes is not recorded in the install log, so uninstall does not take the line out again.
 
 ### Restarting Windows
 
@@ -264,7 +281,7 @@ A script can be run in three ways. Studio has a command for each, and the consol
 - **Simulate** carries out every action, but sends every change to a sandbox: files and directories go to a private directory under `%TEMP%`, and registry values to a private key. Later lines see those changes laid over the real machine, so a file the script installed is found by a later `Check If File/Dir Exists`, and a value it wrote is read back. The sandbox is deleted when the run ends. Use it to see what an installer would do, with its real timing, without installing anything.
 - **Walk through** skips every action that changes the machine. Messages, prompts, variables, and branching work as usual. Use it to check the flow of an installer without waiting for it to do anything.
 
-The actions that count as changing the machine are those of the Files, System, and Uninstall groups. Each one a test run meets is listed in Studio's Messages as simulated or skipped.
+The actions that count as changing the machine are those of the Files, System, and Uninstall groups. `Search for File` looks at the real disk only, also in a simulation. Each one a test run meets is listed in Studio's Messages as simulated or skipped.
 
 A simulation has two limits. It does not start programs: `Execute Program` is listed as not simulated, and its exit code variable is not set. `Require Administrator` is passed over in the same way. And it cannot hide something real: a real file that the script deletes or renames is left where it is, so a later line still finds it.
 

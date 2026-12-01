@@ -20,7 +20,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-01 · Wildcards and directory trees in file actions | Done |
 | A-02 · Expressions in Set Variable and If | Done |
 | A-03 · Install log and uninstall | Done |
-| A-04 · Remaining everyday actions | Pending |
+| A-04 · Remaining everyday actions | In progress: 7 done, see the task |
 | D-01 · Dialog model and Setup's renderer | Done |
 | D-02 · Visual dialog designer in Studio | Done |
 | D-03 · Wizard Loop and the progress bar | Done |
@@ -41,6 +41,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 .\tools\test-modes.ps1       # Simulate and Walk through leave the machine untouched
 .\tools\test-restart.ps1     # replaces a file that is in use; never restarts anything
 .\tools\test-replace.ps1     # the Replace rules of the file actions
+.\tools\test-fileedits.ps1   # Insert Line Into Text File in five encodings, Set File Attributes
 .\tools\release.ps1          # all of the above, then copies the three programs to dist\ (committed)
 .\tools\export.ps1 -Project Studio   # after editing src\Studio.twinproj in the IDE: writes the changes back to src
 ```
@@ -102,6 +103,10 @@ Wise records each change in `Install.log` and ships `Unwise.exe`, which reads th
 ### A-04 · Remaining everyday actions
 
 From [the Wise inventory](docs/wise-action-inventory.md): Get System Information, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File, Read/Update Text File, Display Text File, Radio Button Dialog, Prompt for Filename, Check Disk Space, Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Check In-use File, Reboot System, Add Directory to Path, Call DLL Function. Each needs a catalog entry, a handler, a section in the script format document, and a test script. `Edit Registry` and `Edit INI File` should accept a list of edits in one line, as in Wise.
+
+Done (2026-12-01): Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path, Set File Attributes, Insert Line Into Text File. Reboot System is not carried over: setting the variable `RESTART` does its work, and asks the user first.
+
+Still to do: Read/Update Text File, Display Text File, Prompt for Filename, Check Configuration, Self-Register OCXs/DLLs, Register Font, Create/Start/Stop/Check Service, Add Directory to Path, Call DLL Function, and lists of edits in `Edit Registry` and `Edit INI File`. Radio Button Dialog is covered by Custom Dialog.
 
 16-bit, Windows 9x, floppy, BDE, and WinCE actions are not carried over.
 
@@ -259,6 +264,10 @@ Verified: `tools\test-replace.ps1` 22 of 22 (every rule both ways, for both acti
 Verified: `tests\picture.uis` and `tests\picture-check.uis`; `tools\test-package.ps1` 19 of 19 (the picture is packed once; a silent run passes the dialog over and leaves nothing in `%TEMP%`); the three layouts captured from Studio's Run and from a packaged `Setup.exe`, and the designer's surface with a picture and with a missing one; a packaged run closed dialog by dialog left no unpacked picture behind. `tools\make-test-pictures.ps1` draws the two test pictures. Not verified: the designer's `...` button (it opens the Windows file chooser), Preview with a picture, and display scaling above 100%.
 
 Found and fixed on the way: Studio started with a script path written with forward slashes, or a relative one, did not find the files beside the script. `FullPath` moved from the runner to `TextFiles` and Studio uses it for its command line.
+
+**2026-12-01 · First batch of A-04.** Seven actions, each with a catalog entry and one handler: `ActionsInformation` (Get System Information, Check Disk Space, Check In-use File, Search for File, Find File in Path), `ActionsText` (Insert Line Into Text File), and Set File Attributes in `ActionsFiles`. The two that change files count as changing the machine for test runs. Check Disk Space differs from Wise, which works on a component list this product does not have: it takes a path and a number of kilobytes.
+
+Verified: `tests\information.uis`; `tools\test-fileedits.ps1` 23 of 23 (a file keeps its encoding and line ends in UTF-8, UTF-8 with a mark, UTF-16 and the system code page; attributes by pattern and in subdirectories); Check In-use File on a running program in `tools\test-restart.ps1` (14 of 14). Not verified: Search for File over whole drives, which is the default and may be slow; drive types other than Fixed.
 
 Where the owner's input is needed before going on:
 
