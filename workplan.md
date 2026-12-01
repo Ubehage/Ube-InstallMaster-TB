@@ -335,6 +335,8 @@ My own choices, open to change: the gear has no caption because the toolbar is f
 
 Verified: `tests\capitals.uis` through the runner's new `capitals` command (every kind of place, and the things that must stay as they are); `tools\test-package.ps1` reads the centre of the icon Windows shows for a built installer and finds the test icon's red, finds none in an installer without an icon, and checks that the icon's file name is not inside the installer; a file that is not an icon is refused by Compile; the installer with the new icon runs. In Studio, opening the lower-case test script showed the listing in capitals with the message, and the Settings window was captured with the icon row. Not verified: the Browse button of the icon row, an icon with classic (non-PNG) pictures, and typing a lower-case name into a dialog by hand (it goes through the same function when the dialog closes).
 
+Later the same day the owner put three icons from the 2000s in `media` (`go.ico`, `mem.ico`, `exit.ico`; 4-bit, 8-bit and 32-bit classic pictures, none stored as PNG; not published). An installer built with each shows that icon in Windows and runs, which settles the classic format.
+
 Open: the default installer icon, which the owner wants to make together; it belongs in the Setup stub.
 
 Where the owner's input is needed before going on:
