@@ -8,7 +8,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 ## Status
 
-This is version 0.9.0: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
+This is version 0.9.1: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
 
 - It has only been run on the development machine, not yet on a clean Windows installation.
 - The programs are not signed, so Windows warns about them when they are downloaded.
@@ -16,7 +16,7 @@ This is version 0.9.0: a beta, close to a release candidate. Everything a typica
 
 ## Change log
 
-### 0.9.1 (not yet released)
+### 0.9.1 (1 December 2026)
 
 - Added Windows services: Create Service, Start/Stop Service, Check Service.
 - Added Register Font and Self-Register OCXs/DLLs.

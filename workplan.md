@@ -381,6 +381,8 @@ Changed: the uninstaller no longer copies itself. `RunUninstall` takes the runni
 
 Verified: the same silent uninstall now takes 5.1 s, removes its own file and the application directory, and leaves no copy in the temporary directory; the uninstall suite passes; the package suite reads `requireAdministrator` from an installer that asks and `asInvoker` from two that do not. Not verified: an installer with the new manifest actually started (it opens the consent prompt), and its uninstaller from Installed apps; the owner is asked to repeat the template test in the guest. What remains is one start, five seconds, which is twinBASIC's notice; a twinBASIC licence removes it.
 
+**2026-12-01 · The new manifest at the consent prompt; release 0.9.1.** With the owner at the prompt again: an installer with the `requireAdministrator` manifest, accepted, ran with the rights, wrote to Program Files and returned its exit code; declined, Windows did not start it at all, so there is no message from Setup in that case any more, which is how every installer with such a manifest behaves. The owner then pointed out that a new version had been pushed without a release, so the version was raised to 0.9.1 and released.
+
 Where the owner's input is needed before going on:
 
 - *The decisions listed above* under S-02, A-01 and A-03.
