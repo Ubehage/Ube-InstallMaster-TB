@@ -1,0 +1,144 @@
+[FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000206")]
+[PredeclaredId]
+Class SettingsForm
+    ' What a script holds besides its lines (see ScriptSettings): the
+    ' details Windows shows for the installer file, and the compiler
+    ' variables. An author who needs neither never has to open this.
+
+    Private mNames As Collection        ' the compiler variables, in order
+    Private mValues As Collection       ' their values, by upper-case name
+    Private mAccepted As Boolean
+
+    ' Edits the settings in place. Returns False when the author cancels,
+    ' leaving them unchanged.
+    Public Function EditSettings(ByVal settings As ScriptItem, ByVal script As InstallScript) As Boolean
+        DetailsHeader.FontBold = True
+        VariablesHeader.FontBold = True
+        ProductText.Text = settings.GetField(ProductNameField)
+        CompanyText.Text = settings.GetField(CompanyField)
+        DescriptionText.Text = settings.GetField(DescriptionField)
+        VersionText.Text = settings.GetField(VersionField)
+        CopyrightText.Text = settings.GetField(CopyrightField)
+
+        Set mNames = New Collection
+        Set mValues = New Collection
+        Dim variables As ScriptVariables = CompilerVariablesOf(script)
+        Dim name As Variant
+        For Each name In variables.Names
+            mNames.Add CStr(name)
+            mValues.Add variables.GetValue(CStr(name)), UCase$(CStr(name))
+        Next
+        ShowVariables -1
+
+        mAccepted = False
+        Me.Show vbModal
+        If mAccepted Then Store settings
+        EditSettings = mAccepted
+        Unload Me
+    End Function
+
+    ' ------------------------------------------------------------ compiler variables
+
+    Private Sub ShowVariables(ByVal selected As Long)
+        VariableList.Clear
+        Dim name As Variant
+        For Each name In mNames
+            VariableList.AddItem CStr(name) & " = " & CStr(mValues(UCase$(CStr(name))))
+        Next
+        If selected > VariableList.ListCount - 1 Then selected = VariableList.ListCount - 1
+        VariableList.ListIndex = selected
+        RemoveButton.Enabled = selected >= 0
+    End Sub
+
+    Private Sub VariableList_Click()
+        Dim index As Long = VariableList.ListIndex
+        RemoveButton.Enabled = index >= 0
+        If index < 0 Then Exit Sub
+        NameText.Text = mNames(index + 1)
+        ValueText.Text = mValues(UCase$(CStr(mNames(index + 1))))
+    End Sub
+
+    ' Adds the variable named in the box, or gives it a new value.
+    Private Sub SetButton_Click()
+        Dim name As String = Trim$(NameText.Text)
+        Dim checker As New ScriptVariables
+        If Not checker.IsValidName(name) Then
+            MsgBox "'" & name & "' is not a valid variable name." & vbCrLf & vbCrLf & VariableNameRule, vbExclamation, Me.Caption
+            NameText.SetFocus
+            Exit Sub
+        End If
+        Dim index As Long = IndexOf(name)
+        If index = 0 Then
+            mNames.Add name
+            index = mNames.Count
+        Else
+            mValues.Remove UCase$(name)
+        End If
+        mValues.Add ValueText.Text, UCase$(name)
+        ShowVariables index - 1
+    End Sub
+
+    Private Sub RemoveButton_Click()
+        Dim index As Long = VariableList.ListIndex
+        If index < 0 Then Exit Sub
+        mValues.Remove UCase$(CStr(mNames(index + 1)))
+        mNames.Remove index + 1
+        ShowVariables index
+    End Sub
+
+    ' The place of a variable in the list, from 1; 0 when it is not there.
+    Private Function IndexOf(ByVal name As String) As Long
+        Dim index As Long
+        For index = 1 To mNames.Count
+            If StrComp(mNames(index), name, vbTextCompare) = 0 Then Return index
+        Next
+        Return 0
+    End Function
+
+    ' ------------------------------------------------------------ closing
+
+    Private Sub OkButton_Click()
+        Dim version As String = Trim$(VersionText.Text)
+        If Len(version) > 0 And Len(VersionProblem(version)) > 0 Then
+            MsgBox "'" & version & "' cannot be used as a version." & vbCrLf & vbCrLf & VersionProblem(version), vbExclamation, Me.Caption
+            VersionText.SetFocus
+            Exit Sub
+        End If
+        ' A name and value typed but not added would be lost without a word.
+        Dim name As String = Trim$(NameText.Text)
+        If Len(name) > 0 Then
+            Dim pending As Boolean = (IndexOf(name) = 0)
+            If Not pending Then pending = (CStr(mValues(UCase$(name))) <> ValueText.Text)
+            If pending Then SetButton_Click
+            If IndexOf(name) = 0 Then Exit Sub
+        End If
+        mAccepted = True
+        Me.Hide
+    End Sub
+
+    Private Sub CancelButton_Click()
+        Me.Hide
+    End Sub
+
+    ' Writes the boxes back. A box left empty stores nothing, so a script
+    ' without settings stays without a settings block.
+    Private Sub Store(ByVal settings As ScriptItem)
+        StoreDetail settings, ProductNameField, ProductText.Text
+        StoreDetail settings, CompanyField, CompanyText.Text
+        StoreDetail settings, DescriptionField, DescriptionText.Text
+        StoreDetail settings, VersionField, VersionText.Text
+        StoreDetail settings, CopyrightField, CopyrightText.Text
+
+        Dim variables As New ScriptVariables
+        Dim name As Variant
+        For Each name In mNames
+            variables.SetValue CStr(name), CStr(mValues(UCase$(CStr(name))))
+        Next
+        StoreCompilerVariables settings, variables
+    End Sub
+
+    Private Sub StoreDetail(ByVal settings As ScriptItem, ByVal key As String, ByVal value As String)
+        settings.RemoveField key
+        If Len(Trim$(value)) > 0 Then settings.AddField key, Trim$(value)
+    End Sub
+End Class

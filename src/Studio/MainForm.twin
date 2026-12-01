@@ -81,6 +81,8 @@ Class MainForm
         mToolbar.AddButton "Delete", "", &HE74D&, "Delete the selected lines (Delete)"
         mToolbar.AddButton "Up", "", &HE74A&, "Move the selected lines up (Ctrl+Up)"
         mToolbar.AddButton "Down", "", &HE74B&, "Move the selected lines down (Ctrl+Down)"
+        mToolbar.AddSeparator
+        mToolbar.AddButton "Settings", "", &HE713&, "Settings: the installer's details and the compiler variables"
         mToolbar.Layout
         mToolbar.SetUsable IdleOnlyCommands, False
 
@@ -235,6 +237,7 @@ Class MainForm
             Case "Delete": DeleteSelectedLines
             Case "Up": MoveSelectedLines -1
             Case "Down": MoveSelectedLines 1
+            Case "Settings": EditSettings
             Case "Filter": FilterText.SetFocus
         End Select
     End Sub
@@ -587,6 +590,16 @@ Class MainForm
 
         Set mScript = restored
         ScriptChanged line, line
+    End Sub
+
+    ' The settings are part of the script: changing them can be undone,
+    ' and is saved with the script.
+    Private Sub EditSettings()
+        Dim edited As ScriptItem = mScript.Settings.Clone()
+        If Not SettingsForm.EditSettings(edited, mScript) Then Exit Sub
+        RememberForUndo
+        Set mScript.Settings = edited
+        ScriptChanged mView.FirstSelectedLine, mView.FirstSelectedLine
     End Sub
 
     ' ------------------------------------------------------------ compile and run

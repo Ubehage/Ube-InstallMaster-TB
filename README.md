@@ -29,6 +29,8 @@ End
 
 **Compile** checks the script and packs it, together with the files it installs, into one `.exe` next to the script file.
 
+**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. *Installer details* are the product name, company, description, version and copyright that Windows shows for the installer file. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
+
 **Setup** is that `.exe`. It runs the script line by line. It shows no screens of its own; everything the end user sees comes from an action in your script. It can carry files of any size up to the 4 GB that Windows allows a program file. `Setup.exe /S` runs silently, and `Setup.exe NAME=value` sets a script variable from the command line.
 
 **Dialogs** are designed in Studio. Add text, text boxes, check boxes, radio buttons, drop-down lists, group boxes, and your own buttons; drag them into place and resize them with the mouse, or type their position and size. What the user enters goes into variables you name, and every button stores a value of your choice in a variable of your choice before it closes the window. A dialog can show a picture: a banner across the top, a tall picture down the left side, or one placed anywhere. Put several dialogs in a Wizard Loop and they become the pages of one window, with your Back, Next, and Cancel buttons doing what users expect.
@@ -58,7 +60,7 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 
 | Group | Actions |
 | --- | --- |
-| Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Include Script (another script file in place of the line), Exit Installation, Pause, Remark |
+| Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Include Script (another script file in place of the line), Compiler Variable If, Else and End, Halt Compilation, Exit Installation, Pause, Remark |
 | Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists, Get System Information, Check Disk Space, Check Configuration, Check In-use File, Search for File, Find File in Path |
 | Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees, with rules for replacing an existing file (always, never, by version, by size) and for files that are in use; Create Directory, Delete File(s), Rename File/Directory, Edit INI File, Set File Attributes, Insert Line Into Text File, Read/Update Text File (a loop over the lines of a file) |
 | System | Edit Registry, Create Shortcut, Execute Program, Call DLL Function (with a parameter list, and results handed back in variables), Add Directory to Path, Require Administrator |

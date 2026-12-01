@@ -12,6 +12,9 @@ Class ScriptCompiler
     Private mCompiled As InstallScript
     Private mExpanded As InstallScript
 
+    ' Compiler variables given for this build, which replace the script's own.
+    Public Overrides As ScriptVariables
+
     ' Set to check a script without looking for the files it installs. A
     ' walk-through installs nothing, so it can run before the files exist.
     Public WithoutSourceFiles As Boolean
@@ -67,10 +70,11 @@ Class ScriptCompiler
     ' Returns True when the script has no errors.
     Public Function Compile(ByVal script As InstallScript, ByVal scriptFolder As String) As Boolean
         ClearResults
-        ' Included scripts come first: everything below sees one script.
+        ' What belongs to the build comes first (compiler blocks, included
+        ' scripts): everything below sees one plain script.
         Dim problems As New Collection
         Dim problemLines As New Collection
-        Set script = ExpandIncludes(script, scriptFolder, problems, problemLines)
+        Set script = PrepareScript(script, scriptFolder, Overrides, problems, problemLines)
         Set mExpanded = script
         Dim problem As Long
         For problem = 1 To problems.Count
@@ -104,6 +108,8 @@ Class ScriptCompiler
             End If
             mCompiled.Append item
         Next
+        Set mCompiled.Settings = script.Settings.Clone()
+        CheckSettings script.Settings
         Return mErrors.Count = 0
     End Function
 
@@ -258,6 +264,14 @@ Class ScriptCompiler
         Dim size As String = Trim$(ItemValue(item, "Size"))
         If Not IsNumber(size) OrElse ToNumber(size) < 0 Then
             AddError line, definition.Name & ": '" & ItemValue(item, "Replace") & "' needs a size in bytes."
+        End If
+    End Sub
+
+    Private Sub CheckSettings(ByVal settings As ScriptItem)
+        Dim problem As String = VersionProblem(settings.GetField(VersionField))
+        If Len(settings.GetField(VersionField)) > 0 And Len(problem) > 0 Then
+            mErrors.Add "Settings: the version '" & settings.GetField(VersionField) & "' cannot be used. " & problem
+            mErrorLines.Add 0
         End If
     End Sub
 

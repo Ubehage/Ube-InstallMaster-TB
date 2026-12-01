@@ -6,6 +6,9 @@ Module SetupPackage
     '   RCDATA 1        the compiled script, UTF-8 text
     '   RCDATA 2        present when the installer needs administrator rights
     '
+    ' The stub's version resource is replaced when the script's Settings give
+    ' the installer details of its own (see VersionResource).
+    '
     ' The files follow the program image, where Windows does not load them
     ' into memory, so their size is not limited by it:
     '
@@ -81,6 +84,11 @@ Module SetupPackage
         FileCopy stubPath, stagedPath
         SetAttr stagedPath, vbNormal
 
+        ' The stub's own version resource is looked up before the file is
+        ' opened for updating, which closes it to everything else.
+        Dim stubLanguages As Collection
+        If HasFileDetails(compiledScript.Settings) Then Set stubLanguages = VersionLanguages(stagedPath)
+
         Dim update As LongPtr = BeginUpdateResourceW(StrPtr(stagedPath), 0)
         If update = 0 Then
             Kill stagedPath
@@ -96,6 +104,7 @@ Module SetupPackage
             bytes = TextToUtf8("Administrator", byteCount)
             AddResource update, AdministratorResourceId, bytes, byteCount
         End If
+        If Not stubLanguages Is Nothing Then ReplaceVersionResource update, stubLanguages, compiledScript.Settings
         If EndUpdateResourceW(update, 0) = 0 Then
             update = 0
             Err.Raise vbObjectError + 1082, "Package", "Cannot write the script to '" & stagedPath & "' (Windows error " & Err.LastDllError & ")."

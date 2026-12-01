@@ -27,7 +27,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | A-05 · Restart support, replace rules, files in use | Done |
 | D-04 · Dialog pictures and templates | Done |
 | P-01 · Large payloads | Done |
-| P-02 · Include Script and compiler variables | In progress: Include Script done; compiler variables need the owner |
+| P-02 · Include Script and compiler variables | Done |
 | P-03 · Command-line variables, clean-VM verification, signing | In progress: command-line variables done |
 
 ## How to build and test
@@ -315,6 +315,18 @@ Found on the way and fixed: Create Directory, Delete File(s) and Rename File/Dir
 Verified: `tests\include.uis` (an include inside an include, a file found beside the included script, a jump from the main script into included lines and back, a runtime error reported at the include line) and `tests\include-bad.uis` (a missing file, no file, a script that includes itself, mistakes inside an included script). In Studio, Compile on the second script listed the five errors and marked the four include lines, and the properties dialog was captured. Not verified: the line marker while stepping through included lines in Studio; a compiled installer built from a script with includes is covered only through the compiler's errors, not by running one.
 
 Compiler variables, Compiler Variable If/Else/End and Halt Compilation are not started: where compiler variables are defined and how Compile asks for them is the owner's choice.
+
+**2026-12-01 · Settings: compiler variables and installer details (rest of P-02).** The owner's decisions: compiler variables are "a section in Settings. Easily found, but silently invisible for those who don't care", and "the user should be able to edit the executable installers metadata, like product name and author and such." My reading of that, which the owner saw before it was built: one Settings window in Studio, opened by a gear button at the end of the toolbar, with both sections, saved as a `settings` block in the script file.
+
+- *Storage.* `InstallScript.Settings` is a `ScriptItem` parsed from and written as the block; `ScriptSettings` reads and writes its fields. Changing settings goes through Studio's undo like any change.
+- *Compiler lines.* `CompilerLines.PrepareScript` settles Compiler Variable If/Else/End and Halt Compilation, puts compiler variables into source names, and calls `ExpandIncludes`; `ScriptCompiler` and the console runner's `run` use it. Every line it keeps knows its line in the main script. `ScriptRunner.Run` defines the compiler variables as ordinary variables unless the command line already set them. `UbeRunner build` takes `NAME=value` overrides.
+- *Installer details.* `VersionResource` builds a version resource from the settings and `WritePackage` puts it in place of the stub's.
+
+Fixed on the way: after Include Script, a line of the main script below an include was reported with its place in the expanded script, not its own line. `IncludedPlace` and `MainLineOf` now work from what each line remembers.
+
+Verified: `tests\compilervars.uis` (kept and left-out blocks, nested both ways, a block on an expression, a source named by a compiler variable, the values at run time, and an error reported at its own line 25 after eleven lines were taken out above it) and `tests\compilervars-bad.uis`; `tools\test-package.ps1` reads product name, company, version and description back from a built installer, checks that left-out lines pack no files, that a build-time override reaches Halt Compilation, and that an installer without details keeps Setup's. In Studio the Settings window was captured with the test script's values, a compiler variable was removed, and OK marked the script as changed. Not verified: typing into the boxes by hand, Add / Change, undo of a settings change, how the consent prompt and the file's Properties page show the details, and the details on an uninstaller.
+
+My own choices, open to change: the gear has no caption because the toolbar is full at the window's starting width; a compiler variable is written `%NAME%` like any other, not Wise's `%_NAME_%`; Compile does not ask for values each time.
 
 Where the owner's input is needed before going on:
 

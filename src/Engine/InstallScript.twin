@@ -4,10 +4,18 @@ Class InstallScript
 
     Private Const DocumentHeader As String = "Document Type: UIS"
 
+    Private Const SettingsHeader As String = "settings"
+
+    ' What the file holds besides its lines; see ScriptSettings. Its
+    ' fields are written as a block before the first line, when there are any.
+    Public Settings As ScriptItem
+
     Private mItems As Collection
 
     Private Sub Class_Initialize()
         Set mItems = New Collection
+        Set Settings = New ScriptItem
+        Settings.Action = SettingsHeader
     End Sub
 
     Public Property Get Count() As Long
@@ -72,6 +80,13 @@ Class InstallScript
         Dim current As ScriptItem
         Dim control As ScriptItem
         Dim index As Long
+        If Settings.FieldCount > 0 Then
+            AppendLine parts, used, SettingsHeader
+            For index = 0 To Settings.FieldCount - 1
+                AppendLine parts, used, "  " & Settings.FieldKey(index) & "=" & Settings.FieldValue(index)
+            Next
+            AppendLine parts, used, "end"
+        End If
         For Each current In mItems
             AppendLine parts, used, "item: " & current.Action
             For index = 0 To current.FieldCount - 1
@@ -94,6 +109,9 @@ Class InstallScript
     ' names the offending line when the text is not a valid script.
     Public Sub Parse(ByVal text As String)
         Dim parsed As New Collection
+        Dim parsedSettings As New ScriptItem
+        parsedSettings.Action = SettingsHeader
+        Dim inSettings As Boolean
         Dim lines() As String = Split(Replace(text, vbCr, ""), vbLf)
         Dim current As ScriptItem
         Dim control As ScriptItem           ' the control being read, inside an item
@@ -115,7 +133,10 @@ Class InstallScript
                     headerSeen = True
                 End If
             ElseIf current Is Nothing Then
-                If Len(trimmed) > 0 Then
+                If StrComp(trimmed, SettingsHeader, vbTextCompare) = 0 Then
+                    Set current = parsedSettings
+                    inSettings = True
+                ElseIf Len(trimmed) > 0 Then
                     If StrComp(Left$(trimmed, 5), "item:", vbTextCompare) <> 0 Then ParseError lineNumber, "Expected 'item: <action>'."
                     Set current = New ScriptItem
                     current.Action = Trim$(Mid$(trimmed, 6))
@@ -126,6 +147,9 @@ Class InstallScript
                 If Not control Is Nothing Then
                     current.Controls.Add control
                     Set control = Nothing
+                ElseIf inSettings Then
+                    inSettings = False
+                    Set current = Nothing
                 Else
                     parsed.Add current
                     Set current = Nothing
@@ -157,6 +181,7 @@ Class InstallScript
         If Not control Is Nothing Then ParseError UBound(lines), "The last control has no 'end'."
         If Not current Is Nothing Then ParseError UBound(lines), "The last item has no 'end'."
         Set mItems = parsed
+        Set Settings = parsedSettings
     End Sub
 
     Private Sub ParseError(ByVal zeroBasedLine As Long, ByVal message As String)

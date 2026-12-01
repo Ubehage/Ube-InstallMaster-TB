@@ -1,0 +1,201 @@
+Module CompilerLines
+    ' What is settled when an installer is built, before any line runs:
+    '
+    '   Compiler Variable If / Else / End   keep or leave out the lines
+    '                                       between them, by the value of a
+    '                                       compiler variable
+    '   Halt Compilation                    stops the build with a message
+    '   Include Script                      see ScriptIncludes
+    '   %NAME% in a source file or picture  replaced by the compiler
+    '                                       variable of that name
+    '
+    ' PrepareScript does all of it and returns the script that is compiled
+    ' or test-run. The interpreter and Setup never meet these lines. A line
+    ' that is left out takes its files out of the installer with it.
+
+    Public Const CompilerIf As String = "Compiler Variable If"
+    Public Const CompilerElse As String = "Compiler Variable Else"
+    Public Const CompilerEnd As String = "Compiler Variable End"
+    Public Const HaltCompilation As String = "Halt Compilation"
+
+    ' Returns the script as it is compiled: compiler blocks settled,
+    ' included scripts in place, compiler variables put into source file
+    ' names. It is the script itself when none of that applies. Lines keep
+    ' track of where they were in the main script (ScriptItem.SourceLine).
+    ' What is wrong is added to problems, with its line in problemLines.
+    Public Function PrepareScript(ByVal script As InstallScript, ByVal scriptFolder As String, ByVal overrides As ScriptVariables, ByVal problems As Collection, ByVal problemLines As Collection) As InstallScript
+        Dim variables As ScriptVariables = CompilerVariablesOf(script, overrides)
+        Dim result As InstallScript = ApplyCompilerLines(script, variables, problems, problemLines)
+        Set result = WithSourcesNamed(result, variables)
+        Dim included As InstallScript = ExpandIncludes(result, scriptFolder, variables, problems, problemLines)
+        ' An included script may have compiler blocks of its own.
+        If Not included Is result Then Set included = ApplyCompilerLines(included, variables, problems, problemLines)
+        Set result = included
+
+        Dim overridden As Boolean
+        If Not overrides Is Nothing Then overridden = overrides.Names.Count > 0
+        If result Is script And Not overridden Then Return script
+        If result Is script Then Set result = CopyOf(script)
+        Set result.Settings = script.Settings.Clone()
+        StoreCompilerVariables result.Settings, variables
+        Return result
+    End Function
+
+    ' A copy of an item that knows which line of the main script it is.
+    Public Function Positioned(ByVal item As ScriptItem, ByVal line As Long) As ScriptItem
+        Dim copy As ScriptItem = item.Clone()
+        If copy.SourceLine = 0 Then copy.SourceLine = line
+        Return copy
+    End Function
+
+    Private Function CopyOf(ByVal script As InstallScript) As InstallScript
+        Dim copy As New InstallScript
+        Dim line As Long
+        For line = 1 To script.Count
+            copy.Append Positioned(script.Item(line), line)
+        Next
+        Return copy
+    End Function
+
+    Private Function IsCompilerLine(ByVal item As ScriptItem) As Boolean
+        Select Case LCase$(item.Action)
+            Case "compiler variable if", "compiler variable else", "compiler variable end", "halt compilation": Return True
+        End Select
+        Return False
+    End Function
+
+    ' Settles the compiler blocks: returns the script without its compiler
+    ' lines and without the lines of blocks whose condition does not hold.
+    Private Function ApplyCompilerLines(ByVal script As InstallScript, ByVal variables As ScriptVariables, ByVal problems As Collection, ByVal problemLines As Collection) As InstallScript
+        Dim line As Long
+        Dim found As Boolean
+        For line = 1 To script.Count
+            If IsCompilerLine(script.Item(line)) Then found = True: Exit For
+        Next
+        If Not found Then Return script
+
+        Dim result As New InstallScript
+        ' One entry per block that is open: whether its lines are kept, the
+        ' line that opened it, and whether its Else has been met.
+        Dim kept() As Boolean
+        Dim opener() As Long
+        Dim hasElse() As Boolean
+        ReDim kept(0 To script.Count)
+        ReDim opener(0 To script.Count)
+        ReDim hasElse(0 To script.Count)
+        Dim depth As Long
+        Dim skipping As Long            ' how many open blocks are not kept
+        Dim item As ScriptItem
+
+        For line = 1 To script.Count
+            Set item = script.Item(line)
+            Select Case LCase$(item.Action)
+                Case "compiler variable if"
+                    depth = depth + 1
+                    opener(depth) = line
+                    hasElse(depth) = False
+                    ' A block inside one that is left out is not looked at.
+                    kept(depth) = True
+                    If skipping = 0 Then kept(depth) = ConditionHolds(script, line, variables, problems, problemLines)
+                    If Not kept(depth) Then skipping = skipping + 1
+                Case "compiler variable else"
+                    If depth = 0 Then
+                        Report script, line, CompilerElse & " has no " & CompilerIf & " above it.", problems, problemLines
+                    ElseIf hasElse(depth) Then
+                        Report script, line, "This block already has a " & CompilerElse & ".", problems, problemLines
+                    Else
+                        hasElse(depth) = True
+                        ' Only a block that is itself looked at changes sides.
+                        If skipping = 0 Or (skipping = 1 And Not kept(depth)) Then
+                            kept(depth) = Not kept(depth)
+                            skipping = IIf(kept(depth), 0, 1)
+                        End If
+                    End If
+                Case "compiler variable end"
+                    If depth = 0 Then
+                        Report script, line, CompilerEnd & " has no " & CompilerIf & " above it.", problems, problemLines
+                    Else
+                        If Not kept(depth) Then skipping = skipping - 1
+                        depth = depth - 1
+                    End If
+                Case "halt compilation"
+                    If skipping = 0 Then Report script, line, HaltCompilation & ": " & variables.Expand(item.GetField("Text")), problems, problemLines
+                Case Else
+                    If skipping = 0 Then result.Append Positioned(item, line)
+            End Select
+        Next
+        Do While depth > 0
+            Report script, opener(depth), CompilerIf & " has no matching " & CompilerEnd & ".", problems, problemLines
+            depth = depth - 1
+        Loop
+        Return result
+    End Function
+
+    Private Function ConditionHolds(ByVal script As InstallScript, ByVal line As Long, ByVal variables As ScriptVariables, ByVal problems As Collection, ByVal problemLines As Collection) As Boolean
+        Dim item As ScriptItem = script.Item(line)
+        On Error GoTo Failed
+        If StrComp(ItemValue(item, "Comparison"), ExpressionTrue, vbTextCompare) = 0 Then
+            Dim evaluator As New ExpressionEvaluator
+            Return evaluator.IsTrue(evaluator.Evaluate(ItemValue(item, "Value"), variables))
+        End If
+        Dim name As String = ItemValue(item, "Variable")
+        If Not variables.IsValidName(name) Then
+            Report script, line, CompilerIf & ": '" & name & "' is not a valid variable name. " & VariableNameRule, problems, problemLines
+            Return False
+        End If
+        Return Compare(variables.GetValue(name), ItemValue(item, "Comparison"), variables.Expand(ItemValue(item, "Value")))
+    Failed:
+        Report script, line, CompilerIf & ": " & Err.Description, problems, problemLines
+        Return False
+    End Function
+
+    Private Sub Report(ByVal script As InstallScript, ByVal line As Long, ByVal message As String, ByVal problems As Collection, ByVal problemLines As Collection)
+        problems.Add IncludedPlace(script, line) & message
+        problemLines.Add MainLineOf(script, line)
+    End Sub
+
+    ' Puts compiler variables into the names of source files and pictures.
+    ' Returns the script itself when no name holds one.
+    Private Function WithSourcesNamed(ByVal script As InstallScript, ByVal variables As ScriptVariables) As InstallScript
+        If variables.Names.Count = 0 Then Return script
+        Dim line As Long
+        Dim found As Boolean
+        For line = 1 To script.Count
+            If NamesChange(script.Item(line), variables) Then found = True: Exit For
+        Next
+        If Not found Then Return script
+
+        Dim result As New InstallScript
+        Dim copy As ScriptItem
+        For line = 1 To script.Count
+            Set copy = Positioned(script.Item(line), line)
+            NameSources copy, variables
+            result.Append copy
+        Next
+        Return result
+    End Function
+
+    Private Function NamesChange(ByVal item As ScriptItem, ByVal variables As ScriptVariables) As Boolean
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Return False
+        Dim field As FieldDef
+        For Each field In definition.Fields
+            If field.Kind = fkSourceFile AndAlso item.HasField(field.Key) Then
+                If variables.Expand(item.GetField(field.Key)) <> item.GetField(field.Key) Then Return True
+            End If
+        Next
+        Return False
+    End Function
+
+    ' Replaces compiler variables in the source file fields of one item.
+    Public Sub NameSources(ByVal item As ScriptItem, ByVal variables As ScriptVariables)
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Exit Sub
+        Dim field As FieldDef
+        For Each field In definition.Fields
+            If field.Kind = fkSourceFile AndAlso item.HasField(field.Key) Then
+                item.SetField field.Key, variables.Expand(item.GetField(field.Key))
+            End If
+        Next
+    End Sub
+End Module

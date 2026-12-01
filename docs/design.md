@@ -87,6 +87,8 @@ The three `.twinproj` files can be opened in the twinBASIC IDE to use the form d
 | `ScriptRunner` | The interpreter loop and dispatch. |
 | `Actions*` | The action handlers, grouped by area. |
 | `ScriptCompiler` | Validates a script and replaces `Install File(s)` sources with payload references. |
+| `CompilerLines`, `ScriptIncludes` | Settle what belongs to the build before a script is compiled or test-run: compiler blocks, included scripts, compiler variables in source names. Lines remember their place in the main script. |
+| `ScriptSettings`, `VersionResource` | The script's settings block (installer details, compiler variables) and the version resource built from it. |
 | `SetupPackage` | Stores the compiled script as a resource in `Setup.exe` and the compressed files after its program image, and reads them back. `BinaryFile` reads and writes files beyond 2 GB for it. |
 | `DialogControls` | The control types of a Custom Dialog and the rules every host follows for them. `PictureFiles` in `src/Dialogs` reads and draws a dialog's picture. |
 | `FileVersions` | Reads and compares the version numbers of program files, for the `Replace` rules of the file actions. |

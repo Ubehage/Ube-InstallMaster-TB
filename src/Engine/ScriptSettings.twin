@@ -1,0 +1,88 @@
+Module ScriptSettings
+    ' What a script file holds besides its lines: the details Windows shows
+    ' for the installer's file, and the compiler variables. Both are kept in
+    ' the script's Settings item, which the file stores as a block of its
+    ' own. A script that sets none of them has no such block.
+
+    ' The details, by the names of their fields.
+    Public Const ProductNameField As String = "Product Name"
+    Public Const CompanyField As String = "Company"
+    Public Const DescriptionField As String = "Description"
+    Public Const VersionField As String = "Version"
+    Public Const CopyrightField As String = "Copyright"
+
+    ' One field per compiler variable, holding NAME=value.
+    Public Const CompilerVariableField As String = "Compiler Variable"
+
+    ' The compiler variables of a script. 'overrides' are values given when
+    ' the installer is built, which replace or add to the script's own.
+    Public Function CompilerVariablesOf(ByVal script As InstallScript, Optional ByVal overrides As ScriptVariables = Nothing) As ScriptVariables
+        Dim variables As New ScriptVariables
+        Dim settings As ScriptItem = script.Settings
+        Dim index As Long
+        Dim entry As String
+        Dim separator As Long
+        For index = 0 To settings.FieldCount - 1
+            If StrComp(settings.FieldKey(index), CompilerVariableField, vbTextCompare) = 0 Then
+                entry = settings.FieldValue(index)
+                separator = InStr(entry, "=")
+                If separator > 1 AndAlso variables.IsValidName(Left$(entry, separator - 1)) Then
+                    variables.SetValue Left$(entry, separator - 1), Mid$(entry, separator + 1)
+                End If
+            End If
+        Next
+        If Not overrides Is Nothing Then
+            Dim name As Variant
+            For Each name In overrides.Names
+                variables.SetValue CStr(name), overrides.GetValue(CStr(name))
+            Next
+        End If
+        Return variables
+    End Function
+
+    ' Replaces the compiler variables kept in a Settings item.
+    Public Sub StoreCompilerVariables(ByVal settings As ScriptItem, ByVal variables As ScriptVariables)
+        settings.RemoveField CompilerVariableField
+        Dim name As Variant
+        For Each name In variables.Names
+            settings.AddField CompilerVariableField, CStr(name) & "=" & variables.GetValue(CStr(name))
+        Next
+    End Sub
+
+    ' True when the settings hold any of the details shown for the file.
+    Public Function HasFileDetails(ByVal settings As ScriptItem) As Boolean
+        Dim key As Variant
+        For Each key In Array(ProductNameField, CompanyField, DescriptionField, VersionField, CopyrightField)
+            If Len(Trim$(settings.GetField(CStr(key)))) > 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' What is wrong with a version number, or "" when nothing is. A version
+    ' is one to four numbers from 0 to 65535, separated by full stops.
+    Public Function VersionProblem(ByVal text As String) As String
+        Const Rule As String = "A version is up to four numbers from 0 to 65535 with full stops between them, such as 2.1.0.37."
+        Dim parts() As String = Split(Trim$(text), ".")
+        If UBound(parts) > 3 Then Return Rule
+        Dim part As Variant
+        For Each part In parts
+            If Len(part) = 0 Or Len(part) > 5 Then Return Rule
+            If part Like "*[!0-9]*" Then Return Rule
+            If CLng(part) > 65535 Then Return Rule
+        Next
+        Return ""
+    End Function
+
+    ' The four numbers of a version; those not written are 0.
+    Public Function VersionNumbers(ByVal text As String) As Long()
+        Dim numbers(0 To 3) As Long
+        If Len(Trim$(text)) > 0 AndAlso Len(VersionProblem(text)) = 0 Then
+            Dim parts() As String = Split(Trim$(text), ".")
+            Dim index As Long
+            For index = 0 To UBound(parts)
+                numbers(index) = CLng(parts(index))
+            Next
+        End If
+        Return numbers
+    End Function
+End Module

@@ -1,0 +1,158 @@
+Module VersionResource
+    ' The version resource of an installer: what Windows shows in the file's
+    ' properties and in the consent prompt. It is built from the details in
+    ' the script's Settings and replaces the one the Setup stub came with.
+    '
+    ' The resource is a tree of nodes. Each node is its length, the length
+    ' of its value, a type (1 for text, 0 for binary), its name, the value,
+    ' and its children; names, values and children start on 4-byte bounds.
+
+    Private Declare PtrSafe Function LoadLibraryExW Lib "kernel32" (ByVal fileName As LongPtr, ByVal file As LongPtr, ByVal flags As Long) As LongPtr
+    Private Declare PtrSafe Function FreeLibrary Lib "kernel32" (ByVal module As LongPtr) As Long
+    Private Declare PtrSafe Function EnumResourceLanguagesW Lib "kernel32" (ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal callback As LongPtr, ByVal parameter As LongPtr) As Long
+    Private Declare PtrSafe Function UpdateResourceW Lib "kernel32" (ByVal update As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal data As LongPtr, ByVal dataBytes As Long) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    Private Const ResourceTypeVersion As Long = 16
+    Private Const VersionResourceName As Long = 1
+    Private Const LoadAsDataFile As Long = 2
+    Private Const EnglishUnitedStates As Long = 1033
+    Private Const UnicodeCodePage As Long = 1200
+    Private Const FixedInfoSignature As Long = -17890115    ' FEEF04BD
+    Private Const FixedInfoBytes As Long = 52
+
+    Private mBytes() As Byte
+    Private mUsed As Long
+    Private mLanguages As Collection
+
+    ' The languages under which a program file holds a version resource.
+    ' Call before the file is opened for updating.
+    Public Function VersionLanguages(ByVal programPath As String) As Collection
+        Set mLanguages = New Collection
+        Dim module As LongPtr = LoadLibraryExW(StrPtr(programPath), 0, LoadAsDataFile)
+        If module <> 0 Then
+            EnumResourceLanguagesW module, ResourceTypeVersion, VersionResourceName, AddressOf NoteLanguage, 0
+            FreeLibrary module
+        End If
+        Return mLanguages
+    End Function
+
+    Private Function NoteLanguage(ByVal module As LongPtr, ByVal resourceType As LongPtr, ByVal resourceName As LongPtr, ByVal language As Integer, ByVal parameter As LongPtr) As Long
+        mLanguages.Add CLng(language)
+        Return 1
+    End Function
+
+    ' Replaces the version resource in a resource update that is under way.
+    ' 'languages' is what VersionLanguages found in the file.
+    Public Sub ReplaceVersionResource(ByVal update As LongPtr, ByVal languages As Collection, ByVal settings As ScriptItem)
+        Dim language As Variant
+        Dim written As Long = EnglishUnitedStates
+        For Each language In languages
+            UpdateResourceW update, ResourceTypeVersion, VersionResourceName, CInt(language), 0, 0
+        Next
+        Build settings
+        If UpdateResourceW(update, ResourceTypeVersion, VersionResourceName, CInt(written), VarPtr(mBytes(0)), mUsed) = 0 Then
+            Err.Raise vbObjectError + 1099, "Package", "Cannot write the installer's details (Windows error " & Err.LastDllError & ")."
+        End If
+    End Sub
+
+    Private Sub Build(ByVal settings As ScriptItem)
+        Dim product As String = Trim$(settings.GetField(ProductNameField))
+        If Len(product) = 0 Then product = "Setup"
+        Dim description As String = Trim$(settings.GetField(DescriptionField))
+        If Len(description) = 0 Then description = product
+        Dim numbers() As Long = VersionNumbers(settings.GetField(VersionField))
+        If Len(Trim$(settings.GetField(VersionField))) = 0 Then numbers(0) = 1
+        Dim versionText As String = numbers(0) & "." & numbers(1) & "." & numbers(2) & "." & numbers(3)
+
+        ReDim mBytes(0 To 4095)
+        mUsed = 0
+        Dim root As Long = StartNode("VS_VERSION_INFO", FixedInfoBytes, 0)
+        Dim fixedInfo(0 To 12) As Long
+        fixedInfo(0) = FixedInfoSignature
+        fixedInfo(1) = 65536                                ' the structure's own version, 1.0
+        fixedInfo(2) = numbers(0) * 65536 + numbers(1)      ' file version
+        fixedInfo(3) = numbers(2) * 65536 + numbers(3)
+        fixedInfo(4) = fixedInfo(2)                         ' product version
+        fixedInfo(5) = fixedInfo(3)
+        fixedInfo(6) = 63                                   ' which flags are meaningful
+        fixedInfo(8) = 262148                               ' made for Windows NT
+        fixedInfo(9) = 1                                    ' an application
+        PutBytes VarPtr(fixedInfo(0)), FixedInfoBytes
+        Align
+
+        Dim strings As Long = StartNode("StringFileInfo", 0, 1)
+        Dim table As Long = StartNode("040904B0", 0, 1)     ' English (United States), Unicode
+        AddString "CompanyName", Trim$(settings.GetField(CompanyField))
+        AddString "FileDescription", description
+        AddString "FileVersion", versionText
+        AddString "LegalCopyright", Trim$(settings.GetField(CopyrightField))
+        AddString "ProductName", product
+        AddString "ProductVersion", versionText
+        EndNode table
+        EndNode strings
+
+        Dim translations As Long = StartNode("VarFileInfo", 0, 1)
+        Dim translation As Long = StartNode("Translation", 4, 0)
+        PutWord EnglishUnitedStates
+        PutWord UnicodeCodePage
+        EndNode translation
+        EndNode translations
+        EndNode root
+    End Sub
+
+    Private Sub AddString(ByVal name As String, ByVal value As String)
+        Dim node As Long = StartNode(name, Len(value) + 1, 1)
+        PutText value
+        EndNode node
+    End Sub
+
+    ' Starts a node and returns where it starts, for EndNode.
+    Private Function StartNode(ByVal name As String, ByVal valueLength As Long, ByVal nodeType As Long) As Long
+        Align
+        Dim start As Long = mUsed
+        PutWord 0               ' the length, filled in by EndNode
+        PutWord valueLength
+        PutWord nodeType
+        PutText name
+        Align
+        Return start
+    End Function
+
+    Private Sub EndNode(ByVal start As Long)
+        Dim length As Long = mUsed - start
+        mBytes(start) = length And 255
+        mBytes(start + 1) = length \ 256
+    End Sub
+
+    Private Sub Align()
+        Do While mUsed Mod 4 <> 0
+            PutByte 0
+        Loop
+    End Sub
+
+    Private Sub PutText(ByVal text As String)
+        Dim index As Long
+        For index = 1 To Len(text)
+            PutWord AscW(Mid$(text, index, 1)) And 65535&
+        Next
+        PutWord 0
+    End Sub
+
+    Private Sub PutWord(ByVal value As Long)
+        PutByte value And 255
+        PutByte (value \ 256) And 255
+    End Sub
+
+    Private Sub PutBytes(ByVal address As LongPtr, ByVal count As Long)
+        If mUsed + count > UBound(mBytes) Then ReDim Preserve mBytes(0 To (mUsed + count) * 2)
+        CopyMemory VarPtr(mBytes(mUsed)), address, count
+        mUsed = mUsed + count
+    End Sub
+
+    Private Sub PutByte(ByVal value As Long)
+        If mUsed > UBound(mBytes) Then ReDim Preserve mBytes(0 To mUsed * 2)
+        mBytes(mUsed) = value
+        mUsed = mUsed + 1
+    End Sub
+End Module

@@ -50,7 +50,7 @@ Module RunnerMain
             Case "run"
                 Dim problems As New Collection
                 Dim problemLines As New Collection
-                Set script = ExpandIncludes(script, ParentPath(scriptPath), problems, problemLines)
+                Set script = PrepareScript(script, ParentPath(scriptPath), Nothing, problems, problemLines)
                 If problems.Count > 0 Then
                     Dim problem As Long
                     For problem = 1 To problems.Count
@@ -71,8 +71,15 @@ Module RunnerMain
                 checker.Compile script, ParentPath(scriptPath)
                 Return PrintErrors(checker)
             Case "build"
-                If arguments.Count <> 4 Then Return Usage()
+                If arguments.Count < 4 Then Return Usage()
                 Dim compiler As New ScriptCompiler
+                ' Arguments after the output are compiler variables for this build.
+                Set compiler.Overrides = New ScriptVariables
+                Dim extra As Long
+                For extra = 5 To arguments.Count
+                    If InStr(CStr(arguments(extra)), "=") < 2 Then Return Usage()
+                    compiler.Overrides.SetValue Left$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") - 1), Mid$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") + 1)
+                Next
                 If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
                 WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator
                 PrintLine "Built " & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
@@ -157,7 +164,7 @@ Module RunnerMain
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner format <script.uis>"
-        PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe>"
+        PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe> [COMPILER_VARIABLE=value ...]"
         PrintLine "  UbeRunner uninstall <Install.log> [--no]"
         Return 2
     End Function

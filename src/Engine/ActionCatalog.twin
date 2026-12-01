@@ -208,6 +208,16 @@ Module ActionCatalog
         Set action = Define("Include Script", Category, "Include Script {File}", "Runs the lines of another script file at this place. The file is read when the script is compiled or test-run. Files that its lines install are looked for beside it.")
         action.AddField "File", "Script file", fkSourceFile, , , True
 
+        Set action = Define("Compiler Variable If", Category, "Compiler If {Variable} {Comparison} ""{Value}"" then", "Keeps the lines up to the matching Compiler Variable Else or End in the installer only when the comparison holds for a compiler variable. Compiler variables are set in Settings.", brOpen)
+        AddConditionFields action
+
+        Define "Compiler Variable Else", Category, "Compiler Else", "Inside a Compiler Variable If block: the following lines are kept when the comparison does not hold.", brElse
+
+        Define "Compiler Variable End", Category, "Compiler End", "Closes a Compiler Variable If block.", brClose
+
+        Set action = Define("Halt Compilation", Category, "Halt Compilation: {Text}", "Stops Compile with a message. Put it in a Compiler Variable If block to refuse a build that must not be made.")
+        action.AddField "Text", "Message", fkText, , , True
+
         Set action = Define("Pause", Category, "Pause {Milliseconds} ms", "Waits before running the next line.")
         action.AddField "Milliseconds", "Milliseconds", fkText, "1000", , True
     End Sub

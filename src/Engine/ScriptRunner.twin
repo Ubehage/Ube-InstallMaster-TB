@@ -68,6 +68,13 @@ Class ScriptRunner
         ExitCode = 0
         Set mLayout = layout
         mWizardLine = 0
+        ' Compiler variables are ordinary variables once the script runs.
+        ' One given on Setup's command line keeps the value given there.
+        Dim compilerVariables As ScriptVariables = CompilerVariablesOf(script)
+        Dim name As Variant
+        For Each name In compilerVariables.Names
+            If Not Variables.Exists(CStr(name)) Then Variables.SetValue CStr(name), compilerVariables.GetValue(CStr(name))
+        Next
         FindLabels script
         ResetTextLoops
         If Mode = rmSimulate Then BeginSandbox
@@ -314,8 +321,8 @@ Class ScriptRunner
             Case "edit registry": DoEditRegistry Me, item
             Case "create shortcut": DoCreateShortcut Me, item
             Case "execute program": DoExecuteProgram Me, item
-            Case "include script"
-                Err.Raise vbObjectError + 1030, IncludeAction, "An Include Script line cannot be run as it is. The script must be compiled, or run from Studio, which puts the included lines in its place."
+            Case "include script", "compiler variable if", "compiler variable else", "compiler variable end", "halt compilation"
+                Err.Raise vbObjectError + 1030, item.Action, "A line that belongs to the build cannot be run as it is. The script must be compiled, or run from Studio, which settles such lines first."
             Case "call dll function": DoCallDllFunction Me, item
             Case "add directory to path": DoAddDirectoryToPath Me, item
             Case "open/close install.log": DoInstallLog Me, item

@@ -12,6 +12,9 @@ Module ScriptIncludes
     Public Const IncludeAction As String = "Include Script"
     Private Const DeepestInclude As Long = 16
 
+    ' The compiler variables, which may stand in the names of files.
+    Private mVariables As ScriptVariables
+
     Public Function HasIncludes(ByVal script As InstallScript) As Boolean
         Dim line As Long
         For line = 1 To script.Count
@@ -24,9 +27,10 @@ Module ScriptIncludes
     ' lines of its file; the script itself when it has none. What cannot be
     ' included is added to problems, with its line in the main script in
     ' problemLines, and left out.
-    Public Function ExpandIncludes(ByVal script As InstallScript, ByVal scriptFolder As String, ByVal problems As Collection, ByVal problemLines As Collection) As InstallScript
+    Public Function ExpandIncludes(ByVal script As InstallScript, ByVal scriptFolder As String, ByVal variables As ScriptVariables, ByVal problems As Collection, ByVal problemLines As Collection) As InstallScript
         If Not HasIncludes(script) Then Return script
         Dim result As New InstallScript
+        Set mVariables = variables
         AppendLines result, script, scriptFolder, 0, "", New Collection, problems, problemLines
         Return result
     End Function
@@ -41,15 +45,20 @@ Module ScriptIncludes
         Dim place As Long
         For line = 1 To source.Count
             Set item = source.Item(line)
-            place = IIf(mainLine > 0, mainLine, line)
+            ' A line of the main script may have moved already, when compiler
+            ' blocks above it were taken out; it knows where it was.
+            place = line
+            If item.SourceLine > 0 Then place = item.SourceLine
+            If mainLine > 0 Then place = mainLine
             If StrComp(item.Action, IncludeAction, vbTextCompare) = 0 Then
                 Include result, item, folder, place, IIf(mainLine > 0, "In " & FileNamePart(file) & ", line " & line & ": ", ""), open, problems, problemLines
             Else
-                Set copy = item.Clone()
+                Set copy = Positioned(item, line)
                 If mainLine > 0 Then
                     copy.SourceLine = mainLine
                     copy.IncludedFrom = file
                     copy.IncludedLine = line
+                    NameSources copy, mVariables
                     FindSourcesFrom copy, folder
                 End If
                 result.Append copy
@@ -58,7 +67,7 @@ Module ScriptIncludes
     End Sub
 
     Private Sub Include(ByVal result As InstallScript, ByVal item As ScriptItem, ByVal folder As String, ByVal place As Long, ByVal prefix As String, ByVal open As Collection, ByVal problems As Collection, ByVal problemLines As Collection)
-        Dim name As String = Trim$(item.GetField("File"))
+        Dim name As String = Trim$(mVariables.Expand(item.GetField("File")))
         Dim problem As String
         Dim path As String = name
         If Len(name) = 0 Then
@@ -127,7 +136,7 @@ Module ScriptIncludes
     Public Function IncludedPlace(ByVal script As InstallScript, ByVal line As Long) As String
         If line < 1 Or line > script.Count Then Return ""
         Dim item As ScriptItem = script.Item(line)
-        If item.SourceLine = 0 Then Return ""
+        If Len(item.IncludedFrom) = 0 Then Return ""
         Return "In " & FileNamePart(item.IncludedFrom) & ", line " & item.IncludedLine & ": "
     End Function
 End Module

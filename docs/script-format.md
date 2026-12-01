@@ -43,7 +43,7 @@ A variable is written in two ways, and the two are never mixed.
 - **Naming a variable.** A field that says which variable to set or test holds the bare name: `APP_DIR`. Names are letters, digits, and underscores, with no spaces and no percent signs, and are not case-sensitive. Studio's dialogs and Compile reject anything else.
 - **Using a variable.** Anywhere in any text field, `%APP_DIR%` is replaced by the variable's value when the action runs. A reference to a variable that has not been set is left unchanged, as in Wise. `%%` produces one `%`.
 
-Fields that hold a fixed choice, the `Source` of `Install File(s)`, and the `Picture` of `Custom Dialog` are not text fields: a choice is one of a list, and a source file or picture is read when the script is compiled, before any variable exists.
+Fields that hold a fixed choice, the `Source` of `Install File(s)`, the `Picture` of `Custom Dialog`, and the `File` of `Include Script` are not text fields: a choice is one of a list, and a source file, picture or included script is read when the script is compiled, before any script variable exists. The last three may contain [compiler variables](#settings), which do exist then.
 
 An action that can end in more than one way stores which way in a variable the author names. `Display Message` stores the button chosen, `Check If File/Dir Exists` stores `Yes` or `No`, and `Execute Program` stores the exit code. These variables are optional.
 
@@ -72,6 +72,33 @@ An installer that starts itself again for administrator rights passes its comman
 | `RESTART` | `0`. See [Restarting Windows](#restarting-windows). |
 
 Paths have no trailing backslash.
+
+## Settings
+
+A script file may hold a `settings` block between its first line and its first item. Studio edits it in the Settings window (the gear at the end of the toolbar). A script that sets nothing has no block.
+
+```
+Document Type: UIS
+settings
+  Product Name=Demo
+  Company=Example Works
+  Version=2.1
+  Compiler Variable=EDITION=Pro
+end
+item: Remark
+...
+```
+
+**Installer details.** `Product Name`, `Company`, `Description`, `Version`, and `Copyright` are written into the installer as its version information, which Windows shows in the file's properties and when it asks for consent. A version is one to four numbers from 0 to 65535 with full stops between them. Without a description the product name is used. An installer whose script gives none of the five keeps the details of the Setup program. The uninstaller written by `Register Uninstall` carries the same details.
+
+**Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
+
+- `Compiler Variable If` keeps or leaves out the lines up to its `Compiler Variable Else` or `Compiler Variable End`. Lines that are left out are not in the installer at all, and neither are the files they would have installed. A normal `If` ships both branches and chooses on the user's machine.
+- A source file, a picture, or an included script may be named with one: `Source=build\%CONFIG%\app.exe`.
+
+While the script runs, a compiler variable is an ordinary variable that starts with its value, so `%EDITION%` works in every text field. A script that needs none of this can ignore compiler variables entirely; ordinary variables do everything else.
+
+The console runner's `build` takes `NAME=value` after the output file, which replaces or adds a compiler variable for that build only: one script, several installers.
 
 ## Blocks
 
@@ -132,7 +159,17 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | Jump To | `Label` |
 | Exit Installation | `Exit Code` (default `0`) |
 | Include Script | `File` (another script, relative to this one). See below. |
+| Compiler Variable If | `Variable` (a compiler variable), `Comparison`, `Value`. See [Settings](#settings) and below. |
+| Compiler Variable Else | none |
+| Compiler Variable End | none |
+| Halt Compilation | `Text`. Stops Compile with this message; it may contain compiler variables. |
 | Pause | `Milliseconds` |
+
+#### Compiler blocks
+
+`Compiler Variable If` compares exactly as `If Statement` does, including `Expression True`, but knows only compiler variables: any other name is empty. Compiler blocks may be nested, and may hold any lines, including whole `If` blocks; a compiler block and a normal block must not cross. `Halt Compilation` inside a compiler block refuses a build that should not be made, and does nothing in a block that is left out.
+
+Compiler lines are settled before anything else, also for a test run in Studio, so the interpreter never meets one. Errors keep the line numbers of the script as it is written.
 
 #### Include Script
 
