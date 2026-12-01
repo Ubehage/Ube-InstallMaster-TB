@@ -337,7 +337,7 @@ Verified: `tests\capitals.uis` through the runner's new `capitals` command (ever
 
 Later the same day the owner put three icons from the 2000s in `media` (`go.ico`, `mem.ico`, `exit.ico`; 4-bit, 8-bit and 32-bit classic pictures, none stored as PNG; not published). An installer built with each shows that icon in Windows and runs, which settles the classic format.
 
-Open: the default installer icon, which the owner wants to make together; it belongs in the Setup stub.
+**2026-12-01 · The default installer icon.** The owner chose, from three sketches, a cardboard box with a blue arrow going down into it. `toolsmake-icons.ps1` draws it in eight sizes (16 to 256; below 32 a simpler drawing on whole pixels) and writes `projectsSetupResourcesICON#1.ico`, which twinBASIC builds into Setup as its icon. Every installer without an icon of its own shows it, and so does the uninstaller. Verified: the icon Windows shows for the built `UbeSetup.exe` has the box's colour, and the package suite still finds the test icon on an installer that names one and not on one that does not. Not verified: how it looks in Explorer, the taskbar and the consent prompt on the owner's screen. Open: Studio has no icon of its own yet, and the windows Setup shows still carry twinBASIC's form icon.
 
 Where the owner's input is needed before going on:
 

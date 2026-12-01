@@ -29,7 +29,7 @@ End
 
 **Compile** checks the script and packs it, together with the files it installs, into one `.exe` next to the script file.
 
-**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. *Installer details* are the product name, company, description, version, copyright and icon that Windows shows for the installer file. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
+**Settings**, the gear at the end of the toolbar, holds what belongs to the installer as a whole. *Installer details* are the product name, company, description, version, copyright and icon that Windows shows for the installer file. An installer without an icon of its own shows a box with an arrow going into it. *Compiler variables* are values fixed when the installer is built: with `Compiler Variable If` they decide which lines and files go into the installer at all, so one script can produce several editions. Both are saved in the script file, and a script that needs neither never has to open the window.
 
 Variable names are always in capitals, so they stand out in the listing; Studio fixes a name typed in lower case by itself.
 
