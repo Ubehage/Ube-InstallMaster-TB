@@ -2,14 +2,16 @@
 [PredeclaredId]
 Class SettingsForm
     ' What a script holds besides its lines (see ScriptSettings): the
-    ' details Windows shows for the installer file, and the compiler
-    ' variables. An author who needs neither never has to open this.
+    ' details Windows shows for the installer file, the two switches for
+    ' administrator rights and uninstall support, and the compiler
+    ' variables. An author who needs none of them never has to open this.
 
     Private mNames As Collection        ' the compiler variables, in order
     Private mValues As Collection       ' their values, by upper-case name
     Private mAccepted As Boolean
     Private mScriptFolder As String
     Private mAskedBefore As Boolean     ' whether the installer asked for administrator rights when the window opened
+    Private mSupportedBefore As Boolean ' whether the installer had uninstall support when the window opened
 
     ' Edits the settings in place. Returns False when the author cancels,
     ' leaving them unchanged.
@@ -26,6 +28,8 @@ Class SettingsForm
         InstallerText.Text = settings.GetField(InstallerFileField)
         mAskedBefore = AsksForAdministrator(settings)
         AdministratorCheck.Value = IIf(mAskedBefore, vbChecked, vbUnchecked)
+        mSupportedBefore = HasUninstallSupport(settings)
+        UninstallCheck.Value = IIf(mSupportedBefore, vbChecked, vbUnchecked)
 
         Set mNames = New Collection
         Set mValues = New Collection
@@ -135,6 +139,20 @@ Class SettingsForm
             End If
             mAskedBefore = False
         End If
+        ' The same for uninstall support: allowed, once it is clear what goes
+        ' with it. The text says what the switch is meant to do. The
+        ' programs do not act on it yet (see ScriptSettings).
+        If mSupportedBefore And UninstallCheck.Value = vbUnchecked Then
+            If MsgBox("Without uninstall support:" & vbCrLf & vbCrLf & _
+                      "  - no install log is kept" & vbCrLf & _
+                      "  - the program is not listed under Installed apps in Windows" & vbCrLf & _
+                      "  - nothing the installer did can be removed automatically" & vbCrLf & vbCrLf & _
+                      "Turn uninstall support off?", vbExclamation Or vbOKCancel, Me.Caption) <> vbOK Then
+                UninstallCheck.Value = vbChecked
+                Exit Sub
+            End If
+            mSupportedBefore = False
+        End If
         ' A name and value typed but not added would be lost without a word.
         Dim name As String = Trim$(NameText.Text)
         If Len(name) > 0 Then
@@ -162,6 +180,7 @@ Class SettingsForm
         StoreDetail settings, IconField, IconText.Text
         StoreDetail settings, InstallerFileField, InstallerText.Text
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
+        StoreDetail settings, UninstallSupportField, IIf(UninstallCheck.Value = vbChecked, "", "No")
 
         Dim variables As New ScriptVariables
         Dim name As Variant

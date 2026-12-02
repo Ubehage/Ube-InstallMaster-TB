@@ -39,6 +39,10 @@ Module ActionCatalog
     ' has happened to it. Keep If Changed leaves a file that was changed
     ' after it was installed. Keep leaves it always.
     Public Const UninstallRules As String = "Remove|Keep If Changed|Keep"
+    ' The yes/no field of every other action that records something in the
+    ' install log. With No, nothing the line does is recorded, so uninstall
+    ' leaves it as it is. ScriptRunner sees to that for all of them.
+    Public Const UndoOnUninstallField As String = "Undo On Uninstall"
     ' When an existing file is replaced. The version rules compare the
     ' version numbers of the existing and the new file; the date rules
     ' compare the times the two were last changed; the size rules compare
@@ -349,6 +353,12 @@ Module ActionCatalog
         action.AddField "Replace At Restart", "Install at the next restart when a file is in use", fkFlag, "Yes"
     End Sub
 
+    ' For an action that records what it does in the install log. The file
+    ' actions with On Uninstall do not have it: their Keep says the same.
+    Private Sub AddUndoField(ByVal action As ActionDef)
+        action.AddField UndoOnUninstallField, "Undo this when uninstalling", fkFlag, "Yes"
+    End Sub
+
     Private Sub DefineFileActions()
         Const Category As String = "Files"
         Dim action As ActionDef
@@ -371,6 +381,7 @@ Module ActionCatalog
 
         Set action = Define("Create Directory", Category, "Create Directory {Path}", "Creates a directory and any missing parent directories.")
         action.AddField "Path", "Directory", fkPath, , , True
+        AddUndoField action
 
         Set action = Define("Delete File(s)", Category, "Delete File(s) {Path}", "Deletes a file, or every file matching a wildcard.")
         action.AddField "Path", "File", fkPath, , , True
@@ -392,6 +403,7 @@ Module ActionCatalog
         ' Needed except to delete a section; ScriptCompiler checks that.
         action.AddField "Key", "Key", fkText
         action.AddField "Value", "Value", fkText
+        AddUndoField action
 
         Set action = Define("Set File Attributes", Category, "Set File Attributes of {Path}", "Gives files exactly the attributes ticked here; the ones not ticked are cleared. The file name may contain * and ?.")
         action.AddField "Path", "File or pattern", fkPath, , , True
@@ -413,11 +425,13 @@ Module ActionCatalog
         action.AddField "Case Sensitive", "Capitals must match", fkFlag
         action.AddField "Make Backup", "Keep the old file as .bak", fkFlag
         action.AddField "Variable", "Variable for the result", fkVariable
+        AddUndoField action
 
         Set action = Define("Read/Update Text File", Category, "{Operation} of {File} into {Variable} loop", "Repeats the lines up to the matching End once for each line of a text file, with the line in the variable. With Update Lines, what the variable holds at the End is written back as the line.", brLoop)
         action.AddField "File", "Text file", fkPath, , , True
         action.AddField "Variable", "Variable for the line", fkVariable, , , True
         action.AddField "Operation", "Operation", fkChoice, "Read Lines", "Read Lines|Update Lines"
+        AddUndoField action
 
         Set action = Define("Read/Write Binary File", Category, "{Operation} Binary File {File} at {Offset}", "Reads bytes of a file into a variable, or writes bytes over the ones at that place. The bytes are given as hex, such as 4D 5A, or as text in one of three encodings.")
         action.ResultNote = "into {Variable}"
@@ -429,6 +443,7 @@ Module ActionCatalog
         action.AddField "Variable", "Read: variable for the bytes", fkVariable
         action.AddField "Data", "Write: the bytes to write", fkText
         action.AddField "Null Terminated", "Text ends at a null byte", fkFlag
+        AddUndoField action
     End Sub
 
     Private Sub DefineSystemActions()
@@ -442,6 +457,7 @@ Module ActionCatalog
         action.AddField "Value Name", "Value name", fkText
         action.AddField "Data", "Data", fkText
         action.AddField "Type", "Data type", fkChoice, "String", RegistryTypes
+        AddUndoField action
 
         Set action = Define("Create Shortcut", Category, "Create Shortcut {Shortcut} to {Target}", "Creates a shortcut (.lnk) file.")
         action.AddField "Shortcut", "Shortcut file (.lnk)", fkPath, , , True
@@ -453,6 +469,7 @@ Module ActionCatalog
         action.AddField "Icon Index", "Icon index", fkText, "0"
         action.AddField "Window", "Window", fkChoice, "Normal", "Normal|Minimized|Maximized"
         action.AddField "Hotkey", "Hotkey, such as Ctrl+Alt+E", fkText
+        AddUndoField action
 
         Set action = Define("Execute Program", Category, "Execute Program {Path} {Command Line}", "Runs a program or opens a document.")
         action.AddField "Path", "Program or document", fkPath, , , True
@@ -475,11 +492,13 @@ Module ActionCatalog
         action.AddField "File", "DLL or OCX file", fkPath, , , True
         action.AddField "Operation", "Operation", fkChoice, "Register", "Register|Unregister"
         action.AddField "Variable", "Variable for the result", fkVariable
+        AddUndoField action
 
         Set action = Define("Register Font", Category, "Register Font {File}", "Makes a font file that is on the computer known to Windows, at once and for good. Without a name it is listed under its file's name. Uninstall takes it out again.")
         action.AddField "File", "Font file", fkPath, , , True
         action.AddField "Name", "Name in Windows", fkText
         action.AddField "Scope", "For", fkChoice, "All Users", "All Users|Current User"
+        AddUndoField action
 
         Set action = Define("Create Service", Category, "Create Service {Name}: {Program}", "Creates a Windows service, or gives a service of that name these settings. The result is Created or Updated. Uninstall stops and removes a service it created.")
         action.ResultNote = "result into {Variable}"
@@ -491,6 +510,7 @@ Module ActionCatalog
         action.AddField "Account", "Account (empty: the system)", fkText
         action.AddField "Password", "Password of the account", fkText
         action.AddField "Variable", "Variable for the result", fkVariable
+        AddUndoField action
 
         Set action = Define("Start/Stop Service", Category, "{Operation} Service {Name}", "Starts or stops a Windows service and waits for it. The result is Yes when it got there in time, No when not; without a variable, not getting there stops the script.")
         action.ResultNote = "result into {Variable}"
@@ -509,6 +529,7 @@ Module ActionCatalog
         action.AddField "Position", "Where in the PATH", fkChoice, "At The End", "At The End|At The Start"
         action.AddField "Scope", "Whose PATH", fkChoice, "Current User", "Current User|All Users"
         action.AddField "Variable", "Variable for the result", fkVariable
+        AddUndoField action
     End Sub
 
     ' The three internet actions give the server's answer as its number:

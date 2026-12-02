@@ -16,15 +16,35 @@ Class InstallLog
     '   Registered  <path of the DLL or OCX>
     '   Font      <path>
     '   Path      <Current User or All Users>  <directory>
+    '   LineAdded     <file>  <the line put into it>
+    '   LineChanged   <file>  <the line as it is now>  <the line as it was>
+    '   BytesWritten  <file>  <offset>  <bytes written, as hex>  <bytes that
+    '                 were there, as hex>  <length the file had>
     '   Text      <anything>
     '   Administrator         the installation needed administrator rights,
     '                         so removing it needs them too
+    '
+    ' The lines of LineAdded and LineChanged are text from a file, which may
+    ' hold anything. They are written with \\ for a backslash, \t for a tab,
+    ' and \r and \n for the two characters of a line break (EscapedLogValue).
+    ' Every other value is written as it is, with a tab or line break in it
+    ' turned into a space.
     '
     ' Each record is written to disk as it happens, so an installation that
     ' stops half way can still be removed.
 
     Private mPath As String
     Private mWriting As Boolean
+
+    ' False while the script runs a line whose Undo On Uninstall is No:
+    ' nothing that line does is recorded. ScriptRunner sets it for every
+    ' line. It is kept apart from Stop Writing and Resume Writing, which
+    ' are the script's own and last until the script says otherwise.
+    Public LineIsRecorded As Boolean
+
+    Private Sub Class_Initialize()
+        LineIsRecorded = True
+    End Sub
 
     ' "" while no log is open.
     Public Property Get Path() As String
@@ -107,12 +127,32 @@ Class InstallLog
         Record "Path", scope, directory
     End Sub
 
+    ' A line the script put into a text file that was already there:
+    ' uninstall takes the line out again and leaves the rest of the file.
+    Public Sub RecordInsertedLine(ByVal path As String, ByVal text As String)
+        Record "LineAdded", path, EscapedLogValue(text)
+    End Sub
+
+    ' A line of a text file that the script gave another text: uninstall
+    ' puts the old text back, unless the line was changed again since.
+    Public Sub RecordReplacedLine(ByVal path As String, ByVal text As String, ByVal oldText As String)
+        Record "LineChanged", path, EscapedLogValue(text), EscapedLogValue(oldText)
+    End Sub
+
+    ' Bytes the script wrote into a file that was already there. The bytes
+    ' are hex. oldBytes are the ones written over, which are fewer than
+    ' the ones written when the write went past the end of the file;
+    ' oldLength is how long the file was.
+    Public Sub RecordWrittenBytes(ByVal path As String, ByVal offset As String, ByVal writtenBytes As String, ByVal oldBytes As String, ByVal oldLength As String)
+        Record "BytesWritten", path, offset, writtenBytes, oldBytes, oldLength
+    End Sub
+
     Public Sub RecordText(ByVal text As String)
         Record "Text", text
     End Sub
 
     Private Function Recording() As Boolean
-        Return IsOpen And mWriting
+        Return IsOpen And mWriting And LineIsRecorded
     End Function
 
     Private Sub Record(ByVal kind As String, ParamArray values() As Variant)

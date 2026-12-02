@@ -208,15 +208,15 @@ An error in an included line is reported at the `Include Script` line of the mai
 | --- | --- |
 | Install File(s) | `Source` (a file or pattern on the author's machine, relative to the script), `Destination`, `Include Subdirectories` (yes/no), `Replace` (see below), `Size`, `Force Locked Files` (yes/no), `Replace At Restart` (yes/no, default yes), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`), `Progress Bar` (`Default`, `Off`). Compile stores the files in `Setup.exe`. |
 | Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `Size`, `Force Locked Files`, `Replace At Restart`, `On Uninstall`, `Progress Bar`. Copies files that are already on the target machine. |
-| Create Directory | `Path`. Creates missing parent directories. Like every path a file action writes to, deletes or renames, it must be a full path; a line whose path is not, as when a variable in it was never set, stops the script. |
+| Create Directory | `Path`, `Undo On Uninstall` (yes/no, default yes; see [Uninstall](#uninstall)). Creates missing parent directories. Like every path a file action writes to, deletes or renames, it must be a full path; a line whose path is not, as when a variable in it was never set, stops the script. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
 | Delete Directory | `Path`, `Only If Empty` (yes/no), `Variable` (optional; receives `Deleted`, `Not Empty`, or `Missing`). Deletes the directory with everything in it. With `Only If Empty` a directory that holds anything is left alone. The root of a drive or of a network share is refused, and so is a pattern. Something in the directory that is in use stops the script; what could be deleted before it is gone by then. |
 | Rename File/Directory | `Path`, `New Name` |
-| Edit INI File | `Operation` (`Set Value`, `Delete Key`, `Delete Section`), `File` (a full path), `Section`, `Key` (not needed to delete a section), `Value`. Deleting from a file that does not exist does nothing and creates no file. |
-| Read/Write Binary File | `File`, `Operation` (`Read`, `Write`), `Offset` (bytes from the start, default `0`), `Format` (`Hex`, `Text (ANSI)`, `Text (UTF-8)`, `Text (UTF-16)`), `Length` (reading: the most bytes to read; `0` for the rest of the file), `Variable` (reading: receives the bytes), `Data` (writing: the bytes), `Null Terminated` (yes/no). See below. |
+| Edit INI File | `Operation` (`Set Value`, `Delete Key`, `Delete Section`), `File` (a full path), `Section`, `Key` (not needed to delete a section), `Value`, `Undo On Uninstall` (yes/no, default yes). Deleting from a file that does not exist does nothing and creates no file. |
+| Read/Write Binary File | `File`, `Operation` (`Read`, `Write`), `Offset` (bytes from the start, default `0`), `Format` (`Hex`, `Text (ANSI)`, `Text (UTF-8)`, `Text (UTF-16)`), `Length` (reading: the most bytes to read; `0` for the rest of the file), `Variable` (reading: receives the bytes), `Data` (writing: the bytes), `Null Terminated` (yes/no), `Undo On Uninstall` (yes/no, default yes). See below. |
 | Set File Attributes | `Path` (a file, or a pattern with `*` and `?`), `Read Only`, `Hidden`, `System`, `Archive` (yes/no each), `Include Subdirectories`. Each file gets exactly the attributes set to yes; the others are cleared. |
-| Read/Update Text File | `File`, `Variable`, `Operation` (`Read Lines`, `Update Lines`). Opens a block, closed by `End Statement`. See below. |
-| Insert Line Into Text File | `File`, `Text` (the line), `Search Text`, `Match` (`Line Begins With`, `Line Contains`, `Line Ends With`), `Insert` (`Before`, `After`, `Replace`), `Line Number`, `Ignore White Space`, `Case Sensitive`, `Make Backup` (yes/no each), `Variable` (optional; receives `Yes` when a line matched, `No` when not). See below. |
+| Read/Update Text File | `File`, `Variable`, `Operation` (`Read Lines`, `Update Lines`), `Undo On Uninstall` (yes/no, default yes). Opens a block, closed by `End Statement`. See below. |
+| Insert Line Into Text File | `File`, `Text` (the line), `Search Text`, `Match` (`Line Begins With`, `Line Contains`, `Line Ends With`), `Insert` (`Before`, `After`, `Replace`), `Line Number`, `Ignore White Space`, `Case Sensitive`, `Make Backup` (yes/no each), `Variable` (optional; receives `Yes` when a line matched, `No` when not), `Undo On Uninstall` (yes/no, default yes). See below. |
 
 `Install File(s)` and `Copy Local File(s)` read their source and destination in one of two ways.
 
@@ -260,7 +260,7 @@ Either way the installer sets `RESTART` to `1`. With both fields off, a file in 
 
 The block runs once for each line of the file, with the line in `Variable`. A file that does not exist, or is empty, has no lines, and its block is passed over.
 
-With `Update Lines`, whatever the variable holds when the block reaches its `End Statement` is written back as that line, and the file is saved after the last line. It keeps its encoding and line ends, as described for `Insert Line Into Text File`.
+With `Update Lines`, whatever the variable holds when the block reaches its `End Statement` is written back as that line, and the file is saved after the last line. It keeps its encoding and line ends, as described for `Insert Line Into Text File`. Each line the block really changed is recorded in the install log with the text it had, and uninstall gives it that text back; see [Uninstall](#uninstall).
 
 ```
 Update Lines of %MAINDIR%\settings.cfg into LINE loop
@@ -290,6 +290,8 @@ Write Binary File %MAINDIR%\data.bin at 128               (Data=01 00 00 00)
 
 Reading happens in every kind of run. In a preview the writing is skipped, and in a simulation it goes to the sandbox.
 
+A file a write creates is recorded in the install log and removed by uninstall. A write into a file that was already there is recorded with the bytes written and the bytes that were there, and uninstall puts the old ones back; see [Uninstall](#uninstall). A write of more than 64 KB (65536 bytes) in one line is not recorded, and so not undone.
+
 It differs from Wise, which reads and writes text only, in the hex format and the choice of encoding.
 
 #### Insert Line Into Text File
@@ -300,7 +302,7 @@ With `Search Text`, the first line that matches decides where the new line goes:
 
 The file keeps its encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and any other file is read and written in the computer's own code page. A new file is UTF-8 with Windows line ends.
 
-Wise's field for commenting out the matched line is left out: `Insert=Replace` with the commented line as `Text` does the same. A file this action creates is recorded in the install log and removed by uninstall. A line put into a file that was already there is not recorded, so uninstall does not take it out again.
+Wise's field for commenting out the matched line is left out: `Insert=Replace` with the commented line as `Text` does the same. A file this action creates is recorded in the install log and removed by uninstall, and so is the `.bak` copy. A line put into a file that was already there is recorded, and uninstall takes it out again, or with `Insert=Replace` gives the line its old text back; see [Uninstall](#uninstall).
 
 ### Restarting Windows
 
@@ -314,16 +316,16 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 
 | Action | Fields |
 | --- | --- |
-| Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `Multi-String`, `DWORD`, `QWORD`, `Binary`). See below for how `Data` is written for each type. |
-| Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index`, `Window` (`Normal`, `Minimized`, `Maximized`: how the program's window opens), `Hotkey` (keys with `+` between them, such as `Ctrl+Alt+E` or `Ctrl+Shift+F5`; Windows honours the hotkey of a shortcut on the Desktop or in the Start menu) |
+| Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `Multi-String`, `DWORD`, `QWORD`, `Binary`), `Undo On Uninstall` (yes/no, default yes; see [Uninstall](#uninstall)). See below for how `Data` is written for each type. |
+| Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index`, `Window` (`Normal`, `Minimized`, `Maximized`: how the program's window opens), `Hotkey` (keys with `+` between them, such as `Ctrl+Alt+E` or `Ctrl+Shift+F5`; Windows honours the hotkey of a shortcut on the Desktop or in the Start menu), `Undo On Uninstall` (yes/no, default yes) |
 | Execute Program | `Path`, `Command Line`, `Working Directory`, `Window` (`Normal`, `Minimized`, `Maximized`, `Hidden`), `Wait` (yes/no), `Exit Code Variable` |
 | Call DLL Function | `DLL`, `Function`, `Parameter` (one per parameter, in calling order), `Return Type` (`None`, `Long`, `Long Long`), `Variable` (optional; receives what the function returns). See below. |
-| Self-Register OCXs/DLLs | `File` (a DLL or OCX file on the computer), `Operation` (`Register`, `Unregister`), `Variable` (optional; receives `Yes` or `No`). Has Windows' own regsvr32 register the file, without its message boxes; it works for 32-bit and 64-bit files alike. Without a variable, a file that will not register stops the script. Uninstall unregisters the file before deleting it. |
-| Register Font | `File` (a font file on the computer, wherever the script put it), `Name` (as Windows lists it, such as `Example Sans (TrueType)`; from the file's name when empty), `Scope` (`All Users`, `Current User`). The font can be used at once and is still there after a restart. Uninstall takes it out again. `All Users` needs administrator rights. |
-| Create Service | `Name`, `Display Name`, `Description`, `Program` (the program with its arguments; put quotes around a path with spaces), `Start` (`Automatic`, `Manual`, `Disabled`), `Account` and `Password` (empty for the system account), `Variable` (optional; receives `Created`, or `Updated` when a service of that name was there and was given these settings). Uninstall stops and removes a service this action created. |
+| Self-Register OCXs/DLLs | `File` (a DLL or OCX file on the computer), `Operation` (`Register`, `Unregister`), `Variable` (optional; receives `Yes` or `No`), `Undo On Uninstall` (yes/no, default yes). Has Windows' own regsvr32 register the file, without its message boxes; it works for 32-bit and 64-bit files alike. Without a variable, a file that will not register stops the script. Uninstall unregisters the file before deleting it. |
+| Register Font | `File` (a font file on the computer, wherever the script put it), `Name` (as Windows lists it, such as `Example Sans (TrueType)`; from the file's name when empty), `Scope` (`All Users`, `Current User`), `Undo On Uninstall` (yes/no, default yes). The font can be used at once and is still there after a restart. Uninstall takes it out again. `All Users` needs administrator rights. |
+| Create Service | `Name`, `Display Name`, `Description`, `Program` (the program with its arguments; put quotes around a path with spaces), `Start` (`Automatic`, `Manual`, `Disabled`), `Account` and `Password` (empty for the system account), `Variable` (optional; receives `Created`, or `Updated` when a service of that name was there and was given these settings), `Undo On Uninstall` (yes/no, default yes). Uninstall stops and removes a service this action created. |
 | Start/Stop Service | `Name`, `Operation` (`Start`, `Stop`), `Wait` (seconds, default `30`), `Variable` (optional; receives `Yes` when the service was running, or stopped, within the time, and `No` when not). Without a variable, not getting there stops the script. A service that is already in the wanted state counts as Yes. |
 | Check Service | `Name`, `Variable` (receives `Running`, `Stopped`, `Starting`, `Stopping`, `Paused`, or `Missing`). Needs no administrator rights. |
-| Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall takes the directory out again when this action added it, and leaves a PATH that already held it alone. |
+| Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`), `Undo On Uninstall` (yes/no, default yes). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall takes the directory out again when this action added it, and leaves a PATH that already held it alone. |
 | Require Administrator | none |
 
 #### Registry data
@@ -432,9 +434,18 @@ An installation can be removed when its script keeps an install log. Open the lo
 - Any action that creates a directory, whether asked to or to hold a file: each directory created.
 - `Edit Registry`: a value that is set, and the key when setting the value or `Create Key` creates it.
 - `Edit INI File`: the value written.
-- `Edit INI File`, `Insert Line Into Text File`, and `Read/Write Binary File`: the file itself, when the action created it because it was not there. Uninstall removes such a file, as the installer's own (owner's rule, 2026-12-02: uninstall removes anything the installer left behind). What they change in a file that was already there is not recorded, apart from the INI value.
+- `Edit INI File`, `Insert Line Into Text File`, and `Read/Write Binary File`: the file itself, when the action created it because it was not there. Uninstall removes such a file, as the installer's own (owner's rule, 2026-12-02: uninstall removes anything the installer left behind).
+- `Insert Line Into Text File`, in a file that was already there: the line put in, or with `Insert=Replace` the new line and the one it replaced; and the `.bak` copy made by `Make Backup`, as a file.
+- `Read/Update Text File` with `Update Lines`: each line the block really changed, with the text it had.
+- `Read/Write Binary File` writing into a file that was already there: the offset, the bytes written, the bytes that were there, and the file's length. Not when more than 64 KB is written in one line.
 
-Nothing done before the log is opened, or while writing is stopped, is recorded. Deletions, renames, and what a program started with `Execute Program` does are not recorded either.
+Nothing done before the log is opened, or while writing is stopped, is recorded. Deletions, renames, file attributes, and what a program started with `Execute Program` does are not recorded either.
+
+#### A line that is not to be undone
+
+Every action in the list above says for itself whether its work is recorded. `Install File(s)`, `Copy Local File(s)`, and `Download File` have `On Uninstall`, where `Keep` leaves the file. The others have the yes/no field `Undo On Uninstall`, shown in Studio as **Undo this when uninstalling** and on unless turned off: `Create Directory`, `Edit INI File`, `Insert Line Into Text File`, `Read/Update Text File`, `Read/Write Binary File`, `Edit Registry`, `Create Shortcut`, `Self-Register OCXs/DLLs`, `Register Font`, `Create Service`, and `Add Directory to Path`.
+
+With `Undo On Uninstall=No` the line does its work and nothing of it is recorded: not the file, value or line, and not a directory or registry key it created on the way. Uninstall then leaves all of it. The field has nothing to do when the line records nothing anyway, as for a deletion or a read, and it does not touch `Stop Writing` and `Resume Writing`: a line with the field on is still not recorded while writing is stopped.
 
 `Register Uninstall` writes the uninstaller, which is Setup without a script or files, and adds the program to Installed apps in Windows. It needs an open log, and what it writes is recorded too. `Scope=All Users` writes to `HKEY_LOCAL_MACHINE`, which needs administrator rights.
 
@@ -446,8 +457,39 @@ The uninstaller is started as `Uninstall.exe /U "<log>"`, with `/S` to skip the 
 - An INI value is deleted.
 - A registered library is unregistered, a font is taken out of use, and a service is stopped and removed.
 - A directory is taken out of the PATH it was added to.
+- An inserted line is taken out of its file, a replaced or updated line gets its old text back, and written bytes are replaced by the ones that were there, as described below.
+
+A registry or INI value is deleted, not set back to what it held before the installer wrote it.
 
 Reopening an existing log continues it, so installing over an earlier installation keeps the earlier records.
+
+#### Edits to a file that was already there
+
+A file that was on the computer before the installation may have been changed again by the time of the uninstall, and those changes must stay (owner's rule, 2026-12-02). So uninstall never restores an old copy of such a file. It takes back each recorded edit on its own, and only where the file still shows it:
+
+- **An inserted line.** The first line of the file that is still exactly the inserted text is removed. The comparison is exact: capitals and spaces count, and the line end does not.
+- **A replaced line**, from `Insert=Replace` or `Update Lines`. The first line that is still exactly the new text gets the old text back.
+- **Written bytes.** When the bytes at the offset are still exactly the ones written, the bytes that were there are put back. When the write made the file longer, the file is cut back to its old length, but only if nothing was added after the written bytes; otherwise only the bytes that were written over are put back.
+
+When the line or the bytes are no longer found as the installer left them, nothing is done. Everything else in the file is left as it is, and a text file keeps its encoding and line ends. A file that is gone is passed over.
+
+#### The install log
+
+The log is a UTF-8 text file. Its first line is `Ube InstallMaster Install Log 1`; every other line is one record, a kind and its values separated by tabs. The comment at the top of `src/Engine/InstallLog.twin` lists every kind. The three that undo edits to a file that was already there:
+
+| Record | Values |
+| --- | --- |
+| `LineAdded` | the file, the line put into it |
+| `LineChanged` | the file, the line as it is now, the line as it was |
+| `BytesWritten` | the file, the offset, the bytes written and the bytes that were there (hex, such as `AA BB CC`), the length the file had |
+
+```
+LineAdded	C:\App\server.cfg	port=9000
+LineChanged	C:\App\server.cfg	port=9000	port=80
+BytesWritten	C:\App\data.bin	4	AA BB CC	04 05 06	16
+```
+
+The lines of `LineAdded` and `LineChanged` come from a file and may hold anything, so they are written with `\\` for a backslash, `\t` for a tab, and `\r` and `\n` for the characters of a line break. Every other value of every record is written as it is, with a tab or line break in it turned into a space, as before. A log written by an earlier version holds none of the three kinds and uninstalls as it always did; a log with them is not understood by an uninstaller older than 0.10.3, which passes over records it does not know.
 
 ### User interface
 

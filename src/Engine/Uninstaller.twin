@@ -22,6 +22,33 @@ Module Uninstaller
         Return Format$(FileDateTime(path), "yyyy-mm-dd hh:nn:ss")
     End Function
 
+    ' How a line of text from a file is written in the log, where a tab
+    ' ends a value and a line break ends a record.
+    Public Function EscapedLogValue(ByVal value As String) As String
+        Return Replace(Replace(Replace(Replace(value, "\", "\\"), vbTab, "\t"), vbCr, "\r"), vbLf, "\n")
+    End Function
+
+    ' The text that EscapedLogValue was given.
+    Public Function UnescapedLogValue(ByVal value As String) As String
+        Dim text As String
+        Dim position As Long = 1
+        Dim mark As Long
+        Do
+            mark = InStr(position, value, "\")
+            ' A backslash at the very end escapes nothing.
+            If mark = 0 Or mark = Len(value) Then Exit Do
+            text = text & Mid$(value, position, mark - position)
+            Select Case Mid$(value, mark + 1, 1)
+                Case "t": text = text & vbTab
+                Case "r": text = text & vbCr
+                Case "n": text = text & vbLf
+                Case Else: text = text & Mid$(value, mark + 1, 1)
+            End Select
+            position = mark + 2
+        Loop
+        Return text & Mid$(value, position)
+    End Function
+
     ' True when the log says the installation needed administrator rights.
     ' A log that cannot be read needs none: RunUninstall reports the problem.
     Public Function InstallLogNeedsAdministrator(ByVal logPath As String) As Boolean
@@ -146,6 +173,12 @@ Module Uninstaller
                 If UBound(fields) >= 1 Then UnloadFont fields(1)
             Case "Path"
                 If UBound(fields) >= 2 Then RemoveDirectoryFromPath fields(1), fields(2)
+            Case "LineAdded"
+                If UBound(fields) >= 2 Then RemoveInsertedLine fields(1), UnescapedLogValue(fields(2))
+            Case "LineChanged"
+                If UBound(fields) >= 3 Then RestoreReplacedLine fields(1), UnescapedLogValue(fields(2)), UnescapedLogValue(fields(3))
+            Case "BytesWritten"
+                If UBound(fields) >= 5 Then RestoreWrittenBytes fields(1), fields(2), fields(3), fields(4), fields(5)
             Case "Ini"
                 If UBound(fields) >= 3 Then
                     If FileExists(fields(1)) Then WritePrivateProfileStringW StrPtr(fields(2)), StrPtr(fields(3)), 0, StrPtr(fields(1))

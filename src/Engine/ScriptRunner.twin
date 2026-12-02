@@ -281,6 +281,10 @@ Class ScriptRunner
 
     Private Function Execute(ByVal item As ScriptItem) As Boolean
         If Not CarriedOut(item) Then Return True
+        ' A line can say that what it does is not to be undone by uninstall.
+        ' Then the log records nothing while the line runs, whatever the
+        ' handler does: the file, the directories made for it, a registry key.
+        Log.LineIsRecorded = StrComp(ItemValue(item, UndoOnUninstallField), "No", vbTextCompare) <> 0
         Select Case LCase$(item.Action)
             Case "remark", "else statement", "end statement", "label"
                 ' Nothing to do.

@@ -8,4 +8,8 @@ Class TextLineLoop
     Public Position As Long         ' the line handed to the script, from 1; 0 before the first
     Public Encoding As Long
     Public LineEnd As String
+
+    ' The lines an Update Lines loop has changed so far, each as an array
+    ' of the new text and the old, for the install log.
+    Public Changes As Collection
 End Class

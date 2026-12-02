@@ -7,6 +7,8 @@ Ube InstallMaster is a Windows installer authoring system written in twinBASIC. 
 - **Studio** is the Script Editor. An action palette sits beside the script listing. Double-clicking an action opens its properties dialog and inserts one script line. The script has real variables (`%MAINDIR%`), `If` / `ElseIf` / `Else` / `While` / `End` blocks, and actions for files, registry, shortcuts, programs, and dialogs.
 - **Setup** is the distributable executable. It carries a compiled script and its files, and interprets the script line by line. Setup shows no screens of its own. Every message, prompt, and dialog the end user sees comes from a script action.
 
+One thing Setup does without a script line asking for it (owner's decision, 2026-12-02): it records every change the script makes, so that an installation that is cancelled or fails part-way is put back as it was, and so that uninstall is set up when the script's Settings have uninstall support on. In the owner's words, "technically it only undoes what it did". When an installation finishes without uninstall support, the record is deleted. The details the uninstaller needs are in Settings, not in script lines.
+
 Do not add an "Installation Expert", guided project views, a fixed built-in wizard, or a restricted action list that removes variables, loops, or dialogs. An earlier attempt did exactly that and was discarded on 2026-11-30.
 
 ## Start here

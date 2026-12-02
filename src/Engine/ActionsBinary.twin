@@ -6,6 +6,11 @@ Module ActionsBinary
     ' A variable is text held in memory; more than this is not a value.
     Private Const MostBytesRead As Double = 16777216
 
+    ' A write into a file that was there is recorded in the install log with
+    ' its bytes, so that uninstall can put the old ones back. A write of
+    ' more than this is not recorded: the log is no place for that much.
+    Private Const MostBytesRecorded As Long = 65536
+
     Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
 
     Public Sub DoReadWriteBinaryFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
@@ -73,13 +78,82 @@ Module ActionsBinary
 
         Dim file As New BinaryFile
         Dim isNew As Boolean = Not FileExists(disk)
-        If isNew Then file.Create disk Else file.OpenForChanging disk
+        Dim isRecorded As Boolean
+        Dim oldBytes() As Byte
+        Dim oldCount As Long
+        Dim oldLength As LongLong
+        If isNew Then
+            file.Create disk
+        Else
+            file.OpenForChanging disk
+            isRecorded = count > 0 And count <= MostBytesRecorded
+            If isRecorded Then
+                oldLength = file.Length
+                oldBytes = BytesAt(file, CLngLng(offset), count, oldCount)
+            End If
+        End If
         file.Position = CLngLng(offset)
         file.WriteFrom VarPtr(bytes(0)), count
         file.CloseFile
         ' A file this line created is the installer's own, and uninstall
-        ' removes it. Bytes written into a file that was there stay.
-        If isNew Then runner.Log.RecordFile path, "Remove"
+        ' removes it. In a file that was there, uninstall puts back the
+        ' bytes that were written over.
+        If isNew Then
+            runner.Log.RecordFile path, "Remove"
+        ElseIf isRecorded Then
+            runner.Log.RecordWrittenBytes path, Format$(offset, "0"), BytesToHex(bytes, count), BytesToHex(oldBytes, oldCount), CStr(oldLength)
+        End If
+    End Sub
+
+    ' Up to 'wanted' bytes at a place in an open file. 'count' receives how
+    ' many there were, which is fewer at the end of the file and none past it.
+    Private Function BytesAt(ByVal file As BinaryFile, ByVal offset As LongLong, ByVal wanted As Long, ByRef count As Long) As Byte()
+        Dim bytes() As Byte
+        ReDim bytes(0 To wanted - 1)
+        count = 0
+        If offset < file.Length Then
+            file.Position = offset
+            count = file.ReadTo(VarPtr(bytes(0)), wanted)
+        End If
+        Return bytes
+    End Function
+
+    ' For uninstall: puts back the bytes that a write replaced, as the log
+    ' recorded them. Only when the bytes at that place are still exactly
+    ' the ones written: bytes that were changed since are somebody's work,
+    ' and stay. A file the write made longer is cut back to its old length
+    ' when nothing was added after the written bytes.
+    Public Sub RestoreWrittenBytes(ByVal path As String, ByVal offsetText As String, ByVal writtenHex As String, ByVal oldHex As String, ByVal oldLengthText As String)
+        If Not FileExists(path) Then Exit Sub
+        Dim count As Long
+        Dim oldCount As Long
+        Dim written() As Byte = HexToBytes(writtenHex, count)
+        Dim oldBytes() As Byte = HexToBytes(oldHex, oldCount)
+        Dim offset As LongLong = CLngLng(offsetText)
+        Dim oldLength As LongLong = CLngLng(oldLengthText)
+        If count = 0 Then Exit Sub
+
+        Dim file As New BinaryFile
+        file.OpenForChanging path
+        Dim length As LongLong = file.Length
+        If length < offset + count Then Exit Sub
+
+        Dim presentCount As Long
+        Dim present() As Byte = BytesAt(file, offset, count, presentCount)
+        Dim index As Long
+        For index = 0 To count - 1
+            If present(index) <> written(index) Then Exit Sub
+        Next
+
+        If oldCount > 0 Then
+            file.Position = offset
+            file.WriteFrom VarPtr(oldBytes(0)), oldCount
+        End If
+        If oldLength < offset + count And length = offset + count Then
+            file.Position = oldLength
+            file.Truncate
+        End If
+        file.CloseFile
     End Sub
 
     ' Bytes as the text a variable holds.

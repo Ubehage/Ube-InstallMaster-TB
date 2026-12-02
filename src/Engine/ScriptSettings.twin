@@ -43,6 +43,20 @@ Module ScriptSettings
         Return StrComp(Trim$(settings.GetField(AdministratorField)), "No", vbTextCompare) <> 0
     End Function
 
+    ' Whether the installer has uninstall support. It has unless this
+    ' field says No; the field is stored only then, so every script that
+    ' says nothing has it. The compiled script carries the field.
+    '
+    ' So far the field is only stored and shown in Settings: nothing reads
+    ' HasUninstallSupport yet, and an installer behaves the same either
+    ' way. What turning it off will do is being decided by the owner
+    ' (2026-12-02).
+    Public Const UninstallSupportField As String = "Uninstall Support"
+
+    Public Function HasUninstallSupport(ByVal settings As ScriptItem) As Boolean
+        Return StrComp(Trim$(settings.GetField(UninstallSupportField)), "No", vbTextCompare) <> 0
+    End Function
+
     ' One field per compiler variable, holding NAME=value.
     Public Const CompilerVariableField As String = "Compiler Variable"
 

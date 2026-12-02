@@ -9,6 +9,7 @@ overview:
 @Value Name: The name of the value. Leave it empty for the key's default value.
 @Data: What to store, for Set Value. How it is written depends on the type: see below.
 @Type: The kind of data, for Set Value.
+@Undo On Uninstall: Ticked unless you untick it. Unticked, the line records nothing: the value or key it wrote stays when the program is uninstalled.
 details:
 <table>
 <thead><tr><th>Type</th><th>How to write the data</th></tr></thead>
@@ -22,7 +23,7 @@ details:
 </table>
 <p>Setup is a 64-bit program and writes to the 64-bit registry. To write where a 32-bit program looks, name the key yourself: <code>Software\WOW6432Node\...</code>.</p>
 fails: Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.
-uninstall: A value that was set is recorded and deleted again. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone.
+uninstall: A value that was set is recorded and deleted again; a value that was there before under the same name is not brought back. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone. With <b>Undo this when uninstalling</b> unticked, nothing is recorded and what the line wrote stays.
 example: The installer records where the program was installed, for the next version to find.
 > Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App InstallDir
 result: The value <code>InstallDir</code> below <code>HKEY_LOCAL_MACHINE\Software\My App</code> holds the Data field, here <code>%MAINDIR%</code> with the variable's value filled in. The key is created on the way if it was not there.
@@ -41,11 +42,12 @@ overview:
 @Icon Index: Which icon of that file, counted from 0.
 @Window: How the program's window opens.
 @Hotkey: A key combination that starts the program, written with <code>+</code> between the keys: <code>Ctrl+Alt+E</code>. Windows honours it for a shortcut on the Desktop or in the Start menu.
+@Undo On Uninstall: Ticked unless you untick it. Unticked, the line records nothing, and the shortcut stays when the program is uninstalled.
 details:
 <p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
 <p>Match the place to the rest of the installation. An installer that asks for administrator rights should use the <code>COMMON_</code> folders: see <a href="@/learn/shortcuts.html">Shortcuts</a>.</p>
 fails: A shortcut that cannot be written, for example in a <code>COMMON_</code> folder without administrator rights, stops the script.
-uninstall: The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty.
+uninstall: The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty. With <b>Undo this when uninstalling</b> unticked, neither is recorded and both stay.
 example: A Start menu entry for all users, in a folder of its own.
 > Create Shortcut %COMMON_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe
 result: The Start menu of every user shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program.
@@ -113,11 +115,12 @@ overview:
 @File: The DLL or OCX file. It must be on the computer already: install it first, then register it.
 @Operation: <code>Register</code> or <code>Unregister</code>.
 @Variable: Optional. Receives <code>Yes</code> when it worked and <code>No</code> when not. Without a variable, a file that will not register stops the script.
+@Undo On Uninstall: For Register. Ticked unless you untick it. Unticked, the registration is not recorded, and uninstall does not take it out.
 details:
 <p>Windows' own <code>regsvr32</code> does the work, without its message boxes, and 32-bit and 64-bit files both work.</p>
 <p>Registering for all users needs administrator rights. Compile cannot know whether a library registers itself for the current user only, so with the administrator switch off it warns about every line of this kind.</p>
 fails: With a variable, the variable says <code>No</code> and the script goes on. Without one, the script stops with a message.
-uninstall: A registration is recorded. Uninstall unregisters the file before it deletes it.
+uninstall: A registration is recorded. Uninstall unregisters the file before it deletes it. With <b>Undo this when uninstalling</b> unticked, the registration is not recorded and stays.
 example: A grid control is installed, then registered.
 > Install File(s) grid.ocx to %MAINDIR%\grid.ocx
 > Register %MAINDIR%\grid.ocx
@@ -131,8 +134,9 @@ overview:
 @File: The font file. This action does not copy it: install the file first, wherever you like, and then register it.
 @Name: The name as Windows lists it, such as <code>Example Sans (TrueType)</code>. When empty, the name is taken from the file's name.
 @Scope: <code>All Users</code> needs administrator rights. <code>Current User</code> does not.
+@Undo On Uninstall: Ticked unless you untick it. Unticked, the font is not recorded, and stays registered when the program is uninstalled.
 fails: A font file that is not there, or that Windows will not accept, stops the script.
-uninstall: The font is recorded. Uninstall takes it out of use again before the file is removed.
+uninstall: The font is recorded. Uninstall takes it out of use again before the file is removed. With <b>Undo this when uninstalling</b> unticked, the font is not recorded and stays registered; keep its file too, then.
 example: A font the program needs is installed into the program's own folder and registered for everyone.
 > Install File(s) fonts\ExampleSans.ttf to %MAINDIR%\fonts\ExampleSans.ttf
 > Register Font %MAINDIR%\fonts\ExampleSans.ttf
@@ -152,11 +156,12 @@ overview:
 @Account: The account the service runs under. Leave it empty for the system account.
 @Password: The password of that account. Not needed for the system account.
 @Variable: Optional. Receives <code>Created</code>, or <code>Updated</code> when a service of that name was already there.
+@Undo On Uninstall: Ticked unless you untick it. Unticked, a service this line creates is not recorded, and uninstall leaves it.
 details:
 <p>Services need administrator rights: build the installer with the administrator switch on.</p>
 <p>To update a service that is running: stop it, install the files, create it again to refresh its settings, and start it. See <a href="@/learn/services.html">Services, fonts and the PATH</a>.</p>
 fails: A service that cannot be created, for example without administrator rights, stops the script.
-uninstall: A service this line <em>created</em> is recorded; uninstall stops it and removes it. A service that was only updated is left as it is.
+uninstall: A service this line <em>created</em> is recorded; uninstall stops it and removes it. A service that was only updated is left as it is. With <b>Undo this when uninstalling</b> unticked, the service is not recorded and stays.
 example: The files of a background service are installed, and the service is created and started.
 > Install File(s) service\*.* to %MAINDIR%
 > Create Service MyService: "%MAINDIR%\service.exe" --run
@@ -211,10 +216,11 @@ overview:
 @Position: At the end of the PATH, or at the start, where it is found before everything else.
 @Scope: <code>Current User</code> changes the user's own PATH. <code>All Users</code> changes the system's and needs administrator rights.
 @Variable: Optional. Receives <code>Added</code> or <code>Already There</code>.
+@Undo On Uninstall: Ticked unless you untick it. Unticked, the directory is not recorded, and stays on the PATH when the program is uninstalled.
 details:
 <p>Directories are compared without regard to capitals or a trailing backslash. Programs started afterwards see the change; ones that are already running, an open command prompt for example, do not.</p>
 fails: A PATH that cannot be written, as for All Users without administrator rights, stops the script.
-uninstall: A directory this line added is recorded and taken out again. A PATH that already held the directory is left alone.
+uninstall: A directory this line added is recorded and taken out again. A PATH that already held the directory is left alone. With <b>Undo this when uninstalling</b> unticked, the directory is not recorded and stays on the PATH.
 example: The program's command-line tools are made available everywhere.
 > Add Directory to Path: %MAINDIR%\bin
 result: A command prompt opened after the installation finds the tools in <code>bin</code> by name.

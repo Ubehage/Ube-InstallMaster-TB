@@ -53,6 +53,7 @@ Module ActionsText
             Set state = New TextLineLoop
             state.Path = file
             Set state.Lines = New Collection
+            Set state.Changes = New Collection
             state.LineEnd = vbCrLf
             Dim encoding As TextEncoding
             Dim lineEnd As String = vbCrLf
@@ -62,7 +63,10 @@ Module ActionsText
             mLoops.Add state, key
         ElseIf updating Then
             ' The block has run for this line: take the line back.
-            state.Lines.Add runner.Variables.GetValue(variable), , , state.Position
+            Dim updated As String = runner.Variables.GetValue(variable)
+            Dim previous As String = state.Lines(state.Position)
+            If StrComp(updated, previous, vbBinaryCompare) <> 0 Then state.Changes.Add Array(updated, previous)
+            state.Lines.Add updated, , , state.Position
             state.Lines.Remove state.Position
         End If
 
@@ -78,6 +82,7 @@ Module ActionsText
                     If runner.Mode = rmSimulate Then runner.Host.Note runner.LineNumber, "Simulated: writing " & state.Path
                     MakeDirectory runner, ParentPath(state.Path)
                     WriteLines DiskPath(state.Path), state.Lines, state.Encoding, state.LineEnd
+                    RecordChangedLines runner, state
                 End If
             End If
             Return False
@@ -85,6 +90,19 @@ Module ActionsText
         runner.Variables.SetValue variable, state.Lines(state.Position)
         Return True
     End Function
+
+    ' Records each line an Update Lines loop changed, with the text it had.
+    ' Uninstall goes through the log backwards and looks for the first line
+    ' with the new text, so the last change is recorded first: when two
+    ' lines were given the same text, each then gets its own old text back.
+    Private Sub RecordChangedLines(ByVal runner As ScriptRunner, ByVal state As TextLineLoop)
+        Dim index As Long
+        Dim change As Variant
+        For index = state.Changes.Count To 1 Step -1
+            change = state.Changes(index)
+            runner.Log.RecordReplacedLine state.Path, CStr(change(0)), CStr(change(1))
+        Next
+    End Sub
 
     ' Shows a text file in a window with one button. The window is a Custom
     ' Dialog put together here, so every host shows it as it shows the
@@ -177,11 +195,15 @@ Module ActionsText
         Dim resultVariable As String = runner.VariableName(item, "Variable")
         If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, IIf(found > 0, "Yes", "No")
 
+        Dim isReplacement As Boolean
+        Dim replacedLine As String
         If found > 0 Then
             Select Case LCase$(ItemValue(item, "Insert"))
                 Case "before": lines.Add newLine, , found
                 Case "after": lines.Add newLine, , , found
                 Case Else
+                    isReplacement = True
+                    replacedLine = lines(found)
                     lines.Add newLine, , , found
                     lines.Remove found
             End Select
@@ -201,11 +223,53 @@ Module ActionsText
                 Kill DiskPath(file & ".bak")
             End If
             FileCopy SeenPath(file), DiskPath(file & ".bak")
+            ' The copy is the installer's own file, and uninstall removes it.
+            runner.Log.RecordFile file & ".bak", "Remove"
         End If
         WriteLines DiskPath(file), lines, encoding, lineEnd
         ' A file this line created is the installer's own, and uninstall
-        ' removes it. A line put into a file that was there stays.
-        If Not existed Then runner.Log.RecordFile file, "Remove"
+        ' removes it. From a file that was there, uninstall takes out the
+        ' line, or puts back the one it replaced; the file is not restored
+        ' from a copy, since it may have been changed further by then.
+        If Not existed Then
+            runner.Log.RecordFile file, "Remove"
+        ElseIf Not isReplacement Then
+            runner.Log.RecordInsertedLine file, newLine
+        ElseIf StrComp(newLine, replacedLine, vbBinaryCompare) <> 0 Then
+            runner.Log.RecordReplacedLine file, newLine, replacedLine
+        End If
+    End Sub
+
+    ' For uninstall: takes a line the installer inserted out of its file.
+    ' It is the first line that still has exactly that text; when there is
+    ' none any more, the file is left as it is.
+    Public Sub RemoveInsertedLine(ByVal path As String, ByVal text As String)
+        UndoFirstLine path, text, "", True
+    End Sub
+
+    ' For uninstall: gives the first line that still has exactly the text
+    ' the installer put there the text it had before.
+    Public Sub RestoreReplacedLine(ByVal path As String, ByVal text As String, ByVal oldText As String)
+        UndoFirstLine path, text, oldText, False
+    End Sub
+
+    ' Everything else in the file stays, also what was changed after the
+    ' installation, and the file keeps its encoding and line ends.
+    Private Sub UndoFirstLine(ByVal path As String, ByVal text As String, ByVal oldText As String, ByVal remove As Boolean)
+        If Not FileExists(path) Then Exit Sub
+        Dim lines As New Collection
+        Dim encoding As TextEncoding
+        Dim lineEnd As String = vbCrLf
+        ReadLines path, lines, encoding, lineEnd
+        Dim index As Long
+        For index = 1 To lines.Count
+            If StrComp(CStr(lines(index)), text, vbBinaryCompare) = 0 Then
+                If Not remove Then lines.Add oldText, , , index
+                lines.Remove index
+                WriteLines path, lines, encoding, lineEnd
+                Exit Sub
+            End If
+        Next
     End Sub
 
     ' The number of the first line that matches, or 0.

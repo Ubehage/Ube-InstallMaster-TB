@@ -23,14 +23,32 @@ Register Uninstall "My App"
 <tr><td>Each file written by [[Install File(s)]], [[Copy Local File(s)]] or [[Download File]]</td><td>Deleted, kept, or kept if changed, as the line's <a href="@/learn/replacing-files.html#on-uninstall">When uninstalling</a> says.</td></tr>
 <tr><td>A shortcut; the uninstaller itself</td><td>Deleted.</td></tr>
 <tr><td>A file that [[Edit INI File]], [[Insert Line Into Text File]] or [[Read/Write Binary File]] created because it was not there yet</td><td>Deleted.</td></tr>
+<tr><td>A line that [[Insert Line Into Text File]] put into a file that was already there, and the <code>.bak</code> copy it made</td><td>The line is taken out again, or with Replace given its old text back. The copy is deleted.</td></tr>
+<tr><td>Each line that [[Read/Update Text File]] changed with Update Lines</td><td>Given its old text back.</td></tr>
+<tr><td>Bytes that [[Read/Write Binary File]] wrote into a file that was already there, up to 64 KB a line</td><td>The bytes that were there are put back.</td></tr>
 <tr><td>Each directory that was created, asked for or needed</td><td>Removed when it is empty.</td></tr>
 <tr><td>A registry value that was set; a key that was created</td><td>The value is deleted; the key when no key is left below it.</td></tr>
 <tr><td>An INI value that was set</td><td>Deleted.</td></tr>
 <tr><td>A library or font that was registered; a service that was created</td><td>Unregistered; taken out of use; stopped and removed.</td></tr>
 <tr><td>A directory added to the PATH</td><td>Taken out again.</td></tr>
 </tbody></table></div>
-<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; lines and bytes put into files that were already on the computer; and whatever a program started with [[Execute Program]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
-<p>To keep something on purpose, bracket its lines with the log's <code>Stop Writing</code> and <code>Resume Writing</code>.</p>
+<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; file attributes; and whatever a program started with [[Execute Program]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found. And a registry or INI value is deleted, not set back: if the key held another value before your installer wrote its own, that older value does not return.</p>
+
+<h2 id="edited-files" data-nav="Edited files">A file your installer only edited</h2>
+<p>A file that was on the computer before your installer came is not yours, and by the time of the uninstall its owner may have changed it again. So uninstall never puts back an old copy of such a file. It takes out what your installer put in, and nothing more:</p>
+<ul>
+<li>An inserted line is looked for by its exact text, and the first line that still reads that way is removed. A replaced line gets its old text back in the same way.</li>
+<li>Written bytes are put back as they were only when the bytes at that place are still exactly the ones your installer wrote.</li>
+<li>Whatever no longer matches, because somebody changed it since, is left alone. So is everything else in the file. A text file keeps its encoding and its line ends.</li>
+</ul>
+
+<h2 id="keeping" data-nav="Keeping something">Keeping something on purpose</h2>
+<p>Every action that records its work can be told not to, one line at a time:</p>
+<ul>
+<li>The file actions have <b>When uninstalling</b>: <code>Keep</code> leaves the file where it is.</li>
+<li>The others have a box <b>Undo this when uninstalling</b>, ticked unless you untick it: [[Create Directory]], [[Edit INI File]], [[Insert Line Into Text File]], [[Read/Update Text File]], [[Read/Write Binary File]], [[Edit Registry]], [[Create Shortcut]], [[Self-Register OCXs/DLLs]], [[Register Font]], [[Create Service]] and [[Add Directory to Path]]. Unticked, the line does its work and records none of it, so uninstall passes it by.</li>
+</ul>
+<p>For a whole stretch of lines, bracket them with the log's <code>Stop Writing</code> and <code>Resume Writing</code> instead.</p>
 
 <h2 id="the-user">What the user sees</h2>
 <p>The uninstaller asks "Do you want to remove <em>name</em>?", removes what the log records, and reports. Files it kept because they had been changed are listed. It can also be run from a command line, and <code>/S</code> skips the question and the report:</p>

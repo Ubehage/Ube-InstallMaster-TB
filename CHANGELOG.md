@@ -2,6 +2,12 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 0.10.3 (2 December 2026)
+
+- Added undoing of edits to files that were already on the computer: uninstall takes out a line the installer inserted, gives a replaced or updated line its old text back, and puts back bytes that were written over. Whatever was changed in the file since stays as it is.
+- Added a box "Undo this when uninstalling" to the actions that change something, for work that should stay when the program is uninstalled.
+- Fixed uninstall leaving behind the `.bak` copy made by Insert Line Into Text File.
+
 ### 0.10.2 (2 December 2026)
 
 - Changed the name of the Walk test run to Preview. It runs the whole script to show its dialogs and its path, and does not perform any action that changes the computer; to stop at each line, turn on Pause first.

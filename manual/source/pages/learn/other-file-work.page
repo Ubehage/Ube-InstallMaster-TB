@@ -33,5 +33,12 @@ End
 <p>The two text actions keep a file's encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page.</p>
 
 <h2 id="uninstall" data-nav="Uninstall">What uninstall makes of it</h2>
-<p>Uninstall removes what your installer created: a directory (when it is empty), and any file that one of these actions made because it was not there yet, whether an INI file, a text file or a binary file. In a file that was already on the computer it undoes one thing, an INI value that was set. Lines and bytes put into such a file stay, and deletions and renames cannot be undone.</p>
-<p>If a line you add to a text file must go again on uninstall, install the whole file from a copy of your own instead, and let uninstall remove the file.</p>
+<p>Uninstall removes what your installer created: a directory (when it is empty), and any file that one of these actions made because it was not there yet, whether an INI file, a text file or a binary file. The <code>.bak</code> copy that Insert Line Into Text File can make goes too.</p>
+<p>In a file that was already on the computer, uninstall takes back the edit and leaves the file:</p>
+<ul>
+<li>an INI value that was set is deleted;</li>
+<li>an inserted line is taken out, and a replaced or updated line gets its old text back;</li>
+<li>written bytes are replaced by the ones that were there, for a write of up to 64 KB.</li>
+</ul>
+<p>It never puts an old copy of the file back, because the file may have been changed since, and those changes are not the installer's to throw away. A line or bytes that no longer read as the installer left them are left alone. <a href="@/learn/uninstall.html#edited-files">Uninstall</a> has the details.</p>
+<p>Deletions, renames and attributes cannot be undone. And if an edit should stay when the program is uninstalled, untick <b>Undo this when uninstalling</b> on its line.</p>
