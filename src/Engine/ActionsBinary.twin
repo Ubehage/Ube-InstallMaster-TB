@@ -1,0 +1,129 @@
+Module ActionsBinary
+    ' Handler for Read/Write Binary File: bytes at a place in a file, read
+    ' into a variable or written from text. A script names bytes as hex, or
+    ' as text in an encoding.
+
+    ' A variable is text held in memory; more than this is not a value.
+    Private Const MostBytesRead As Double = 16777216
+
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    Public Sub DoReadWriteBinaryFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = runner.Arg(item, "File")
+        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1121, item.Action, "'" & path & "' is not a full path."
+        Dim offset As Double = Fix(ToNumber(runner.Arg(item, "Offset")))
+        If offset < 0 Then Err.Raise vbObjectError + 1121, item.Action, "The offset cannot be below 0."
+
+        If StrComp(ItemValue(item, "Operation"), "Write", vbTextCompare) = 0 Then
+            WriteBytes runner, item, path, offset
+        Else
+            ReadBytes runner, item, path, offset
+        End If
+    End Sub
+
+    Private Sub ReadBytes(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal path As String, ByVal offset As Double)
+        Dim variableName As String = runner.VariableName(item, "Variable")
+        If Len(variableName) = 0 Then Err.Raise vbObjectError + 1121, item.Action, "Reading needs a variable for the bytes."
+        If Not SeenFile(path) Then Err.Raise vbObjectError + 1121, item.Action, "The file '" & path & "' does not exist."
+
+        Dim file As New BinaryFile
+        file.OpenForReading SeenPath(path)
+        ' Past the end of the file there is nothing to read.
+        Dim available As Double = CDbl(file.Length) - offset
+        If available < 0 Then available = 0
+        Dim wanted As Double = Fix(ToNumber(runner.Arg(item, "Length")))
+        If wanted <= 0 Or wanted > available Then wanted = available
+        If wanted > MostBytesRead Then Err.Raise vbObjectError + 1121, item.Action, "More than 16 MB cannot be read into a variable. Give a length."
+
+        Dim count As Long = CLng(wanted)
+        Dim bytes() As Byte
+        If count > 0 Then
+            ReDim bytes(0 To count - 1)
+            file.Position = CLngLng(offset)
+            file.ReadExactly VarPtr(bytes(0)), count
+        Else
+            ReDim bytes(0 To 0)
+        End If
+        file.CloseFile
+        runner.Variables.SetValue variableName, BytesAsValue(bytes, count, ItemValue(item, "Format"), ItemFlag(item, "Null Terminated"))
+    End Sub
+
+    ' Writes over the bytes at the offset. A file that is not there is
+    ' created, and one that ends before the offset is made longer.
+    Private Sub WriteBytes(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal path As String, ByVal offset As Double)
+        Dim count As Long
+        Dim bytes() As Byte
+        bytes = ValueAsBytes(runner.Arg(item, "Data"), ItemValue(item, "Format"), ItemFlag(item, "Null Terminated"), count)
+
+        ' Reading is harmless in any kind of run, so the action is not one
+        ' that a test run leaves out; the writing is settled here.
+        If runner.Mode = rmWalkThrough Then
+            runner.Host.Note runner.SourceLine, "Skipped: writing " & path
+            Exit Sub
+        End If
+        If runner.Mode = rmSimulate Then runner.Host.Note runner.SourceLine, "Simulated: writing " & path
+
+        MakeDirectory runner, ParentPath(path)
+        ' In a simulation an existing real file is copied to the sandbox
+        ' first, so that the bytes are written into a copy with its contents.
+        Dim disk As String = DiskPath(path)
+        If SandboxActive() Then
+            If Not FileExists(disk) And FileExists(path) Then FileCopy path, disk
+        End If
+
+        Dim file As New BinaryFile
+        If FileExists(disk) Then file.OpenForChanging disk Else file.Create disk
+        file.Position = CLngLng(offset)
+        file.WriteFrom VarPtr(bytes(0)), count
+        file.CloseFile
+    End Sub
+
+    ' Bytes as the text a variable holds.
+    Private Function BytesAsValue(ByRef bytes() As Byte, ByVal count As Long, ByVal format As String, ByVal nullTerminated As Boolean) As String
+        If count = 0 Then Return ""
+        Dim text As String
+        Select Case LCase$(format)
+            Case "text (ansi)"
+                text = StrConv(bytes, vbUnicode)
+            Case "text (utf-8)"
+                text = Utf8ToText(bytes, count)
+            Case "text (utf-16)"
+                If count < 2 Then Return ""
+                text = String$(count \ 2, vbNullChar)
+                CopyMemory StrPtr(text), VarPtr(bytes(0)), (count \ 2) * 2
+            Case Else
+                Return BytesToHex(bytes, count)
+        End Select
+        If nullTerminated Then
+            Dim terminator As Long = InStr(text, vbNullChar)
+            If terminator > 0 Then text = Left$(text, terminator - 1)
+        End If
+        Return text
+    End Function
+
+    ' The bytes a text stands for. The array always has at least one
+    ' element, so that its address can be taken.
+    Private Function ValueAsBytes(ByVal text As String, ByVal format As String, ByVal nullTerminated As Boolean, ByRef count As Long) As Byte()
+        Dim bytes() As Byte
+        If StrComp(format, "Hex", vbTextCompare) = 0 Then Return HexToBytes(text, count)
+
+        If nullTerminated Then text = text & vbNullChar
+        count = 0
+        If Len(text) = 0 Then
+            ReDim bytes(0 To 0)
+            Return bytes
+        End If
+        Select Case LCase$(format)
+            Case "text (utf-8)"
+                Return TextToUtf8(text, count)
+            Case "text (utf-16)"
+                count = Len(text) * 2
+                ReDim bytes(0 To count - 1)
+                CopyMemory VarPtr(bytes(0)), StrPtr(text), count
+            Case Else
+                bytes = StrConv(text, vbFromUnicode)
+                count = UBound(bytes) + 1
+        End Select
+        Return bytes
+    End Function
+End Module

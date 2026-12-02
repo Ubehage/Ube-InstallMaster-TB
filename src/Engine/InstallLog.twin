@@ -12,6 +12,10 @@ Class InstallLog
     '   RegKey    <root>  <key>
     '   RegValue  <root>  <key>  <value name>
     '   Ini       <file>  <section>  <key>
+    '   Service   <name>
+    '   Registered  <path of the DLL or OCX>
+    '   Font      <path>
+    '   Path      <Current User or All Users>  <directory>
     '   Text      <anything>
     '   Administrator         the installation needed administrator rights,
     '                         so removing it needs them too
@@ -95,6 +99,12 @@ Class InstallLog
     ' A font the script brought into use: uninstall takes it out of use.
     Public Sub RecordFont(ByVal path As String)
         Record "Font", path
+    End Sub
+
+    ' A directory the script added to the PATH of the user or of all
+    ' users: uninstall takes it out again.
+    Public Sub RecordPath(ByVal scope As String, ByVal directory As String)
+        Record "Path", scope, directory
     End Sub
 
     Public Sub RecordText(ByVal text As String)

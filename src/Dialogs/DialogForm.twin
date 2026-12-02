@@ -25,10 +25,20 @@ Class DialogForm
     Private mResult As String
     Private mScale As Double            ' real pixels per design pixel
 
-    ' The dialog's controls that are shown, with the form control made for
-    ' each: mParts(n) is the description, mWindows(n) the control.
+    ' The dialog's controls, with the form control made for each: mParts(n)
+    ' is the description, mWindows(n) the control, and mShown(n) says
+    ' whether its Show When condition holds at the moment.
+    '
+    ' The conditions of the controls, Show When and Enable When, and the
+    ' variables in their texts follow what the user does: ApplyConditions
+    ' goes through them again whenever an input changes.
     Private mParts As Collection
     Private mWindows As Collection
+    Private mShown() As Boolean
+    Private mBuilding As Boolean        ' True while the controls are made, when their events mean nothing
+    Private mFirstPass As Boolean       ' True until the conditions have been applied once
+    Private mBoxesDrawn As String       ' the Group Boxes drawn on the form, to know when to draw again
+    Private mFocusWindow As Control     ' the control to give the cursor when the dialog appears
 
     ' How many elements of each control array are in use.
     Private mLabels As Long
@@ -66,6 +76,7 @@ Class DialogForm
             Me.Enabled = True
             ShowProgramIcon Me.hWnd
             If Not Me.Visible Then Me.Show vbModeless
+            GiveStartingFocus
             mWaiting = True
             Do While mWaiting
                 DoEvents
@@ -129,17 +140,19 @@ Class DialogForm
         Me.Width = Me.Width + (Px(CLng(ToNumber(ItemValue(mDialog, "Width")))) - Me.ScaleWidth) * Screen.TwipsPerPixelX
         Me.Height = Me.Height + (Px(CLng(ToNumber(ItemValue(mDialog, "Height")))) - Me.ScaleHeight) * Screen.TwipsPerPixelY
 
-        DrawDialogPicture
-
-        ' Group Boxes first, so that the controls inside them can be put
-        ' into them as they are made.
+        ' Every control is made, also one whose Show When does not hold
+        ' now: it may come to hold while the dialog is open. Group Boxes
+        ' first, so that the controls inside them can be put into them as
+        ' they are made.
+        mBuilding = True
         Dim part As ScriptItem
         For Each part In mDialog.Controls
-            If IsControl(part, "Group Box") AndAlso ControlShown(part, mVariables) Then AddPart part
+            If IsControl(part, "Group Box") Then AddPart part
         Next
         For Each part In mDialog.Controls
-            If Not IsControl(part, "Group Box") AndAlso ControlShown(part, mVariables) Then AddPart part
+            If Not IsControl(part, "Group Box") Then AddPart part
         Next
+        ReDim mShown(0 To mParts.Count)
 
         ' Radio Buttons are selected last, when all of them exist and are in
         ' their groups: creating a Radio Button, and selecting one, both
@@ -162,7 +175,121 @@ Class DialogForm
                 End If
             Next
         Next
+        mBuilding = False
+
+        ' The first pass shows or hides every control and draws the
+        ' picture and the Group Boxes. A condition that cannot be worked
+        ' out stops the script here, where the author sees why.
+        mFirstPass = True
+        mBoxesDrawn = vbNullChar
+        ApplyConditions
+
+        Set mFocusWindow = Nothing
+        Dim focus As ScriptItem = FocusControl(mDialog, CurrentVariables())
+        For index = 1 To mParts.Count
+            If mParts(index) Is focus Then Set mFocusWindow = mWindows(index)
+        Next
         Me.Refresh
+    End Sub
+
+    ' The variables as the dialog has them now: the script's, with what
+    ' every input holds at the moment.
+    Private Function CurrentVariables() As ScriptVariables
+        Dim live As ScriptVariables = CopyOfVariables(mVariables)
+        StoreInputs live, False
+        Return live
+    End Function
+
+    ' Shows, hides, enables and greys out the controls as their conditions
+    ' say, and fills in the variables of their texts.
+    Private Sub ApplyConditions()
+        Dim live As ScriptVariables = CurrentVariables()
+        Dim boxes As String
+        Dim index As Long
+        Dim part As ScriptItem
+        Dim window As Control
+        Dim shown As Boolean
+        Dim usable As Boolean
+        For index = 1 To mParts.Count
+            Set part = mParts(index)
+            Set window = mWindows(index)
+            shown = ControlShown(part, live)
+            If IsControl(part, "Group Box") Then
+                If shown Then boxes = boxes & index & "=" & live.Expand(ControlValue(part, "Text")) & vbLf
+            Else
+                If mFirstPass Or mShown(index) <> shown Then window.Visible = shown
+                usable = ControlEnabled(part, live)
+                If ButtonRole(part) = "Back" Then usable = usable And mCanGoBack
+                If window.Enabled <> usable Then window.Enabled = usable
+                ShowText part, window, live
+            End If
+            mShown(index) = shown
+        Next
+        mFirstPass = False
+
+        ' Group Boxes are drawn on the form, so a change among them means
+        ' drawing the form again.
+        If boxes <> mBoxesDrawn Then
+            Me.Cls
+            DrawDialogPicture
+            For index = 1 To mParts.Count
+                If IsControl(mParts(index), "Group Box") And mShown(index) Then DrawGroupBox mParts(index), live.Expand(ControlValue(mParts(index), "Text"))
+            Next
+            mBoxesDrawn = boxes
+            Me.Refresh
+        End If
+    End Sub
+
+    ' Gives a control its text, with the variables in it as they are now.
+    Private Sub ShowText(ByVal part As ScriptItem, ByVal window As Object, ByVal live As ScriptVariables)
+        Dim text As String
+        Select Case LCase$(part.Action)
+            Case "label"
+                text = live.Expand(part.GetLines("Text"))
+            Case "check box", "radio button", "push button", "browse button"
+                text = live.Expand(ControlValue(part, "Text"))
+            Case Else
+                Exit Sub
+        End Select
+        If window.Caption <> text Then window.Caption = text
+    End Sub
+
+    ' An input was changed by the user.
+    Private Sub InputChanged()
+        If mBuilding Then Exit Sub
+        ' A condition that cannot be worked out now leaves things as they are.
+        On Error Resume Next
+        ApplyConditions
+    End Sub
+
+    Private Sub PageText_Change(Index As Integer)
+        InputChanged
+    End Sub
+
+    Private Sub PageCheck_Click(Index As Integer)
+        InputChanged
+    End Sub
+
+    Private Sub PageOption_Click(Index As Integer)
+        InputChanged
+    End Sub
+
+    Private Sub PageCombo_Click(Index As Integer)
+        InputChanged
+    End Sub
+
+    ' Puts the cursor in the control marked Initial Focus, once the window
+    ' is there to take it.
+    Private Sub GiveStartingFocus()
+        If mFocusWindow Is Nothing Then Exit Sub
+        Dim target As Object = mFocusWindow
+        Set mFocusWindow = Nothing
+        On Error Resume Next
+        target.SetFocus
+    End Sub
+
+    Private Sub Form_Activate()
+        GiveStartingFocus
     End Sub
 
     ' Draws the dialog's picture on the form, under the controls. A picture
@@ -216,14 +343,15 @@ Class DialogForm
                 Set window = NextButton()
                 PageButton(mButtons - 1).Caption = text
             Case "group box"
+                ' Drawn on the form by ApplyConditions; see the top of this file.
                 Set window = NextFrame()
-                DrawGroupBox part, text
             Case Else
                 Exit Sub        ' a control type this version does not know
         End Select
 
         PlaceInside window, part
-        window.Visible = Not IsControl(part, "Group Box")
+        ' ApplyConditions shows the controls whose Show When holds.
+        window.Visible = False
         mParts.Add part
         mWindows.Add window
     End Sub
@@ -367,7 +495,7 @@ Class DialogForm
         Dim role As String = ButtonRole(button)
         If Len(role) = 0 Then
             If Not InputsAreValid() Then Exit Sub
-            StoreInputs
+            StoreInputs mVariables, True
         End If
         PressButton button, mVariables
         CloseWith role
@@ -428,7 +556,8 @@ Class DialogForm
             Set part = mParts(index)
             If IsControl(part, "Text Box") AndAlso StrComp(ControlValue(part, "Required"), "Yes", vbTextCompare) = 0 Then
                 Set box = mWindows(index)
-                If Len(Trim$(box.Text)) = 0 Then
+                ' A box the user cannot reach cannot be asked for.
+                If mShown(index) AndAlso box.Enabled AndAlso Len(Trim$(box.Text)) = 0 Then
                     MsgBox "This box must be filled in.", vbExclamation, Me.Caption
                     box.SetFocus
                     Return False
@@ -438,21 +567,26 @@ Class DialogForm
         Return True
     End Function
 
-    Private Sub StoreInputs()
+    ' Stores what the inputs hold in 'target'. A button that accepts the
+    ' dialog stores the inputs that are shown; the conditions look at all
+    ' of them.
+    Private Sub StoreInputs(ByVal target As ScriptVariables, ByVal onlyShown As Boolean)
         Dim index As Long
         Dim part As ScriptItem
         Dim window As Object
         For index = 1 To mParts.Count
             Set part = mParts(index)
             Set window = mWindows(index)
-            Select Case LCase$(part.Action)
-                Case "text box", "drop-down list"
-                    StoreValue part, mVariables, window.Text
-                Case "check box"
-                    StoreValue part, mVariables, IIf(window.Value = vbChecked, "Yes", "No")
-                Case "radio button"
-                    StoreValue part, mVariables, IIf(window.Value, "Yes", "No")
-            End Select
+            If Not onlyShown OrElse mShown(index) Then
+                Select Case LCase$(part.Action)
+                    Case "text box", "drop-down list"
+                        StoreValue part, target, window.Text
+                    Case "check box"
+                        StoreValue part, target, IIf(window.Value = vbChecked, "Yes", "No")
+                    Case "radio button"
+                        StoreValue part, target, IIf(window.Value, "Yes", "No")
+                End Select
+            End If
         Next
     End Sub
 End Class

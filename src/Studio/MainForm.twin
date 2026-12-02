@@ -84,6 +84,7 @@ Class MainForm
         mToolbar.AddButton "Down", "", &HE74B&, "Move the selected lines down (Ctrl+Down)"
         mToolbar.AddSeparator
         mToolbar.AddButton "Settings", "", &HE713&, "Settings: the installer's details and the compiler variables"
+        mToolbar.AddButton "Help", "", &HE897&, "The manual (F1). With an action selected in the list, F1 opens that action."
         mToolbar.Layout
         mToolbar.SetUsable IdleOnlyCommands, False
 
@@ -162,6 +163,11 @@ Class MainForm
             If KeyCode = vbKeyS Then key = "SaveAs"
         ElseIf Shift = 0 Then
             Select Case KeyCode
+                Case vbKeyF1
+                    ' The manual can be read at any time, also during a run.
+                    KeyCode = 0
+                    ShowHelpForSelection
+                    Exit Sub
                 Case vbKeyF7: key = "Compile"
                 Case vbKeyF5: key = "Run"
                 Case vbKeyF6: key = "Simulate"
@@ -203,7 +209,28 @@ Class MainForm
         RunCommand "Edit"
     End Sub
 
+    ' F1: the manual's entry for the action selected in the list of
+    ' actions while that list has the focus, and otherwise for the action
+    ' of the selected script line. The first page when there is neither.
+    Private Sub ShowHelpForSelection()
+        Dim action As String
+        If Me.ActiveControl Is ActionsList Then
+            If ActionsList.ListIndex >= 0 Then action = Trim$(ActionsList.List(ActionsList.ListIndex))
+        ElseIf mView.SelectedLine >= 1 And mView.SelectedLine <= mScript.Count Then
+            action = mScript.Item(mView.SelectedLine).Action
+        End If
+        If Not FindAction(action) Is Nothing Then
+            ShowHelpPage ActionsPage, action
+        Else
+            ShowHelpPage "index"
+        End If
+    End Sub
+
     Private Sub RunCommand(ByVal key As String)
+        If key = "Help" Then
+            ShowHelpPage "index"
+            Exit Sub
+        End If
         If mPaused Then
             ' A paused run takes three commands; BeforeLine is waiting for them.
             Select Case key

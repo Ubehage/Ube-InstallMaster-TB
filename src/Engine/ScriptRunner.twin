@@ -311,6 +311,8 @@ Class ScriptRunner
             Case "copy local file(s)": DoCopyLocalFile Me, item
             Case "create directory": DoCreateDirectory Me, item
             Case "delete file(s)": DoDeleteFiles Me, item
+            Case "delete directory": DoDeleteDirectory Me, item
+            Case "read/write binary file": DoReadWriteBinaryFile Me, item
             Case "rename file/directory": DoRename Me, item
             Case "edit ini file": DoEditIniFile Me, item
             Case "set file attributes": DoSetFileAttributes Me, item
@@ -334,6 +336,10 @@ Class ScriptRunner
             Case "add text to install.log": DoAddTextToLog Me, item
             Case "register uninstall": DoRegisterUninstall Me, item
             Case "require administrator": DoRequireAdministrator Me, item
+
+            Case "check http connection": DoCheckHttpConnection Me, item
+            Case "post to http server": DoPostToHttpServer Me, item
+            Case "download file": DoDownloadFile Me, item
 
             Case "display message"
                 Return DoDisplayMessage(Me, item)

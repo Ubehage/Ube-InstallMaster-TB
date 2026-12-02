@@ -15,8 +15,9 @@ Module SetupPackage
     '
     '   16 bytes        the payload signature
     '   8 bytes         the number of files
-    '   16 bytes each   per file: where its data starts, counted from the
-    '                   signature, and its original length
+    '   24 bytes each   per file: where its data starts, counted from the
+    '                   signature, its original length, and the time it
+    '                   was last changed, as Windows counts time
     '   the data        per file a run of blocks. A block is its packed
     '                   length and its original length, 4 bytes each, then
     '                   the bytes: MSZIP-compressed, or as they were when
@@ -46,10 +47,10 @@ Module SetupPackage
     Private Const ManifestResourceName As Long = 1
     Private Const EnglishUnitedStates As Integer = 1033
     Private Const MsZip As Long = 2
-    Private Const PayloadSignature As String = "UbeSetupPayload1"   ' 16 characters, stored as 16 bytes
+    Private Const PayloadSignature As String = "UbeSetupPayload2"   ' 16 characters, stored as 16 bytes
     Private Const SignatureBytes As Long = 16
     Private Const CountBytes As Long = 8
-    Private Const EntryBytes As Long = 16
+    Private Const EntryBytes As Long = 24
     Private Const BlockBytes As Long = 4194304      ' 4 MB of a file at a time
     Private Const BlockHeaderBytes As Long = 8
     Private Const PackedRoom As Long = 65536        ' what a block may grow by before it is stored as it is
@@ -60,6 +61,7 @@ Module SetupPackage
     Private mFileCount As Long
     Private mOffsets() As LongLong
     Private mLengths() As LongLong
+    Private mTimes() As LongLong
 
     ' One block as it is in the file and one as it is packed. They are set
     ' up once: clearing 8 MB for every file costs more than a small file does.
@@ -200,7 +202,7 @@ Module SetupPackage
         ' The list of files is written twice: now, to take up its room, and
         ' again when every file's place is known.
         Dim entries() As LongLong
-        ReDim entries(0 To 2 * payloadFiles.Count + 1)
+        ReDim entries(0 To 3 * payloadFiles.Count + 2)
         Dim listPosition As LongLong = package.Position
         package.WriteFrom VarPtr(entries(0)), EntryBytes * payloadFiles.Count
 
@@ -209,8 +211,8 @@ Module SetupPackage
         On Error GoTo Failed
         Dim index As Long
         For index = 1 To payloadFiles.Count
-            entries(2 * index - 2) = package.Position - start
-            entries(2 * index - 1) = PackFile(compressor, CStr(payloadFiles(index)), package)
+            entries(3 * index - 3) = package.Position - start
+            entries(3 * index - 2) = PackFile(compressor, CStr(payloadFiles(index)), package, entries(3 * index - 1))
             If CDbl(package.Position) > LargestPackageBytes Then
                 Err.Raise vbObjectError + 1098, "Package", "The installer would be larger than 4 GB, which Windows cannot start. Leave files out, or install the largest ones from beside the installer with Copy Local File(s) and %INST%."
             End If
@@ -231,10 +233,12 @@ Module SetupPackage
         Err.Raise number, "Package", message
     End Sub
 
-    ' Adds one file to the package as a run of blocks. Returns its length.
-    Private Function PackFile(ByVal compressor As LongPtr, ByVal path As String, ByVal package As BinaryFile) As LongLong
+    ' Adds one file to the package as a run of blocks. Returns its length,
+    ' and in lastChanged the time the file was last changed.
+    Private Function PackFile(ByVal compressor As LongPtr, ByVal path As String, ByVal package As BinaryFile, ByRef lastChanged As LongLong) As LongLong
         Dim source As New BinaryFile
         source.OpenForReading path
+        lastChanged = source.LastWriteTime
         PrepareBlocks
         Dim header(0 To 1) As Long
         Dim total As LongLong
@@ -413,6 +417,9 @@ Module SetupPackage
             If Not progress Is Nothing Then progress.SetFilePosition CDbl(mLengths(index) - remaining)
         Loop
         If decompressor <> 0 Then CloseDecompressor decompressor
+        ' The file keeps the date it had on the author's machine, which is
+        ' what the Replace rules by date compare.
+        If mTimes(index) <> 0 Then target.LastWriteTime = mTimes(index)
         target.CloseFile
         Exit Sub
 
@@ -449,12 +456,14 @@ Module SetupPackage
         mFileCount = CLng(fileCount)
         ReDim mOffsets(0 To mFileCount)
         ReDim mLengths(0 To mFileCount)
-        Dim entry(0 To 1) As LongLong
+        ReDim mTimes(0 To mFileCount)
+        Dim entry(0 To 2) As LongLong
         Dim index As Long
         For index = 0 To mFileCount - 1
             own.ReadExactly VarPtr(entry(0)), EntryBytes
             mOffsets(index) = entry(0)
             mLengths(index) = entry(1)
+            mTimes(index) = entry(2)
         Next
         mPayloadStart = start
         Set mOwnFile = own

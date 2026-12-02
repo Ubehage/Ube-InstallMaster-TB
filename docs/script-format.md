@@ -190,7 +190,7 @@ An error in an included line is reported at the `Include Script` line of the mai
 | --- | --- |
 | Set Variable | `Variable`, `Value`, `Operation` (`None`, `Increment`, `Decrement`, `Uppercase`, `Lowercase`, `Remove File Name`, `Evaluate Expression`), `Append` (yes/no). `Increment` and `Decrement` add or subtract `Value`, or 1 when `Value` is empty. |
 | Get Environment Variable | `Variable`, `Name`, `Default` |
-| Get Registry Key Value | `Variable`, `Root`, `Key`, `Value Name`, `Default` |
+| Get Registry Key Value | `Variable`, `Root`, `Key`, `Value Name`, `Default`. Reads a value of any type `Edit Registry` writes, as the text that action takes: the strings of a Multi-String with a line break between them, a DWORD or QWORD as a number without a sign, Binary as hex such as `4D 5A 90`. |
 | Read INI Value | `Variable`, `File`, `Section`, `Key`, `Default` |
 | Get Temporary Filename | `Variable`. Sets a file name that does not exist in `%TEMP%`. |
 | Parse String | `Source`, `Pattern`, `Variable1`, `Variable2`, `Split At` (`First`, `Last`), `Trim` (yes/no). Text before the pattern goes to `Variable1` and the rest to `Variable2`. Without a match, `Variable1` receives the whole source. |
@@ -210,8 +210,10 @@ An error in an included line is reported at the `Include Script` line of the mai
 | Copy Local File(s) | `Source` (a full path or pattern on the target machine), `Destination`, `Include Subdirectories`, `Replace`, `Size`, `Force Locked Files`, `Replace At Restart`, `On Uninstall`, `Progress Bar`. Copies files that are already on the target machine. |
 | Create Directory | `Path`. Creates missing parent directories. Like every path a file action writes to, deletes or renames, it must be a full path; a line whose path is not, as when a variable in it was never set, stops the script. |
 | Delete File(s) | `Path`. The file name may contain `*` and `?`. |
+| Delete Directory | `Path`, `Only If Empty` (yes/no), `Variable` (optional; receives `Deleted`, `Not Empty`, or `Missing`). Deletes the directory with everything in it. With `Only If Empty` a directory that holds anything is left alone. The root of a drive or of a network share is refused, and so is a pattern. Something in the directory that is in use stops the script; what could be deleted before it is gone by then. |
 | Rename File/Directory | `Path`, `New Name` |
-| Edit INI File | `File`, `Section`, `Key`, `Value` |
+| Edit INI File | `Operation` (`Set Value`, `Delete Key`, `Delete Section`), `File` (a full path), `Section`, `Key` (not needed to delete a section), `Value`. Deleting from a file that does not exist does nothing and creates no file. |
+| Read/Write Binary File | `File`, `Operation` (`Read`, `Write`), `Offset` (bytes from the start, default `0`), `Format` (`Hex`, `Text (ANSI)`, `Text (UTF-8)`, `Text (UTF-16)`), `Length` (reading: the most bytes to read; `0` for the rest of the file), `Variable` (reading: receives the bytes), `Data` (writing: the bytes), `Null Terminated` (yes/no). See below. |
 | Set File Attributes | `Path` (a file, or a pattern with `*` and `?`), `Read Only`, `Hidden`, `System`, `Archive` (yes/no each), `Include Subdirectories`. Each file gets exactly the attributes set to yes; the others are cleared. |
 | Read/Update Text File | `File`, `Variable`, `Operation` (`Read Lines`, `Update Lines`). Opens a block, closed by `End Statement`. See below. |
 | Insert Line Into Text File | `File`, `Text` (the line), `Search Text`, `Match` (`Line Begins With`, `Line Contains`, `Line Ends With`), `Insert` (`Before`, `After`, `Replace`), `Line Number`, `Ignore White Space`, `Case Sensitive`, `Make Backup` (yes/no each), `Variable` (optional; receives `Yes` when a line matched, `No` when not). See below. |
@@ -234,11 +236,16 @@ For `Install File(s)`, a pattern that matches no file is a compile error; for `C
 | `If Existing Is Older` | when its version number is lower than the new file's. |
 | `If Existing Is Newer` | when its version number is higher than the new file's. |
 | `If Version Differs` | when its version number is lower or higher. |
+| `If Existing Date Is Older` | when it was last changed before the new file was. |
+| `If Existing Date Is Newer` | when it was last changed after the new file was. |
+| `If Date Differs` | when it was last changed at another time, earlier or later. |
 | `If Existing Is Smaller Than` | when it has fewer bytes than `Size`. |
 | `If Existing Is Larger Than` | when it has more bytes than `Size`. |
 | `If Existing Size Equals` | when it has exactly `Size` bytes. |
 
 The version number is the file version Windows keeps in a program file, such as `2.1.0.37`. A file without one counts as `0.0.0.0`, so two text files never differ in version. `Size` is a number of bytes and may contain variables; the size rules need it, and Compile reports a size rule without one.
+
+The date is the time a file was last changed, compared to the second. An installed file keeps the date it had on the author's machine when the installer was compiled, and a copied file the date of its source, so the date rules compare the files themselves and not the moment of installation.
 
 #### A file that is in use
 
@@ -267,6 +274,24 @@ The file is read when the loop starts, so lines added to it inside the block are
 
 In a walk-through the lines are read as usual and only the saving is skipped.
 
+#### Read/Write Binary File
+
+Reads the bytes at a place in a file into a variable, or writes bytes over the ones that are there. `Format` says how the script names the bytes:
+
+- `Hex`: two digits a byte, such as `4D 5A 90 00`. Spaces and commas between bytes are allowed and not needed. Reading gives capitals with a space between bytes.
+- `Text (ANSI)`, `Text (UTF-8)`, `Text (UTF-16)`: the bytes are text in that encoding. With `Null Terminated`, text that is read ends at the first null, and text that is written is followed by one.
+
+Reading past the end of the file gives fewer bytes, or none; a file that does not exist stops the script. At most 16 MB can be read into a variable. Writing replaces as many bytes as it writes and never moves the rest of the file; it makes the file longer when it must, filling a gap before the offset with nulls, and creates a file that is not there.
+
+```
+Read Binary File %MAINDIR%\app.exe at 0 into MAGIC        (Length=2: "4D 5A" for a Windows program)
+Write Binary File %MAINDIR%\data.bin at 128               (Data=01 00 00 00)
+```
+
+Reading happens in every kind of run. In a walk-through the writing is skipped, and in a simulation it goes to the sandbox.
+
+It differs from Wise, which reads and writes text only, in the hex format and the choice of encoding.
+
 #### Insert Line Into Text File
 
 With `Search Text`, the first line that matches decides where the new line goes: before it, after it, or in its place. When no line matches, or there is no `Search Text`, the new line goes before line `Line Number`, counted from 1, or at the end when that is `0` or past the end. A file that does not exist is created, with the directories above it.
@@ -289,8 +314,8 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 
 | Action | Fields |
 | --- | --- |
-| Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `DWORD`) |
-| Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index` |
+| Edit Registry | `Operation` (`Set Value`, `Create Key`, `Delete Value`, `Delete Key`), `Root` (`HKEY_CURRENT_USER`, `HKEY_LOCAL_MACHINE`, `HKEY_CLASSES_ROOT`, `HKEY_USERS`), `Key`, `Value Name`, `Data`, `Type` (`String`, `Expandable String`, `Multi-String`, `DWORD`, `QWORD`, `Binary`). See below for how `Data` is written for each type. |
+| Create Shortcut | `Shortcut` (full path of the `.lnk`), `Target`, `Arguments`, `Working Directory`, `Description`, `Icon`, `Icon Index`, `Window` (`Normal`, `Minimized`, `Maximized`: how the program's window opens), `Hotkey` (keys with `+` between them, such as `Ctrl+Alt+E` or `Ctrl+Shift+F5`; Windows honours the hotkey of a shortcut on the Desktop or in the Start menu) |
 | Execute Program | `Path`, `Command Line`, `Working Directory`, `Window` (`Normal`, `Minimized`, `Maximized`, `Hidden`), `Wait` (yes/no), `Exit Code Variable` |
 | Call DLL Function | `DLL`, `Function`, `Parameter` (one per parameter, in calling order), `Return Type` (`None`, `Long`, `Long Long`), `Variable` (optional; receives what the function returns). See below. |
 | Self-Register OCXs/DLLs | `File` (a DLL or OCX file on the computer), `Operation` (`Register`, `Unregister`), `Variable` (optional; receives `Yes` or `No`). Has Windows' own regsvr32 register the file, without its message boxes; it works for 32-bit and 64-bit files alike. Without a variable, a file that will not register stops the script. Uninstall unregisters the file before deleting it. |
@@ -298,8 +323,20 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 | Create Service | `Name`, `Display Name`, `Description`, `Program` (the program with its arguments; put quotes around a path with spaces), `Start` (`Automatic`, `Manual`, `Disabled`), `Account` and `Password` (empty for the system account), `Variable` (optional; receives `Created`, or `Updated` when a service of that name was there and was given these settings). Uninstall stops and removes a service this action created. |
 | Start/Stop Service | `Name`, `Operation` (`Start`, `Stop`), `Wait` (seconds, default `30`), `Variable` (optional; receives `Yes` when the service was running, or stopped, within the time, and `No` when not). Without a variable, not getting there stops the script. A service that is already in the wanted state counts as Yes. |
 | Check Service | `Name`, `Variable` (receives `Running`, `Stopped`, `Starting`, `Stopping`, `Paused`, or `Missing`). Needs no administrator rights. |
-| Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall does not take the directory out again. |
+| Add Directory to Path | `Directory`, `Position` (`At The End`, `At The Start`), `Scope` (`Current User`, `All Users`), `Variable` (optional; receives `Added` or `Already There`). Adds the directory to the `PATH` environment variable unless it is there already, compared without regard to capitals or a trailing backslash. `All Users` needs administrator rights. Programs started afterwards see the change. Uninstall takes the directory out again when this action added it, and leaves a PATH that already held it alone. |
 | Require Administrator | none |
+
+#### Registry data
+
+| `Type` | `Data` |
+| --- | --- |
+| `String`, `Expandable String` | The text. An expandable string may hold `%NAME%` parts for Windows to fill in; write them `%%NAME%%`, since one percent sign on each side would name a script variable. |
+| `Multi-String` | One string per line. In a script line that is `%CRLF%` between them: `first%CRLF%second`. |
+| `DWORD` | A whole number from 0 to 4294967295. |
+| `QWORD` | A whole number of up to 64 bits. |
+| `Binary` | The bytes as hex, two digits each: `01 00 FF`. Spaces and commas between bytes are allowed and not needed. |
+
+Data that does not fit its type stops the script before anything is written. Uninstall deletes a value whatever its type.
 
 #### Call DLL Function
 
@@ -331,13 +368,40 @@ A DLL that cannot be loaded, or a function it does not have, stops the script wi
 
 It differs from Wise in leaving out the Wise-specific calling mode, structures, and the window handle as a source.
 
+### Internet
+
+| Action | Fields |
+| --- | --- |
+| Check HTTP Connection | `URL`, `Variable` (receives the server's answer), `Timeout` (seconds, default `15`) |
+| Post to HTTP Server | `URL`, `Data` (the text to send, several lines allowed), `Content Type` (default `application/x-www-form-urlencoded`), `Variable` (optional; receives the server's answer), `Response Variable` (optional; receives the text the server sent back, up to 1 MB), `Timeout` (seconds, default `30`) |
+| Download File | `URL`, `Destination` (full path of the file to write), `Variable` (optional; receives the server's answer), `On Uninstall` (`Remove`, `Keep If Changed`, `Keep`), `Progress Bar` (`Default`, `Off`), `Timeout` (seconds to wait for the server, default `30`; the download itself may take as long as it takes) |
+
+An address begins with `http://` or `https://`. The request is made with WinHTTP, which is part of Windows: redirections are followed, the proxy Windows is set up to use is used, and a server whose certificate is not valid is treated as one that cannot be reached.
+
+The three actions report in the same way. The variable receives the server's answer as its number: `200` when all went well, another number when the server answered and refused (`404` for an address it does not have), and `0` when no answer came at all, because there is no connection, the name is unknown, or the time ran out.
+
+```
+Check HTTP Connection https://example.com/ into ONLINE
+If ONLINE Equals "200" then
+   Download File https://example.com/files/runtime.exe to %TEMP%\runtime.exe
+End
+```
+
+`Variable` is optional for `Post to HTTP Server` and `Download File`, and leaving it out means something: an answer other than success then stops the script with a message that names the address and the reason. Give a variable when the installer can go on without the internet, and test it.
+
+`Post to HTTP Server` sends `Data` as UTF-8 and reads what comes back as UTF-8. `Download File` writes to a file beside the destination and puts it in place when all of it has arrived, so a download that fails leaves a file that was there as it was. The file is recorded in the install log like an installed file. The progress bar follows the download when the server says how long the file is.
+
+In a test run nothing is posted: the server is somewhere a sandbox does not reach. A simulation downloads into its sandbox, and a walk-through downloads nothing. `Check HTTP Connection` only asks, and runs in every kind of run.
+
+`Download File` is not in Wise. Wise's two actions gave a text or a number for an error; here all three give the server's answer as HTTP numbers it.
+
 ### Administrator rights
 
 An installer asks for administrator rights when it starts, through the Windows consent prompt, unless its script turns that off. The switch is **Ask for administrator rights when the installer starts** in Settings, stored as `Administrator Rights=No` in the [settings block](#settings) when it is off. A program cannot gain the rights while it runs, so this is settled when the script is compiled, and the installer asks once, before the first line runs.
 
 An installer that only writes to the user's own folders and registry works without the rights, and with the switch off it starts without a prompt. Compile then gives a warning for each line that will not work, which is a line that:
 
-- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, `%SYS32%`, or one of the three `COMMON_` folders: the destination of `Install File(s)` or `Copy Local File(s)`, the path of `Create Directory`, `Delete File(s)`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, or the install log, a shortcut, or the uninstaller;
+- writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, `%SYS32%`, or one of the three `COMMON_` folders: the destination of `Install File(s)`, `Copy Local File(s)`, or `Download File`, the path of `Create Directory`, `Delete File(s)`, `Delete Directory`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, a `Read/Write Binary File` that writes, or the install log, a shortcut, or the uninstaller;
 - uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
 - uses `Register Uninstall`, `Add Directory to Path`, or `Register Font` with `Scope=All Users`;
 - is `Self-Register OCXs/DLLs`, `Create Service`, or `Start/Stop Service` (a library that registers itself for the current user alone does work without the rights, but Compile cannot know that);
@@ -361,8 +425,9 @@ When an installer that asked for the rights opens an install log, the log record
 
 An installation can be removed when its script keeps an install log. Open the log once the destination directory is known, usually as `%MAINDIR%\Install.log`. While the log is open and writing, these actions record what they create:
 
-- `Install File(s)` and `Copy Local File(s)`: each file written.
+- `Install File(s)`, `Copy Local File(s)`, and `Download File`: each file written.
 - `Create Shortcut`: the shortcut file.
+- `Add Directory to Path`: the directory, when it was added and not there already.
 - `Self-Register OCXs/DLLs`: the registration. `Register Font`: the font. `Create Service`: the service, when it was created and not only updated.
 - Any action that creates a directory, whether asked to or to hold a file: each directory created.
 - `Edit Registry`: a value that is set, and the key when setting the value or `Create Key` creates it.
@@ -379,6 +444,7 @@ The uninstaller is started as `Uninstall.exe /U "<log>"`, with `/S` to skip the 
 - A registry value is deleted. A registry key is deleted when it has no keys below it.
 - An INI value is deleted.
 - A registered library is unregistered, a font is taken out of use, and a service is stopped and removed.
+- A directory is taken out of the PATH it was added to.
 
 Reopening an existing log continues it, so installing over an earlier installation keeps the earlier records.
 
@@ -404,9 +470,9 @@ A script can be run in three ways. Studio has a command for each, and the consol
 - **Simulate** carries out every action, but sends every change to a sandbox: files and directories go to a private directory under `%TEMP%`, and registry values to a private key. Later lines see those changes laid over the real machine, so a file the script installed is found by a later `Check If File/Dir Exists`, and a value it wrote is read back. The sandbox is deleted when the run ends. Use it to see what an installer would do, with its real timing, without installing anything.
 - **Walk through** skips every action that changes the machine. Messages, prompts, variables, and branching work as usual. Use it to check the flow of an installer without waiting for it to do anything.
 
-The actions that count as changing the machine are those of the Files, System, and Uninstall groups. `Search for File` looks at the real disk only, also in a simulation. Each one a test run meets is listed in Studio's Messages as simulated or skipped.
+The actions that count as changing the machine are those of the Files, System, and Uninstall groups, with `Download File` and `Post to HTTP Server`. Two actions of the Files group read as well as write, and only their writing counts: `Read/Update Text File` and `Read/Write Binary File`. `Search for File` looks at the real disk only, also in a simulation. Each one a test run meets is listed in Studio's Messages as simulated or skipped.
 
-A simulation has two limits. It does not start programs: `Execute Program` is listed as not simulated, and its exit code variable is not set. `Require Administrator` is passed over in the same way. And it cannot hide something real: a real file that the script deletes or renames is left where it is, so a later line still finds it.
+A simulation has two limits. It does not start programs: `Execute Program` is listed as not simulated, and its exit code variable is not set. `Require Administrator` and `Post to HTTP Server` are passed over in the same way. And it cannot hide something real: a real file that the script deletes or renames is left where it is, so a later line still finds it.
 
 ### Stepping through a run
 
@@ -424,4 +490,8 @@ Compile writes the script that Setup runs. It differs from the source script in 
 
 - Field names are readable words, and options are separate fields.
 - `Create Shortcut` replaces `Add ProgMan Icons`.
-- 16-bit, Windows 9x, and floppy-disk actions are not carried over.
+- `Delete Directory` is an action of its own. In Wise, removing a directory is an option of `Delete File(s)`; the owner wanted deleting a whole directory to be something a script says in so many words.
+- `Set Control Attributes`, `Set Control Text`, and `Set Current Control` are not actions. In Wise they run in the event scripts of a dialog, which dialogs here do not have. Their work is done by properties of the controls: `Show When` and `Enable When` follow what the user does while the dialog is open, a text with `%NAME%` in it follows too, and `Initial Focus` says where the cursor starts. See [dialogs-design.md](dialogs-design.md).
+- `Radio Button Dialog`, `Select Components`, and `Get Name/Serial Number` are dialogs an author builds with `Custom Dialog`. `Reboot System` is the variable `RESTART`, and `Win32 System Directory` is the variable `SYS`.
+- `Download File` is added to Wise's two internet actions.
+- 16-bit, Windows 9x, and floppy-disk actions are not carried over, nor are the actions for BDE, ODBC, DirectX, Windows CE, WiseUpdate, billboards, multimedia, and Windows Installer.

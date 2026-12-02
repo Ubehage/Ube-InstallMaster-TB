@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `D-04`**, the rest of it: pictures in dialogs. Templates are done.
+**Next task: `H-01`**, the manual. The G tasks, which closed the gaps found on 2026-12-02 by comparing the catalog with the Wise inventory, are done. A test on Windows 10 and the checks listed as not verified in the handoff log also remain.
 
 | Task | Status |
 | --- | --- |
@@ -29,6 +29,17 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | P-01 · Large payloads | Done |
 | P-02 · Include Script and compiler variables | Done |
 | P-03 · Command-line variables, clean-VM verification, signing | Done; signing dropped by the owner |
+| G-01 · Delete Directory | Done |
+| G-02 · Registry data types: Multi-String, Binary, QWORD | Done |
+| G-03 · Edit INI File: delete a key or a section | Done |
+| G-04 · Replace rules by file date | Done |
+| G-05 · Create Shortcut: window state and hotkey | Done |
+| G-06 · Uninstall takes a directory out of PATH again | Done |
+| G-07 · Read/Write Binary File | Done |
+| G-08 · Changing a dialog while it is open | Done |
+| G-09 · Internet actions: check a connection, post, download | Done |
+| H-01 · The manual: HTML help shipped with the program | Open |
+| W-10 · Test on Windows 10 | Open; the owner's |
 
 ## How to build and test
 
@@ -125,6 +136,30 @@ Each packed file is one resource compressed in memory, and resources are added w
 ### P-03 · Command line, clean machine, signing
 
 Setting variables from Setup's command line. Verifying an installer on a clean Windows VM under a standard user account. Authenticode signing after packaging.
+
+### G-01 to G-09 · Gaps against Wise (owner, 2026-12-02)
+
+The owner's rule for feature-completeness: "Keep any feature that is useful today, and ditch deprecated legacy-features." All 85 Wise actions were compared with the catalog; the owner wants every gap below closed. Each one needs its catalog entry or field, its handler, its section in `docs/script-format.md`, and a test script. An action with more than one outcome offers a result variable, and a new field that can hold a variable is covered by `UppercaseVariableNames`.
+
+- **G-01 · Delete Directory.** An action of its own, apart from `Delete File(s)` (the owner's decision). Removes a directory with everything in it, or only when it is empty. It must refuse a path that is not full, and a drive's root.
+- **G-02 · Registry data types.** `Edit Registry` writes Multi-String, Binary and QWORD besides the three it has; `Get Registry Key Value` reads them. The install log and uninstall are unaffected by the type.
+- **G-03 · Edit INI File.** An `Operation` field: set a value (as now), delete a key, delete a section.
+- **G-04 · Replace by date.** `Replace` rules that compare the existing file's date with the new file's, for `Install File(s)` and `Copy Local File(s)`. Listed in A-01 and never built.
+- **G-05 · Create Shortcut.** Window state (normal, minimized, maximized) and a hotkey.
+- **G-06 · PATH on uninstall.** `Add Directory to Path` records what it added in the install log, and uninstall takes it out again.
+- **G-07 · Read/Write Binary File.** Read bytes at an offset into a variable, or write a variable's value there.
+- **G-08 · Changing a dialog while it is open.** Wise has `Set Control Attributes`, `Set Control Text` and `Set Current Control`, run by the dialog's own event scripts. Dialogs here have no scripts, and `Show When` already covers showing and hiding. Design it in `docs/dialogs-design.md` first: enabling and disabling, changing a text, and the control that starts with the focus.
+- **G-09 · Internet actions.** `Check HTTP Connection` and `Post to HTTP Server` from Wise, and a download action, which Wise did not have and installers use today to fetch prerequisites. Tests must not depend on the internet: serve from the local machine.
+
+**Done when** each has a passing test script and all suites pass.
+
+### H-01 · The manual (owner, 2026-12-02)
+
+HTML pages in a `help` folder shipped with the program, opened from Studio with F1 and a Help button; F1 in an action's properties dialog opens that action's entry. The owner's words: "The help must be very helpful and informative, yet at the same time acknowledge that users are not noobs." So it assumes the reader knows Windows, the registry and what an installer does; it explains what is particular to InstallMaster, why something behaves as it does, and where the traps are.
+
+Contents: how an installer script works; task chapters (files, registry, dialogs and wizards, uninstall, administrator rights, test runs and stepping, compiler variables and settings); a reference of every action with each field and a real script example. `tools\build.ps1` copies `help\` beside the built Studio and `tools\release.ps1` to `dist\`, as for `templates\`. Written after the G tasks.
+
+**Done when** every action in the catalog has an entry (checked by a script, so the manual cannot fall behind the catalog), and F1 opens the right page from Studio.
 
 ## Handoff log
 
@@ -394,8 +429,26 @@ Verified: the same silent uninstall now takes 5.1 s, removes its own file and th
 
 Verified: 10,000 files of ten bytes now build in 7 s and install in about 5.5 s after the program has started, the same with the window as silently, and all 10,000 arrive; a 2 GB file with 3,000 small ones installs in about 3.5 s after the start. Pictures taken of the window during both show the bar part-way, moving inside the large file and through the small ones. All suites pass. Not verified: how the bar looks to the eye on a slow disk, and Copy Local File(s) with a very large file on screen.
 
-Where the owner's input is needed before going on:
+**2026-12-02 · The gaps against Wise, G-01 to G-09.** The owner asked what was left; all tasks were done, so the catalog was compared with all 85 Wise actions. The owner's rule: "Keep any feature that is useful today, and ditch deprecated legacy-features", and every gap found was to be closed, with deleting a directory as "its own instruction, seperate from deleting a file". Two stale lines in this plan (a next task long done, and a "Next: S-03" at the end of the log) were corrected; both dated from after the restart, not from Codex. The owner's standing word on Codex: "Do not trust anything made by Codex."
 
-- *The decisions listed above* under S-02, A-01 and A-03.
+- *G-01, Delete Directory* (`ActionsFiles`): with everything in it, or only when empty; result `Deleted`, `Not Empty` or `Missing`. Refuses a path that is not full, a pattern, and the root of a drive or share.
+- *G-02, registry types* (`RegistryAccess`): Multi-String (one string per line, `%CRLF%` in a script line), QWORD and Binary (hex, through the new `HexText`), written and read. A DWORD is now read and written without a sign: 4294967295 used to overflow.
+- *G-03, Edit INI File*: `Operation` (Set Value, Delete Key, Delete Section). It also refuses a file name that is not a full path, which Windows would have looked for in its own directory.
+- *G-04, Replace by date*: `If Existing Date Is Older`, `If Existing Date Is Newer`, `If Date Differs`. For the rules to mean anything, an installed file now keeps the date it had on the author's machine: the payload's list of files carries each file's time (24 bytes an entry, signature `UbeSetupPayload2`), read and set through `BinaryFile.LastWriteTime`. An installer and its Setup stub always come from the same build, so the changed format needs no reader for the old one.
+- *G-05, Create Shortcut*: `Window` and `Hotkey`.
+- *G-06, PATH on uninstall*: a `Path` record in the install log, undone by `ActionsSystem.RemoveDirectoryFromPath`.
+- *G-07, Read/Write Binary File* (`ActionsBinary`): bytes at an offset, as hex or as text in ANSI, UTF-8 or UTF-16. Not marked as changing the computer, because reading is harmless; the handler leaves the writing out of a walk-through, as Read/Update Text File does.
+- *G-08, a dialog that changes while it is open.* My design, since Wise's three control actions need a dialog's event scripts, which dialogs here do not have: `Show When` is now kept up to date while the dialog is open, `Enable When` is new, every `%NAME%` in a Label or caption follows the inputs, and `Initial Focus` names the control that starts with the cursor. Conditions see the script's variables with the dialog's inputs laid over them (`DialogControls.DialogVariables`; `DialogForm.ApplyConditions`). Nothing is stored before a button is pressed. Conditions are expressions, so `UppercaseVariableNames` now treats `Show When` and `Enable When` as such; before, a bare name in `Show When` was not put in capitals. See `docs/dialogs-design.md`.
+- *G-09, internet* (`HttpRequest` on WinHTTP, `ActionsInternet`): Check HTTP Connection, Post to HTTP Server, and Download File, which Wise did not have. All three give the server's answer as its number, 0 when it could not be reached. Post and Download stop the script when they fail and no variable takes the answer. A test run posts nothing; a simulation downloads into the sandbox.
 
-Next: S-03, after those answers.
+Verified: all three programs build with 0 errors and 0 warnings. `tools\test.ps1` 39 of 39, with six new scripts (`directories`, `directories-root`, `registry-types`, `gaps-check`, `dialog-conditions`, `dialog-capitals`); `tools\test-replace.ps1` 34 of 34 with the date rules; the new `tools\test-gaps.ps1` 13 of 13, from a packaged Setup.exe (a file keeps its date, the date rule from the package, the shortcut's window state and hotkey read back, and the PATH of the user changed for real and put back by uninstall; the script saves the PATH first and restores it if anything fails); the new `tools\test-internet.ps1` 14 of 14, against a web server the script starts on this machine, so nothing leaves the computer. The other suites pass unchanged: package 33, uninstall 104, modes 14, restart 16, file edits 23, registration 10. `tools\release.ps1` runs the two new suites.
+
+The dialog was also driven in a real window, from a packaged `tests\manual\6-dialog-conditions.uis`, with its states read back and pictures taken: the cursor starts in the box marked Initial Focus; Next and a label are grey and the directory box hidden as it opens; choosing Custom shows the box and its Browse button, still grey; accepting the terms enables Next and Browse and draws a Group Box whose caption carries the typed name; going back to Typical hides them again, and the hidden box stores nothing. The first run of that window took keystrokes meant for the owner's own work, because it opens with the cursor in a text box.
+
+Not verified: the hotkey of a shortcut actually starting the program; Delete Directory on a directory with a file in use; `Enable When` and `Show When` on a wizard page after Back; the internet actions through a proxy, over HTTPS with a real certificate, and with a download of several gigabytes; Download File's progress bar on screen. `tests\manual\6-dialog-conditions.uis` is there for the owner to try the dialog by hand.
+
+My own choices, open to change: Multi-String data is one string per line; Read/Write Binary File defaults to hex; a silent installation presses a default button even when `Enable When` has greyed it out, which passes a licence page without the box ticked; Download File has no check of the file against a hash.
+
+The README is not updated yet: its list of actions and its change log entry go with the next version, as the release rule says.
+
+Next: H-01, the manual.

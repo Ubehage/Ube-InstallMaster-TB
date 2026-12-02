@@ -40,9 +40,12 @@ Module ActionCatalog
     ' after it was installed. Keep leaves it always.
     Public Const UninstallRules As String = "Remove|Keep If Changed|Keep"
     ' When an existing file is replaced. The version rules compare the
-    ' version numbers of the existing and the new file; the size rules
-    ' compare the existing file's size with the Size field.
-    Public Const ReplaceRules As String = "Always|Never|If Existing Is Older|If Existing Is Newer|If Version Differs|If Existing Is Smaller Than|If Existing Is Larger Than|If Existing Size Equals"
+    ' version numbers of the existing and the new file; the date rules
+    ' compare the times the two were last changed; the size rules compare
+    ' the existing file's size with the Size field.
+    Public Const ReplaceRules As String = "Always|Never|If Existing Is Older|If Existing Is Newer|If Version Differs|If Existing Date Is Older|If Existing Date Is Newer|If Date Differs|If Existing Is Smaller Than|If Existing Is Larger Than|If Existing Size Equals"
+    Public Const RegistryTypes As String = "String|Expandable String|Multi-String|DWORD|QWORD|Binary"
+    Public Const BinaryFormats As String = "Hex|Text (ANSI)|Text (UTF-8)|Text (UTF-16)"
     Public Const RegistryRoots As String = "HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKEY_CLASSES_ROOT|HKEY_USERS"
 
     Private mActions As Collection
@@ -94,6 +97,7 @@ Module ActionCatalog
 
         Dim text As String = definition.Summary
         If StrComp(item.Action, "Set Variable", vbTextCompare) = 0 Then text = SetVariableSummary(item)
+        If StrComp(item.Action, "Edit INI File", vbTextCompare) = 0 Then text = EditIniSummary(item)
         ' A condition on an expression has no variable to name.
         If StrComp(ItemValue(item, "Comparison"), ExpressionTrue, vbTextCompare) = 0 Then
             text = Replace(text, "{Variable} {Comparison} ""{Value}""", "{Value}")
@@ -132,6 +136,15 @@ Module ActionCatalog
         Return "Set Variable {Variable} to {Value}"
     End Function
 
+    ' Edit INI File reads differently when it deletes.
+    Private Function EditIniSummary(ByVal item As ScriptItem) As String
+        Select Case LCase$(ItemValue(item, "Operation"))
+            Case "delete key": Return "Edit INI File {File}: delete [{Section}] {Key}"
+            Case "delete section": Return "Edit INI File {File}: delete section [{Section}]"
+        End Select
+        Return "Edit INI File {File} [{Section}] {Key}={Value}"
+    End Function
+
     Private Sub BuildCatalog()
         Set mActions = New Collection
         DefineFlowActions
@@ -139,6 +152,7 @@ Module ActionCatalog
         DefineFileActions
         DefineSystemActions
         DefineRightsActions
+        DefineInternetActions
         DefineUninstallActions
         DefineUserInterfaceActions
         MarkChangingActions
@@ -147,9 +161,11 @@ Module ActionCatalog
     ' Which actions change the computer, for the two kinds of test run.
     Private Sub MarkChangingActions()
         Dim name As Variant
-        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Self-Register OCXs/DLLs", "Register Font", "Create Service", "Start/Stop Service", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator")
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Delete Directory", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Self-Register OCXs/DLLs", "Register Font", "Create Service", "Start/Stop Service", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator", "Post to HTTP Server", "Download File")
             FindAction(CStr(name)).ChangesComputer = True
         Next
+        ' What a post changes is on the server, where no sandbox reaches.
+        FindAction("Post to HTTP Server").OutsideSandbox = True
         ' A started program does what it likes, and the rights of this
         ' process cannot be changed, so a simulation leaves these out.
         FindAction("Execute Program").OutsideSandbox = True
@@ -359,14 +375,22 @@ Module ActionCatalog
         Set action = Define("Delete File(s)", Category, "Delete File(s) {Path}", "Deletes a file, or every file matching a wildcard.")
         action.AddField "Path", "File", fkPath, , , True
 
+        Set action = Define("Delete Directory", Category, "Delete Directory {Path}", "Deletes a directory with everything in it, or only when it is empty. The result is Deleted, Not Empty or Missing. A drive's root is refused.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Path", "Directory", fkPath, , , True
+        action.AddField "Only If Empty", "Only when it is empty", fkFlag
+        action.AddField "Variable", "Variable for the result", fkVariable
+
         Set action = Define("Rename File/Directory", Category, "Rename {Path} to {New Name}", "Renames a file or directory in place.")
         action.AddField "Path", "Existing path", fkPath, , , True
         action.AddField "New Name", "New name", fkText, , , True
 
-        Set action = Define("Edit INI File", Category, "Edit INI File {File} [{Section}] {Key}={Value}", "Writes one value to an INI file.")
+        Set action = Define("Edit INI File", Category, "Edit INI File {File} [{Section}] {Key}={Value}", "Writes one value to an INI file, or deletes a key or a whole section.")
+        action.AddField "Operation", "Operation", fkChoice, "Set Value", "Set Value|Delete Key|Delete Section"
         action.AddField "File", "INI file", fkPath, , , True
         action.AddField "Section", "Section", fkText, , , True
-        action.AddField "Key", "Key", fkText, , , True
+        ' Needed except to delete a section; ScriptCompiler checks that.
+        action.AddField "Key", "Key", fkText
         action.AddField "Value", "Value", fkText
 
         Set action = Define("Set File Attributes", Category, "Set File Attributes of {Path}", "Gives files exactly the attributes ticked here; the ones not ticked are cleared. The file name may contain * and ?.")
@@ -394,6 +418,17 @@ Module ActionCatalog
         action.AddField "File", "Text file", fkPath, , , True
         action.AddField "Variable", "Variable for the line", fkVariable, , , True
         action.AddField "Operation", "Operation", fkChoice, "Read Lines", "Read Lines|Update Lines"
+
+        Set action = Define("Read/Write Binary File", Category, "{Operation} Binary File {File} at {Offset}", "Reads bytes of a file into a variable, or writes bytes over the ones at that place. The bytes are given as hex, such as 4D 5A, or as text in one of three encodings.")
+        action.ResultNote = "into {Variable}"
+        action.AddField "File", "File", fkPath, , , True
+        action.AddField "Operation", "Operation", fkChoice, "Read", "Read|Write"
+        action.AddField "Offset", "Offset in bytes from the start", fkText, "0"
+        action.AddField "Format", "The bytes are", fkChoice, "Hex", BinaryFormats
+        action.AddField "Length", "Read: most bytes to read (0 for all)", fkText, "0"
+        action.AddField "Variable", "Read: variable for the bytes", fkVariable
+        action.AddField "Data", "Write: the bytes to write", fkText
+        action.AddField "Null Terminated", "Text ends at a null byte", fkFlag
     End Sub
 
     Private Sub DefineSystemActions()
@@ -406,7 +441,7 @@ Module ActionCatalog
         action.AddField "Key", "Key", fkText, , , True
         action.AddField "Value Name", "Value name", fkText
         action.AddField "Data", "Data", fkText
-        action.AddField "Type", "Data type", fkChoice, "String", "String|Expandable String|DWORD"
+        action.AddField "Type", "Data type", fkChoice, "String", RegistryTypes
 
         Set action = Define("Create Shortcut", Category, "Create Shortcut {Shortcut} to {Target}", "Creates a shortcut (.lnk) file.")
         action.AddField "Shortcut", "Shortcut file (.lnk)", fkPath, , , True
@@ -416,6 +451,8 @@ Module ActionCatalog
         action.AddField "Description", "Description", fkText
         action.AddField "Icon", "Icon file", fkPath
         action.AddField "Icon Index", "Icon index", fkText, "0"
+        action.AddField "Window", "Window", fkChoice, "Normal", "Normal|Minimized|Maximized"
+        action.AddField "Hotkey", "Hotkey, such as Ctrl+Alt+E", fkText
 
         Set action = Define("Execute Program", Category, "Execute Program {Path} {Command Line}", "Runs a program or opens a document.")
         action.AddField "Path", "Program or document", fkPath, , , True
@@ -466,7 +503,7 @@ Module ActionCatalog
         action.AddField "Name", "Service name", fkText, , , True
         action.AddField "Variable", "Variable for the state", fkVariable, , , True
 
-        Set action = Define("Add Directory to Path", Category, "Add Directory to Path: {Directory}", "Adds a directory to the PATH environment variable, unless it is there already. The result is Added or Already There. Uninstall does not take it out again.")
+        Set action = Define("Add Directory to Path", Category, "Add Directory to Path: {Directory}", "Adds a directory to the PATH environment variable, unless it is there already. The result is Added or Already There. Uninstall takes out a directory this action added.")
         action.ResultNote = "result into {Variable}"
         action.AddField "Directory", "Directory", fkPath, , , True
         action.AddField "Position", "Where in the PATH", fkChoice, "At The End", "At The End|At The Start"
@@ -474,8 +511,40 @@ Module ActionCatalog
         action.AddField "Variable", "Variable for the result", fkVariable
     End Sub
 
+    ' The three internet actions give the server's answer as its number:
+    ' 200 for success, another number when the server refused, 0 when it
+    ' could not be reached.
+    Private Sub DefineInternetActions()
+        Const Category As String = "Internet"
+        Const AnswerNote As String = " The result is the server's answer as a number: 200 when all is well, 0 when the server could not be reached."
+        Dim action As ActionDef
+
+        Set action = Define("Check HTTP Connection", Category, "Check HTTP Connection {URL} into {Variable}", "Asks a web server for an address, to find out whether it can be reached." & AnswerNote)
+        action.AddField "URL", "Web address (http:// or https://)", fkText, , , True
+        action.AddField "Variable", "Variable for the answer", fkVariable, , , True
+        action.AddField "Timeout", "Seconds to wait", fkText, "15"
+
+        Set action = Define("Post to HTTP Server", Category, "Post to HTTP Server {URL}", "Sends text to a web server and can keep what it sends back." & AnswerNote & " Without a variable for it, a post that does not succeed stops the script.")
+        action.ResultNote = "answer into {Variable}"
+        action.AddField "URL", "Web address (http:// or https://)", fkText, , , True
+        action.AddField "Data", "Text to send", fkMultiLine
+        action.AddField "Content Type", "Kind of text", fkText, "application/x-www-form-urlencoded"
+        action.AddField "Variable", "Variable for the answer", fkVariable
+        action.AddField "Response Variable", "Variable for the text sent back", fkVariable
+        action.AddField "Timeout", "Seconds to wait", fkText, "30"
+
+        Set action = Define("Download File", Category, "Download File {URL} to {Destination}", "Downloads a file from a web server. The destination names the file." & AnswerNote & " Without a variable for it, a download that does not succeed stops the script.")
+        action.ResultNote = "answer into {Variable}"
+        action.AddField "URL", "Web address (http:// or https://)", fkText, , , True
+        action.AddField "Destination", "File to write", fkPath, , , True
+        action.AddField "Variable", "Variable for the answer", fkVariable
+        action.AddField "On Uninstall", "When uninstalling", fkChoice, "Remove", UninstallRules
+        action.AddField "Progress Bar", "Progress bar", fkChoice, "Default", "Default|Off"
+        action.AddField "Timeout", "Seconds to wait for the server", fkText, "30"
+    End Sub
+
     Private Sub DefineRightsActions()
-        Define "Require Administrator", "System", "Require Administrator", "Makes the installer ask for administrator rights when it starts. Compile adds this by itself when the script writes to Program Files, the Windows directories or the machine-wide registry; use this action when it cannot tell, such as a destination the user types in."
+        Define "Require Administrator", "System", "Require Administrator", "Stops the script with a message when it runs without administrator rights. An installer asks for the rights when it starts, unless Settings turns that off; this action is for a script with that turned off which must still refuse to go on without them."
     End Sub
 
     Private Sub DefineUninstallActions()

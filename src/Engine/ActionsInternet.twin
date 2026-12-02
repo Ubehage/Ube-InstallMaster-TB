@@ -1,0 +1,125 @@
+Module ActionsInternet
+    ' Handlers for the internet actions: Check HTTP Connection, Post to
+    ' HTTP Server and Download File. HttpRequest does the talking.
+    '
+    ' Each stores the server's answer as its number in a variable: 200
+    ' when all is well, another number when the server refused, and 0 when
+    ' it could not be reached at all. A script that gives no variable for
+    ' it says that it cannot go on without the internet: Post and Download
+    ' then stop the script when they do not succeed.
+
+    Private Const BlockBytes As Long = 65536
+    Private Const MostResponseBytes As Long = 1048576
+
+    Public Sub DoCheckHttpConnection(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim request As New HttpRequest
+        Dim noBody() As Byte
+        ReDim noBody(0 To 0)
+        request.Send "GET", runner.Arg(item, "URL"), noBody, 0, "", SecondsOf(runner, item)
+        runner.Variables.SetValue runner.VariableName(item, "Variable"), CStr(request.Status)
+    End Sub
+
+    Public Sub DoPostToHttpServer(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim url As String = runner.Arg(item, "URL")
+        Dim byteCount As Long
+        Dim body() As Byte
+        body = TextToUtf8(runner.ArgLines(item, "Data"), byteCount)
+
+        Dim request As New HttpRequest
+        Dim response As String
+        If request.Send("POST", url, body, byteCount, runner.Arg(item, "Content Type"), SecondsOf(runner, item)) Then
+            response = request.ReadText(MostResponseBytes)
+        End If
+        StoreOutcome runner, item, request, url
+        Dim responseVariable As String = runner.VariableName(item, "Response Variable")
+        If Len(responseVariable) > 0 Then runner.Variables.SetValue responseVariable, response
+    End Sub
+
+    ' Downloads to a file beside the destination first, so that a download
+    ' that fails half way leaves what was there as it was.
+    Public Sub DoDownloadFile(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim url As String = runner.Arg(item, "URL")
+        Dim destination As String = runner.Arg(item, "Destination")
+        If Not IsAbsolutePath(destination) Then Err.Raise vbObjectError + 1132, item.Action, "The destination '" & destination & "' is not a full path."
+
+        Dim request As New HttpRequest
+        Dim noBody() As Byte
+        ReDim noBody(0 To 0)
+        Dim reached As Boolean = request.Send("GET", url, noBody, 0, "", SecondsOf(runner, item))
+        If Not reached Or request.Status < 200 Or request.Status > 299 Then
+            StoreOutcome runner, item, request, url
+            Exit Sub
+        End If
+
+        MakeDirectory runner, ParentPath(destination)
+        Dim disk As String = DiskPath(destination)
+        Dim partial As String = disk & ".download"
+        Dim size As Double = request.ContentLength()
+        If size < 0 Then size = 0
+
+        Dim progress As New FileProgress
+        Dim shown As Boolean = runner.ProgressBar And StrComp(ItemValue(item, "Progress Bar"), "Off", vbTextCompare) <> 0
+        If shown Then progress.Begin runner.Host, size + ProgressAmountPerFile Else progress.Begin Nothing, size + ProgressAmountPerFile
+        progress.StartFile destination, size
+
+        Dim target As New BinaryFile
+        target.Create partial
+        On Error GoTo Failed
+        Dim buffer() As Byte
+        ReDim buffer(0 To BlockBytes - 1)
+        Dim count As Long
+        Dim total As Double
+        Do
+            count = request.ReadTo(VarPtr(buffer(0)), BlockBytes)
+            If count = 0 Then Exit Do
+            target.WriteFrom VarPtr(buffer(0)), count
+            total = total + count
+            progress.SetFilePosition total
+        Loop
+        target.CloseFile
+        On Error GoTo 0
+        ' A server that said how long the file is must have sent all of it.
+        If size > 0 And total <> size Then
+            Kill partial
+            Err.Raise vbObjectError + 1132, item.Action, "The download of '" & url & "' ended early: " & NumberToText(total) & " of " & NumberToText(size) & " bytes arrived."
+        End If
+
+        If FileExists(disk) Then
+            SetAttr disk, vbNormal
+            Kill disk
+        End If
+        Name partial As disk
+        progress.FinishFile
+        progress.Finish
+        runner.Log.RecordFile destination, ItemValue(item, "On Uninstall")
+        StoreOutcome runner, item, request, url
+        Exit Sub
+
+    Failed:
+        Dim message As String = Err.Description
+        target.CloseFile
+        On Error Resume Next
+        Kill partial
+        On Error GoTo 0
+        Err.Raise vbObjectError + 1132, item.Action, message
+    End Sub
+
+    ' Stores the server's answer in the action's variable. Without a
+    ' variable, anything but success stops the script.
+    Private Sub StoreOutcome(ByVal runner As ScriptRunner, ByVal item As ScriptItem, ByVal request As HttpRequest, ByVal url As String)
+        Dim variableName As String = runner.VariableName(item, "Variable")
+        If Len(variableName) > 0 Then
+            runner.Variables.SetValue variableName, CStr(request.Status)
+            Exit Sub
+        End If
+        If request.Status = 0 Then Err.Raise vbObjectError + 1133, item.Action, "'" & url & "' could not be reached: " & request.Failure & "."
+        If request.Status < 200 Or request.Status > 299 Then Err.Raise vbObjectError + 1133, item.Action, "The server refused '" & url & "' with the answer " & request.Status & "."
+    End Sub
+
+    Private Function SecondsOf(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Long
+        Dim seconds As Double = ToNumber(runner.Arg(item, "Timeout"))
+        If seconds < 1 Then seconds = 1
+        If seconds > 3600 Then seconds = 3600
+        Return CLng(seconds)
+    End Function
+End Module

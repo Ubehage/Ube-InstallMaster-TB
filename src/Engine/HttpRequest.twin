@@ -1,0 +1,186 @@
+Class HttpRequest
+    ' One request to a web server, over HTTP or HTTPS, made with WinHTTP,
+    ' which is part of Windows. Redirections are followed, and the proxy
+    ' Windows is set up to use is used.
+    '
+    ' Send makes the request and waits for the server's answer. After
+    ' that Status holds the answer's number, such as 200, and the body can
+    ' be read. When the server could not be reached at all, Status is 0
+    ' and Failure says why. The request is closed when the object is let go.
+
+    Private Declare PtrSafe Function WinHttpOpen Lib "winhttp" (ByVal userAgent As LongPtr, ByVal accessType As Long, ByVal proxyName As LongPtr, ByVal proxyBypass As LongPtr, ByVal flags As Long) As LongPtr
+    Private Declare PtrSafe Function WinHttpConnect Lib "winhttp" (ByVal session As LongPtr, ByVal serverName As LongPtr, ByVal serverPort As Long, ByVal reserved As Long) As LongPtr
+    Private Declare PtrSafe Function WinHttpOpenRequest Lib "winhttp" (ByVal connection As LongPtr, ByVal verb As LongPtr, ByVal objectName As LongPtr, ByVal version As LongPtr, ByVal referrer As LongPtr, ByVal acceptTypes As LongPtr, ByVal flags As Long) As LongPtr
+    Private Declare PtrSafe Function WinHttpSetTimeouts Lib "winhttp" (ByVal handle As LongPtr, ByVal resolveTimeout As Long, ByVal connectTimeout As Long, ByVal sendTimeout As Long, ByVal receiveTimeout As Long) As Long
+    Private Declare PtrSafe Function WinHttpSendRequest Lib "winhttp" (ByVal request As LongPtr, ByVal headers As LongPtr, ByVal headersLength As Long, ByVal body As LongPtr, ByVal bodyLength As Long, ByVal totalLength As Long, ByVal context As LongPtr) As Long
+    Private Declare PtrSafe Function WinHttpReceiveResponse Lib "winhttp" (ByVal request As LongPtr, ByVal reserved As LongPtr) As Long
+    Private Declare PtrSafe Function WinHttpQueryHeaders Lib "winhttp" (ByVal request As LongPtr, ByVal infoLevel As Long, ByVal name As LongPtr, ByVal buffer As LongPtr, ByRef bufferBytes As Long, ByVal index As LongPtr) As Long
+    Private Declare PtrSafe Function WinHttpReadData Lib "winhttp" (ByVal request As LongPtr, ByVal buffer As LongPtr, ByVal bytesToRead As Long, ByRef bytesRead As Long) As Long
+    Private Declare PtrSafe Function WinHttpCloseHandle Lib "winhttp" (ByVal handle As LongPtr) As Long
+
+    Private Const AutomaticProxy As Long = 4
+    Private Const SecureRequest As Long = &H800000
+    Private Const QueryStatusCode As Long = 19
+    Private Const QueryContentLength As Long = 5
+    Private Const QueryAsNumber As Long = &H20000000
+    Private Const AgentName As String = "Ube InstallMaster Setup"
+
+    Public Status As Long
+    Public Failure As String
+
+    Private mSession As LongPtr
+    Private mConnection As LongPtr
+    Private mRequest As LongPtr
+
+    Private Sub Class_Terminate()
+        CloseRequest
+    End Sub
+
+    Public Sub CloseRequest()
+        If mRequest <> 0 Then WinHttpCloseHandle mRequest
+        If mConnection <> 0 Then WinHttpCloseHandle mConnection
+        If mSession <> 0 Then WinHttpCloseHandle mSession
+        mRequest = 0
+        mConnection = 0
+        mSession = 0
+    End Sub
+
+    ' Makes the request. method is GET or POST. The first bodyBytes bytes
+    ' of body are sent with a POST, described by contentType. Returns True
+    ' when the server answered, whatever its answer; False when it could
+    ' not be reached within the time. An address that is not one is an error.
+    Public Function Send(ByVal method As String, ByVal url As String, ByRef body() As Byte, ByVal bodyBytes As Long, ByVal contentType As String, ByVal timeoutSeconds As Long) As Boolean
+        Dim secure As Boolean
+        Dim host As String
+        Dim port As Long
+        Dim path As String
+        ReadAddress url, secure, host, port, path
+
+        CloseRequest
+        Status = 0
+        Failure = ""
+        If timeoutSeconds < 1 Then timeoutSeconds = 1
+        Dim milliseconds As Long = timeoutSeconds * 1000
+
+        mSession = WinHttpOpen(StrPtr(AgentName), AutomaticProxy, 0, 0, 0)
+        If mSession = 0 Then Return Unreached()
+        WinHttpSetTimeouts mSession, milliseconds, milliseconds, milliseconds, milliseconds
+        mConnection = WinHttpConnect(mSession, StrPtr(host), port, 0)
+        If mConnection = 0 Then Return Unreached()
+        mRequest = WinHttpOpenRequest(mConnection, StrPtr(method), StrPtr(path), 0, 0, 0, IIf(secure, SecureRequest, 0))
+        If mRequest = 0 Then Return Unreached()
+
+        Dim headers As String
+        Dim bodyAddress As LongPtr
+        If bodyBytes > 0 Then
+            bodyAddress = VarPtr(body(0))
+            If Len(contentType) > 0 Then headers = "Content-Type: " & contentType & vbCrLf
+        End If
+        Dim sent As Long
+        If Len(headers) > 0 Then
+            sent = WinHttpSendRequest(mRequest, StrPtr(headers), Len(headers), bodyAddress, bodyBytes, bodyBytes, 0)
+        Else
+            sent = WinHttpSendRequest(mRequest, 0, 0, bodyAddress, bodyBytes, bodyBytes, 0)
+        End If
+        If sent = 0 Then Return Unreached()
+        If WinHttpReceiveResponse(mRequest, 0) = 0 Then Return Unreached()
+
+        Dim code As Long
+        Dim size As Long = 4
+        If WinHttpQueryHeaders(mRequest, QueryStatusCode Or QueryAsNumber, 0, VarPtr(code), size, 0) = 0 Then Return Unreached()
+        Status = code
+        Return True
+    End Function
+
+    ' The length of the body as the server gave it, or -1 when it gave none.
+    Public Function ContentLength() As Double
+        Dim text As String = String$(32, vbNullChar)
+        Dim size As Long = LenB(text)
+        If WinHttpQueryHeaders(mRequest, QueryContentLength, 0, StrPtr(text), size, 0) = 0 Then Return -1
+        Return Val(Left$(text, size \ 2))
+    End Function
+
+    ' Reads up to byteCount bytes of the body to an address. Returns how
+    ' many were read: 0 at the end of the body.
+    Public Function ReadTo(ByVal address As LongPtr, ByVal byteCount As Long) As Long
+        Dim done As Long
+        If WinHttpReadData(mRequest, address, byteCount, done) = 0 Then
+            Err.Raise vbObjectError + 1130, "Internet", "The connection was lost while reading (" & WhyNot(Err.LastDllError) & ")."
+        End If
+        Return done
+    End Function
+
+    ' The body as text, read as UTF-8, up to mostBytes bytes of it.
+    Public Function ReadText(ByVal mostBytes As Long) As String
+        Dim bytes() As Byte
+        ReDim bytes(0 To mostBytes)
+        Dim total As Long
+        Dim count As Long
+        Do While total < mostBytes
+            count = ReadTo(VarPtr(bytes(total)), mostBytes - total)
+            If count = 0 Then Exit Do
+            total = total + count
+        Loop
+        Return Utf8ToText(bytes, total)
+    End Function
+
+    Private Function Unreached() As Boolean
+        Failure = WhyNot(Err.LastDllError)
+        CloseRequest
+        Return False
+    End Function
+
+    Private Function WhyNot(ByVal code As Long) As String
+        Select Case code
+            Case 12002: Return "the server did not answer in time"
+            Case 12007: Return "the server's name is not known; there may be no internet connection"
+            Case 12029: Return "no connection could be made to the server"
+            Case 12030, 12152: Return "the server ended the connection"
+            Case 12175, 12157: Return "the secure connection could not be set up"
+            Case 12169, 12037, 12038, 12044, 12045: Return "the server's certificate is not valid"
+        End Select
+        Return "Windows error " & code
+    End Function
+
+    ' Takes an address apart: http://host:port/path?query.
+    Private Sub ReadAddress(ByVal url As String, ByRef secure As Boolean, ByRef host As String, ByRef port As Long, ByRef path As String)
+        Dim rest As String = Trim$(url)
+        If LCase$(Left$(rest, 8)) = "https://" Then
+            secure = True
+            port = 443
+            rest = Mid$(rest, 9)
+        ElseIf LCase$(Left$(rest, 7)) = "http://" Then
+            secure = False
+            port = 80
+            rest = Mid$(rest, 8)
+        Else
+            Err.Raise vbObjectError + 1131, "Internet", "'" & url & "' is not a web address. It must begin with http:// or https://."
+        End If
+
+        ' What follows a # is for a browser, not for the server.
+        Dim mark As Long = InStr(rest, "#")
+        If mark > 0 Then rest = Left$(rest, mark - 1)
+        ' The host ends where the path or the query begins.
+        Dim slash As Long = InStr(rest, "/")
+        Dim query As Long = InStr(rest, "?")
+        Dim finish As Long = slash
+        If finish = 0 Or (query > 0 And query < finish) Then finish = query
+        If finish = 0 Then
+            host = rest
+            path = "/"
+        Else
+            host = Left$(rest, finish - 1)
+            path = Mid$(rest, finish)
+            If Left$(path, 1) <> "/" Then path = "/" & path
+        End If
+
+        Dim colon As Long = InStrRev(host, ":")
+        If colon > 0 AndAlso IsNumber(Mid$(host, colon + 1)) Then
+            port = CLng(ToNumber(Mid$(host, colon + 1)))
+            host = Left$(host, colon - 1)
+        End If
+        If Len(host) = 0 Or InStr(host, " ") > 0 Or InStr(host, "@") > 0 Then
+            Err.Raise vbObjectError + 1131, "Internet", "'" & url & "' is not a web address this action can use."
+        End If
+    End Sub
+End Class

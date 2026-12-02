@@ -100,13 +100,19 @@ Module ActionsFiles
                     Exit Sub
                 Case "if existing is smaller than", "if existing is larger than", "if existing size equals"
                     If Not SizeRuleHolds(rule, FileSizeOf(SeenPath(target)), ToNumber(runner.Arg(item, "Size"))) Then Exit Sub
-                Case "if existing is older", "if existing is newer", "if version differs"
-                    ' The new file's version is known only once it is on
-                    ' disk, so it is written beside the target and compared.
+                Case "if existing is older", "if existing is newer", "if version differs", "if existing date is older", "if existing date is newer", "if date differs"
+                    ' The new file's version and date are known only once it
+                    ' is on disk, so it is written beside the target and compared.
                     MakeDirectory runner, ParentPath(target)
                     staged = StagedName(disk)
                     WriteNewFile runner, token, staged, isPacked, progress
-                    If Not VersionRuleHolds(rule, CompareFileVersions(SeenPath(target), staged)) Then
+                    Dim existingAgainstNew As Long
+                    If InStr(rule, "date") > 0 Then
+                        existingAgainstNew = CompareFileDates(SeenPath(target), staged)
+                    Else
+                        existingAgainstNew = CompareFileVersions(SeenPath(target), staged)
+                    End If
+                    If Not OrderRuleHolds(rule, existingAgainstNew) Then
                         Kill staged
                         Exit Sub
                     End If
@@ -180,13 +186,20 @@ Module ActionsFiles
         Return existingSize = size
     End Function
 
-    ' existingAgainstNew is negative when the existing file is the older one.
-    Private Function VersionRuleHolds(ByVal rule As String, ByVal existingAgainstNew As Long) As Boolean
+    ' A version rule or a date rule. existingAgainstNew is negative when
+    ' the existing file is the older one.
+    Private Function OrderRuleHolds(ByVal rule As String, ByVal existingAgainstNew As Long) As Boolean
         Select Case rule
-            Case "if existing is older": Return existingAgainstNew < 0
-            Case "if existing is newer": Return existingAgainstNew > 0
+            Case "if existing is older", "if existing date is older": Return existingAgainstNew < 0
+            Case "if existing is newer", "if existing date is newer": Return existingAgainstNew > 0
         End Select
         Return existingAgainstNew <> 0
+    End Function
+
+    ' Compares the times two files were last changed, to the second:
+    ' negative when the first is the older one, 0 when they are the same.
+    Private Function CompareFileDates(ByVal first As String, ByVal second As String) As Long
+        Return Sgn(DateDiff("s", FileDateTime(second), FileDateTime(first)))
     End Function
 
     Private Function TryDelete(ByVal path As String) As Boolean
@@ -244,6 +257,57 @@ Module ActionsFiles
         Next
     End Sub
 
+    ' Deletes a directory, with what is in it or only when it is empty.
+    ' The result variable receives Deleted, Not Empty or Missing.
+    Public Sub DoDeleteDirectory(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim path As String = WithoutTrailingBackslash(runner.Arg(item, "Path"))
+        RequireFullPath item, path
+        If InStr(path, "*") > 0 Or InStr(path, "?") > 0 Then Err.Raise vbObjectError + 1059, item.Action, "'" & path & "' is a pattern. This action deletes one directory."
+        If IsDriveRoot(path) Then Err.Raise vbObjectError + 1059, item.Action, "'" & path & "' is the root of a drive, which this action does not delete."
+
+        Dim result As String = "Missing"
+        If SeenDirectory(path) Then
+            ' In a simulation only what is in the sandbox can be deleted. A
+            ' directory that is on the real machine alone is left there,
+            ' and the result says what a real run would have done.
+            Dim disk As String = DiskPath(path)
+            Dim realOnly As Boolean = SandboxActive() And Not DirectoryExists(disk)
+            Dim examined As String = disk
+            If realOnly Then examined = path
+            If ItemFlag(item, "Only If Empty") AndAlso Not DirectoryIsEmpty(examined) Then
+                result = "Not Empty"
+            Else
+                If Not realOnly Then RemoveDirectoryTree item, disk
+                result = "Deleted"
+            End If
+        End If
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, result
+    End Sub
+
+    ' "C:\" and "\\server\share" have nothing above them to be deleted from.
+    Private Function IsDriveRoot(ByVal path As String) As Boolean
+        If Left$(path, 2) = "\\" Then Return UBound(Split(Mid$(path, 3), "\")) < 2
+        Return Len(path) <= 3
+    End Function
+
+    Private Function DirectoryIsEmpty(ByVal path As String) As Boolean
+        Dim name As String = Dir$(path & "\*", vbNormal Or vbReadOnly Or vbHidden Or vbSystem Or vbDirectory)
+        Do While Len(name) > 0
+            If name <> "." And name <> ".." Then Return False
+            name = Dir$()
+        Loop
+        Return True
+    End Function
+
+    Private Sub RemoveDirectoryTree(ByVal item As ScriptItem, ByVal path As String)
+        On Error GoTo Stuck
+        CreateObject("Scripting.FileSystemObject").DeleteFolder path, True
+        Exit Sub
+    Stuck:
+        Err.Raise vbObjectError + 1059, item.Action, "Cannot delete '" & path & "'. Something in it is in use, or may not be deleted by this user. What could be deleted is gone."
+    End Sub
+
     ' Gives files exactly the attributes the line names. In a simulation
     ' only what is in the sandbox is changed.
     Public Sub DoSetFileAttributes(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
@@ -287,6 +351,13 @@ Module ActionsFiles
         Dim section As String = runner.Arg(item, "Section")
         Dim key As String = runner.Arg(item, "Key")
         Dim value As String = runner.Arg(item, "Value")
+        Dim operation As String = LCase$(ItemValue(item, "Operation"))
+        ' Windows would look for a file without a path in its own directory.
+        RequireFullPath item, fileName
+        If operation <> "delete section" And Len(key) = 0 Then Err.Raise vbObjectError + 1052, "Edit INI File", "A key is required."
+        ' There is nothing to delete from a file that does not exist.
+        If operation <> "set value" And Not SeenFile(fileName) Then Exit Sub
+
         MakeDirectory runner, ParentPath(fileName)
         ' In a simulation an existing real file is copied to the sandbox
         ' first, so that the edit is made to a copy that has its contents.
@@ -294,10 +365,17 @@ Module ActionsFiles
         If SandboxActive() Then
             If Not FileExists(target) And FileExists(fileName) Then FileCopy fileName, target
         End If
-        If WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(target)) = 0 Then
-            Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
-        End If
-        runner.Log.RecordIniValue fileName, section, key
+
+        ' Windows deletes a key that is given no value, and a section that
+        ' is given no key.
+        Dim written As Long
+        Select Case operation
+            Case "delete key": written = WritePrivateProfileStringW(StrPtr(section), StrPtr(key), 0, StrPtr(target))
+            Case "delete section": written = WritePrivateProfileStringW(StrPtr(section), 0, 0, StrPtr(target))
+            Case Else: written = WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(target))
+        End Select
+        If written = 0 Then Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
+        If operation = "set value" Then runner.Log.RecordIniValue fileName, section, key
     End Sub
 
     ' Creates a directory and any missing parents, and records each one it

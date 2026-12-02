@@ -2,6 +2,7 @@ Module ActionsSystem
     Private Const BroadcastWindow As LongPtr = &HFFFF&
     Private Const SettingChange As Long = &H1A&
     Private Const AbortIfHung As Long = 2
+    Private Const PathValue As String = "Path"
     Private Declare PtrSafe Function SendMessageTimeoutW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal flags As Long, ByVal milliseconds As Long, ByRef answer As LongPtr) As LongPtr
 
     ' Handlers for the registry, shortcut and program actions.
@@ -65,15 +66,11 @@ Module ActionsSystem
     ' the computer, unless it is there already. The result variable
     ' receives Added or Already There.
     Public Sub DoAddDirectoryToPath(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        Const PathValue As String = "Path"
         Dim directory As String = WithoutTrailingBackslash(runner.Arg(item, "Directory"))
         If Len(directory) = 0 Then Err.Raise vbObjectError + 1073, item.Action, "A directory is required."
-        Dim root As String = "HKEY_CURRENT_USER"
-        Dim key As String = "Environment"
-        If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then
-            root = "HKEY_LOCAL_MACHINE"
-            key = "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
-        End If
+        Dim root As String
+        Dim key As String
+        FindPathValue ItemValue(item, "Scope"), root, key
 
         ' The value is read as it is stored: its %NAME% parts must stay.
         Dim current As String
@@ -98,11 +95,49 @@ Module ActionsSystem
             current = current & ";" & directory
         End If
         WriteRegistryValue RegistryRoot(root), RegistryKey(root, key), PathValue, current, "Expandable String"
-        ' Programs that are running learn of the change from this message.
-        If Not SandboxActive() Then
-            Dim answer As LongPtr
-            SendMessageTimeoutW BroadcastWindow, SettingChange, 0, StrPtr("Environment"), AbortIfHung, 2000, answer
+        runner.Log.RecordPath ItemValue(item, "Scope"), directory
+        If Not SandboxActive() Then AnnounceEnvironmentChange
+    End Sub
+
+    ' Takes a directory out of the PATH again, for uninstall. A PATH that
+    ' does not hold it is left as it is.
+    Public Sub RemoveDirectoryFromPath(ByVal scope As String, ByVal directory As String)
+        Dim root As String
+        Dim key As String
+        FindPathValue scope, root, key
+        Dim current As String
+        If Not ReadRegistryValue(root, key, PathValue, current, True) Then Exit Sub
+
+        Dim kept As String
+        Dim found As Boolean
+        Dim part As Variant
+        For Each part In Split(current, ";")
+            If StrComp(WithoutTrailingBackslash(Trim$(CStr(part))), WithoutTrailingBackslash(directory), vbTextCompare) = 0 Then
+                found = True
+            ElseIf Len(CStr(part)) > 0 Then
+                If Len(kept) > 0 Then kept = kept & ";"
+                kept = kept & CStr(part)
+            End If
+        Next
+        If Not found Then Exit Sub
+        WriteRegistryValue root, key, PathValue, kept, "Expandable String"
+        AnnounceEnvironmentChange
+    End Sub
+
+    ' Where the PATH of the user, or of the computer, is kept.
+    Private Sub FindPathValue(ByVal scope As String, ByRef root As String, ByRef key As String)
+        root = "HKEY_CURRENT_USER"
+        key = "Environment"
+        If StrComp(scope, "All Users", vbTextCompare) = 0 Then
+            root = "HKEY_LOCAL_MACHINE"
+            key = "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
         End If
+    End Sub
+
+    ' Programs that are running learn of a changed environment from this message.
+    Private Sub AnnounceEnvironmentChange()
+        Dim answer As LongPtr
+        SendMessageTimeoutW BroadcastWindow, SettingChange, 0, StrPtr("Environment"), AbortIfHung, 2000, answer
     End Sub
 
     Public Sub DoInstallLog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
@@ -180,8 +215,21 @@ Module ActionsSystem
         If Len(workingDirectory) > 0 Then shortcut.WorkingDirectory = workingDirectory
         Dim icon As String = runner.Arg(item, "Icon")
         If Len(icon) > 0 Then shortcut.IconLocation = icon & "," & CLng(ToNumber(runner.Arg(item, "Icon Index")))
+        Select Case LCase$(ItemValue(item, "Window"))
+            Case "minimized": shortcut.WindowStyle = 7
+            Case "maximized": shortcut.WindowStyle = 3
+        End Select
+        Dim hotkey As String = UCase$(Replace(runner.Arg(item, "Hotkey"), " ", ""))
+        If Len(hotkey) > 0 Then
+            On Error GoTo BadHotkey
+            shortcut.Hotkey = hotkey
+            On Error GoTo 0
+        End If
         shortcut.Save
         runner.Log.RecordFile path, "Remove"
+        Exit Sub
+    BadHotkey:
+        Err.Raise vbObjectError + 1076, "Create Shortcut", "'" & runner.Arg(item, "Hotkey") & "' is not a hotkey. Write the keys with + between them, such as Ctrl+Alt+E or Ctrl+Shift+F5."
     End Sub
 
     Public Sub DoExecuteProgram(ByVal runner As ScriptRunner, ByVal item As ScriptItem)

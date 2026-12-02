@@ -130,6 +130,7 @@ Class ScriptCompiler
                 CheckReplaceRule line, item, definition
                 CheckDllCall line, item
                 CheckConfigurationValue line, item
+                CheckOperationFields line, item
                 PackPicture line, item, scriptFolder
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 And Not WithoutSourceFiles Then PackSource line, item, scriptFolder
             End If
@@ -220,10 +221,12 @@ Class ScriptCompiler
                 why = "changes a Windows service"
             Case "add directory to path"
                 If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then why = "changes the PATH of all users"
-            Case "install file(s)", "copy local file(s)"
+            Case "install file(s)", "copy local file(s)", "download file"
                 why = ProtectedWrite(item, "Destination")
-            Case "create directory", "delete file(s)", "rename file/directory", "set file attributes"
+            Case "create directory", "delete file(s)", "delete directory", "rename file/directory", "set file attributes"
                 why = ProtectedWrite(item, "Path")
+            Case "read/write binary file"
+                If StrComp(ItemValue(item, "Operation"), "Write", vbTextCompare) = 0 Then why = ProtectedWrite(item, "File")
             Case "edit ini file", "open/close install.log", "insert line into text file"
                 why = ProtectedWrite(item, "File")
             Case "create shortcut"
@@ -355,6 +358,20 @@ Class ScriptCompiler
         If StrComp(item.Action, "Check Configuration", vbTextCompare) <> 0 Then Exit Sub
         If InStr(1, ItemValue(item, "Requirement"), "At Least", vbTextCompare) = 0 Then Exit Sub
         If Len(Trim$(ItemValue(item, "Value"))) = 0 Then AddError line, "Check Configuration: '" & ItemValue(item, "Requirement") & "' needs a value."
+    End Sub
+
+    ' Fields that are needed for one operation of an action and not for another.
+    Private Sub CheckOperationFields(ByVal line As Long, ByVal item As ScriptItem)
+        Select Case LCase$(item.Action)
+            Case "edit ini file"
+                If StrComp(ItemValue(item, "Operation"), "Delete Section", vbTextCompare) <> 0 And Len(Trim$(ItemValue(item, "Key"))) = 0 Then
+                    AddError line, "Edit INI File: 'Key' is required."
+                End If
+            Case "read/write binary file"
+                If StrComp(ItemValue(item, "Operation"), "Write", vbTextCompare) <> 0 And Len(ItemValue(item, "Variable")) = 0 Then
+                    AddError line, "Read/Write Binary File: reading needs a variable for the bytes."
+                End If
+        End Select
     End Sub
 
     ' The parameters of a DLL call must be well formed, and a variable for

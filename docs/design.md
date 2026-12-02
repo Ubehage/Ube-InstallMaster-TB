@@ -92,6 +92,8 @@ The three `.twinproj` files can be opened in the twinBASIC IDE to use the form d
 | `SetupPackage` | Stores the compiled script as a resource in `Setup.exe` and the compressed files after its program image, and reads them back. `BinaryFile` reads and writes files beyond 2 GB for it. |
 | `DialogControls` | The control types of a Custom Dialog and the rules every host follows for them. `PictureFiles` in `src/Dialogs` reads and draws a dialog's picture. |
 | `FileVersions` | Reads and compares the version numbers of program files, for the `Replace` rules of the file actions. |
+| `HttpRequest` | One request to a web server over WinHTTP, for the internet actions. |
+| `HexText` | Bytes written as hex text, for binary registry values and `Read/Write Binary File`. |
 | `RestartSupport` | The `RESTART` variable, replacing or deleting a file at the next start of Windows, and the restart itself. |
 | `ISetupHost`, `IPayloadSource` | The interfaces between the interpreter and its host. |
 
@@ -99,7 +101,7 @@ The three `.twinproj` files can be opened in the twinBASIC IDE to use the form d
 
 Studio copies the Setup stub and adds two small resources to the copy: resource 1 holds the compiled script as UTF-8 text, and resource 2 is present when the installer needs administrator rights.
 
-The installed files follow the program image, where Windows does not load them into memory: a 16-byte signature, the number of files, a list giving each file's place and original length, and then the data. Each file is a run of blocks of up to 4 MB, each MSZIP-compressed on its own, or stored as it is when compressing gains nothing. Setup finds the start from its own section headers. The progress bar follows the bytes written (`FileProgress`): a file counts for its size plus a fixed amount, the total is known from the list before the first file, and the window is told at most ten times a second. Both sides work one block at a time, so building and installing take about 50 MB of memory whatever the size of the files. Files are numbered from 1000 in the compiled script.
+The installed files follow the program image, where Windows does not load them into memory: a 16-byte signature, the number of files, a list giving each file's place, its original length and the time it was last changed, and then the data. Setup gives an installed file that time again, which is what the `Replace` rules by date compare. Each file is a run of blocks of up to 4 MB, each MSZIP-compressed on its own, or stored as it is when compressing gains nothing. Setup finds the start from its own section headers. The progress bar follows the bytes written (`FileProgress`): a file counts for its size plus a fixed amount, the total is known from the list before the first file, and the window is told at most ten times a second. Both sides work one block at a time, so building and installing take about 50 MB of memory whatever the size of the files. Files are numbered from 1000 in the compiled script.
 
 The one limit left is Windows' own: it does not start a program file of 4 GB or more, and Compile refuses to build one. Larger products install their biggest files from beside the installer with `Copy Local File(s)` and `%INST%`.
 

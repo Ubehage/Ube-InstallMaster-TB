@@ -31,6 +31,7 @@ Class ItemForm
         DescriptionText.Caption = definition.Description
         BuildRows item
         mAccepted = False
+        Me.KeyPreview = True        ' for F1
         Me.Show vbModal
         If mAccepted Then StoreRows item
         EditItem = mAccepted
@@ -62,6 +63,14 @@ Class ItemForm
 
     Private Sub CancelButton_Click()
         Me.Hide
+    End Sub
+
+    ' F1 opens the manual at this action.
+    Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+        If KeyCode = vbKeyF1 And Shift = 0 Then
+            KeyCode = 0
+            ShowHelpPage ActionsPage, mDefinition.Name
+        End If
     End Sub
 
     Private Sub BrowseButton_Click(Index As Integer)

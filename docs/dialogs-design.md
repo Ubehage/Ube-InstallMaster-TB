@@ -32,8 +32,25 @@ Rules that follow from earlier decisions:
 
 - A control names its variable with the bare name, and any text may use `%NAME%`.
 - A control starts with its variable's current value when the variable has been set, otherwise with its default. That is what lets Back show what the user entered.
-- Any control may have a `Show When` expression. A control whose expression is false when the dialog opens is left out.
 - A control that lies inside a Group Box belongs to it. Radio Buttons in the same Group Box, or outside every Group Box, form one group.
+
+### A dialog that changes while it is open
+
+A dialog has no script of its own. What Wise does with `Set Control Attributes`, `Set Control Text`, and `Set Current Control` in a dialog's event scripts is done here by properties of the controls, which the window keeps up to date by itself.
+
+| Property | On | What it does |
+| --- | --- | --- |
+| `Show When` | every control | An expression. The control is shown while it is true. |
+| `Enable When` | every control but a Group Box | An expression. The control is greyed out while it is false. |
+| `Initial Focus` | the controls a user can work | The control has the cursor when the dialog opens. Without one, the first control in the order has it. |
+
+The expressions, and every `%NAME%` in a Label or a caption, see the variables as the dialog has them at the moment: the script's variables, with what each input of the dialog holds laid over them. They are worked out again whenever the user changes an input. So a Check Box with the variable `ACCEPT` and a Next button with `Enable When` set to `ACCEPT = "Yes"` make a licence page, and a Label reading `Install to %MAINDIR%` follows the Text Box beside it as the user types.
+
+- Nothing is stored until a button is pressed. Until then the variables of the script are as they were; only the conditions and texts of this dialog look ahead.
+- A control that is hidden when the dialog is accepted stores nothing, and a `Required` Text Box that is hidden or greyed out is not asked for. A greyed-out input stores what it shows.
+- A `Back` button is greyed out on a wizard's first page whatever its `Enable When` says.
+- A condition that cannot be worked out when the dialog opens stops the script with a message that says what is wrong. One that fails later leaves the dialog as it is.
+- Without a user (`/S`, the console runner) a dialog is taken as it opens: the conditions see the starting values of the inputs, and the button that stands in is pressed even when `Enable When` has greyed it out, because a silent installation accepts every dialog.
 
 ### Buttons
 
@@ -195,6 +212,8 @@ New in Studio offers a blank script or a template. Templates are ordinary `.uis`
 2. **The designer** in Studio. *Done, 2026-12-01.* `DesignerForm` in `src/Studio`. What it does not have yet: undo inside the designer (Cancel discards everything), selecting several controls at once, alignment commands, and scrolling for a dialog larger than the surface (about 700 by 590 pixels).
 3. **Wizards and the progress bar.** *Done, 2026-12-01.* The progress window is separate from the wizard window, and its bar shows the files of the line being carried out, not of the whole script.
 4. **Pictures and templates.** Templates are *done, 2026-12-01*: `templates/Standard installer.uis` and `templates/Dialog examples.uis`, offered by New through `TemplateForm`. Pictures are *done, 2026-12-01*: `PictureFiles` in `src/Dialogs` reads and draws them for both Setup's window and the designer. The picture cannot be dragged in the designer; a Custom picture is placed by its numbers.
+
+5. **Conditions that follow the user.** *Done, 2026-12-02.* `Show When` used to be settled once, when the dialog opened; it and `Enable When` are now kept up to date by `DialogForm.ApplyConditions`, which every change of an input calls. Every control of a dialog is created, and the ones whose condition does not hold are hidden. The rules every host shares are in `DialogControls` (`ControlShown`, `ControlEnabled`, `DialogVariables`, `FocusControl`). `tests/dialog-conditions.uis` is the console test and `tests/manual/6-dialog-conditions.uis` a dialog to try by hand.
 
 Each step ends with the README updated and a push.
 

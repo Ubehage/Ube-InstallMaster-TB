@@ -58,7 +58,8 @@ Module VariableNames
                     Case fkVariable
                         If Not namesLabels Then value = UCase$(value)
                     Case fkText, fkMultiLine, fkPath, fkSourceFile
-                        If valueIsExpression And StrComp(field.Key, "Value", vbTextCompare) = 0 Then
+                        ' The conditions of a dialog's control are expressions too.
+                        If (valueIsExpression And StrComp(field.Key, "Value", vbTextCompare) = 0) Or StrComp(field.Key, "Show When", vbTextCompare) = 0 Or StrComp(field.Key, "Enable When", vbTextCompare) = 0 Then
                             value = UppercaseExpression(value)
                         Else
                             value = UppercaseReferences(value)

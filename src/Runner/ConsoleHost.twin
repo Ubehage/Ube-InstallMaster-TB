@@ -53,15 +53,25 @@ Class ConsoleHost
         If Len(ItemValue(dialog, "Picture")) > 0 Then
             PrintLine "  Picture (" & ItemValue(dialog, "Picture Layout") & "): " & ItemValue(dialog, "Picture") & IIf(Len(pictureFile) = 0, " (not found)", "")
         End If
+        ' The dialog as it opens: its conditions see the starting values
+        ' of its inputs, and its texts are filled in from them.
+        Dim live As ScriptVariables = DialogVariables(dialog, variables)
+        Dim focus As ScriptItem = FocusControl(dialog, live)
         Dim control As ScriptItem
+        Dim state As String
         For Each control In dialog.Controls
-            If ControlShown(control, variables) Then
+            If ControlShown(control, live) Then
+                state = ""
+                If Not ControlEnabled(control, live) Then state = " (disabled)"
+                If control Is focus Then state = state & " (focus)"
                 If IsControl(control, "Label") Or IsControl(control, "Long Text") Then
-                    PrintLine "  " & control.Action & ": " & Replace(variables.Expand(control.GetLines("Text")), vbCrLf, " / ")
+                    PrintLine "  " & control.Action & ": " & Replace(live.Expand(control.GetLines("Text")), vbCrLf, " / ") & state
                 ElseIf IsControl(control, "Radio Button") Then
-                    PrintLine "  " & control.Action & " " & ControlValue(control, "Variable") & "=" & variables.Expand(ControlValue(control, "Value")) & ": " & StartingValue(control, variables)
+                    PrintLine "  " & control.Action & " " & ControlValue(control, "Variable") & "=" & variables.Expand(ControlValue(control, "Value")) & ": " & StartingValue(control, variables) & state
                 ElseIf IsInput(control) Then
-                    PrintLine "  " & control.Action & " " & ControlValue(control, "Variable") & ": " & StartingValue(control, variables)
+                    PrintLine "  " & control.Action & " " & ControlValue(control, "Variable") & ": " & StartingValue(control, variables) & state
+                ElseIf Len(state) > 0 Then
+                    PrintLine "  " & control.Action & " " & variables.Expand(ControlValue(control, "Text")) & state
                 End If
             End If
         Next
@@ -93,14 +103,15 @@ Class ConsoleHost
     ' The button a press names: by its wizard role, by the value it stores,
     ' or by its caption.
     Private Function NamedButton(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal name As String) As ScriptItem
+        Dim live As ScriptVariables = DialogVariables(dialog, variables)
         Dim control As ScriptItem
         For Each control In dialog.Controls
-            If IsControl(control, "Push Button") AndAlso ControlShown(control, variables) Then
+            If IsControl(control, "Push Button") AndAlso ControlShown(control, live) Then
                 If ButtonRole(control) = name Then Return control
             End If
         Next
         For Each control In dialog.Controls
-            If IsControl(control, "Push Button") AndAlso ControlShown(control, variables) Then
+            If IsControl(control, "Push Button") AndAlso ControlShown(control, live) Then
                 If Len(ButtonRole(control)) = 0 Then
                     If StrComp(ButtonValue(control, variables), name, vbTextCompare) = 0 Or StrComp(variables.Expand(ControlValue(control, "Text")), name, vbTextCompare) = 0 Then Return control
                 End If

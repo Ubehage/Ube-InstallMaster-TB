@@ -6,7 +6,10 @@ Module RegistryAccess
     Private Const KeyRead As Long = &H20019
     Private Const TypeString As Long = 1
     Private Const TypeExpandString As Long = 2
+    Private Const TypeBinary As Long = 3
     Private Const TypeDword As Long = 4
+    Private Const TypeMultiString As Long = 7
+    Private Const TypeQword As Long = 11
     Private Const AnyTypeExpanded As Long = &HFFFF&
     Private Const DoNotExpand As Long = &H10000000
     Private Const ErrorFileNotFound As Long = 2
@@ -20,9 +23,11 @@ Module RegistryAccess
     Private Declare PtrSafe Function RegDeleteKeyW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr) As Long
     Private Declare PtrSafe Function RegCloseKey Lib "advapi32" (ByVal key As LongPtr) As Long
 
-    ' Reads a string or DWORD value. Returns False when it does not exist or
-    ' has another type. The environment variables in an expandable string
-    ' are replaced by their values, unless asStored is True.
+    ' Reads a value as text. Returns False when it does not exist or has a
+    ' type not written here. The environment variables in an expandable
+    ' string are replaced by their values, unless asStored is True. The
+    ' strings of a multi-string come with a line break between them, and
+    ' binary data as hex, such as "4D 5A".
     Public Function ReadRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String, Optional ByVal asStored As Boolean = False) As Boolean
         Dim root As LongPtr = RootHandle(rootName)
         Dim valueType As Long
@@ -50,7 +55,35 @@ Module RegistryAccess
                 Dim number As Long
                 dataBytes = 4
                 If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, VarPtr(number), dataBytes) <> 0 Then Return False
-                value = CStr(number)
+                ' A DWORD has no sign.
+                If number < 0 Then value = NumberToText(CDbl(number) + 4294967296#) Else value = CStr(number)
+                Return True
+            Case TypeQword
+                Dim bigNumber As LongLong
+                dataBytes = 8
+                If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, VarPtr(bigNumber), dataBytes) <> 0 Then Return False
+                value = CStr(bigNumber)
+                Return True
+            Case TypeMultiString
+                value = ""
+                If dataBytes >= 2 Then
+                    Dim list As String = String$(dataBytes \ 2, vbNullChar)
+                    If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, StrPtr(list), dataBytes) <> 0 Then Return False
+                    ' Each string ends in a null, and the list in one more.
+                    Do While Right$(list, 1) = vbNullChar
+                        list = Left$(list, Len(list) - 1)
+                    Loop
+                    value = Replace(list, vbNullChar, vbCrLf)
+                End If
+                Return True
+            Case TypeBinary
+                value = ""
+                If dataBytes > 0 Then
+                    Dim raw() As Byte
+                    ReDim raw(0 To dataBytes - 1)
+                    If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, VarPtr(raw(0)), dataBytes) <> 0 Then Return False
+                    value = BytesToHex(raw, dataBytes)
+                End If
                 Return True
         End Select
         Return False
@@ -58,16 +91,40 @@ Module RegistryAccess
 
     Public Sub WriteRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
         ' Check the data before the key is created, so a bad line changes nothing.
-        If LCase$(typeName) = "dword" And Not IsNumber(data) Then
-            Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is not a number, so it cannot be stored as a DWORD."
-        End If
+        Dim amount As Double
+        Dim bigNumber As LongLong
+        Dim bytes() As Byte
+        Dim byteCount As Long
+        Select Case LCase$(typeName)
+            Case "dword"
+                If Not IsNumber(data) Then Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is not a number, so it cannot be stored as a DWORD."
+                amount = ToNumber(data)
+                If amount < -2147483648# Or amount > 4294967295# Then Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is too large for a DWORD. Use a QWORD."
+                ' A number above the largest signed one is stored as it is written.
+                If amount > 2147483647# Then amount = amount - 4294967296#
+            Case "qword"
+                If Not IsNumber(data) Then Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is not a number, so it cannot be stored as a QWORD."
+                bigNumber = CLngLng(Trim$(data))
+            Case "binary"
+                bytes = HexToBytes(data, byteCount)
+        End Select
 
         Dim key As LongPtr = CreateKeyHandle(rootName, subKey)
         Dim status As Long
         Select Case LCase$(typeName)
             Case "dword"
-                Dim number As Long = CLng(ToNumber(data))
+                Dim number As Long = CLng(amount)
                 status = RegSetValueExW(key, StrPtr(valueName), 0, TypeDword, VarPtr(number), 4)
+            Case "qword"
+                status = RegSetValueExW(key, StrPtr(valueName), 0, TypeQword, VarPtr(bigNumber), 8)
+            Case "binary"
+                status = RegSetValueExW(key, StrPtr(valueName), 0, TypeBinary, VarPtr(bytes(0)), byteCount)
+            Case "multi-string"
+                ' One string per line of the data; each ends in a null, and
+                ' the list in one more.
+                Dim list As String = vbNullChar
+                If Len(data) > 0 Then list = Replace(Replace(Replace(data, vbCrLf, vbLf), vbCr, vbLf), vbLf, vbNullChar) & vbNullChar & vbNullChar
+                status = RegSetValueExW(key, StrPtr(valueName), 0, TypeMultiString, StrPtr(list), Len(list) * 2)
             Case "expandable string"
                 status = RegSetValueExW(key, StrPtr(valueName), 0, TypeExpandString, StrPtr(data & vbNullChar), (Len(data) + 1) * 2)
             Case Else

@@ -1,0 +1,38 @@
+Module HexText
+    ' Bytes written as text: two hex digits for each, such as "4D 5A 90".
+    ' Used where a script names bytes: binary registry values and
+    ' Read/Write Binary File.
+
+    ' The first byteCount bytes as hex, with a space between bytes.
+    Public Function BytesToHex(ByRef bytes() As Byte, ByVal byteCount As Long) As String
+        If byteCount <= 0 Then Return ""
+        Dim parts() As String
+        ReDim parts(0 To byteCount - 1)
+        Dim index As Long
+        For index = 0 To byteCount - 1
+            parts(index) = Right$("0" & Hex$(bytes(index)), 2)
+        Next
+        Return Join(parts, " ")
+    End Function
+
+    ' The bytes that hex text names. Spaces, commas and line breaks between
+    ' the bytes are allowed and not needed. byteCount receives the number
+    ' of bytes; the array always has at least one element, so that callers
+    ' can take its address.
+    Public Function HexToBytes(ByVal text As String, ByRef byteCount As Long) As Byte()
+        Dim digits As String = Replace(Replace(Replace(Replace(Replace(text, " ", ""), ",", ""), vbTab, ""), vbCr, ""), vbLf, "")
+        Dim bytes() As Byte
+        byteCount = Len(digits) \ 2
+        If byteCount = 0 Then ReDim bytes(0 To 0) Else ReDim bytes(0 To byteCount - 1)
+        If Len(digits) Mod 2 <> 0 Then Err.Raise vbObjectError + 1120, "Hex", "'" & text & "' is not hex: every byte takes two digits."
+
+        Dim index As Long
+        Dim pair As String
+        For index = 0 To byteCount - 1
+            pair = Mid$(digits, 2 * index + 1, 2)
+            If Not pair Like "[0-9A-Fa-f][0-9A-Fa-f]" Then Err.Raise vbObjectError + 1120, "Hex", "'" & text & "' is not hex: '" & pair & "' is not a byte. Write bytes as two digits each, such as 4D 5A."
+            bytes(index) = CByte("&H" & pair)
+        Next
+        Return bytes
+    End Function
+End Module

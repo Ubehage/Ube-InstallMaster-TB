@@ -1,0 +1,58 @@
+Module HelpPages
+    ' Opens the manual: the HTML pages in the "help" folder beside Studio,
+    ' shown by the user's own browser.
+
+    Private Declare PtrSafe Function ShellExecuteW Lib "shell32" (ByVal window As LongPtr, ByVal operation As LongPtr, ByVal file As LongPtr, ByVal parameters As LongPtr, ByVal directory As LongPtr, ByVal showCommand As Long) As LongPtr
+
+    Private Const ShowNormal As Long = 1
+    Private Const HelpFolder As String = "help"
+
+    ' The page of the manual that lists every action.
+    Public Const ActionsPage As String = "actions"
+
+    ' Opens a page of the manual, such as "index" or "dialogs". With a
+    ' place, the page opens at that heading: for the actions page, the
+    ' name of an action.
+    Public Sub ShowHelpPage(ByVal page As String, Optional ByVal place As String = "")
+        Dim file As String = ParentPath(ProgramPath()) & "\" & HelpFolder & "\" & page & ".html"
+        If Not FileExists(file) Then
+            MsgBox "The manual was not found. Its pages belong in a folder named '" & HelpFolder & "' beside UbeStudio.exe.", vbExclamation, "Ube InstallMaster"
+            Exit Sub
+        End If
+
+        ' Windows drops the place when it hands a file to the browser, so
+        ' a page that is to open at a heading is reached through a small
+        ' page of our own that sends the browser on.
+        If Len(place) > 0 Then
+            Dim forward As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeInstallMasterHelp.html"
+            WriteTextFile forward, "<!doctype html><meta charset=""utf-8""><meta http-equiv=""refresh"" content=""0; url=" & FileAddress(file) & "#" & HelpAnchor(place) & """><title>Ube InstallMaster</title>"
+            file = forward
+        End If
+        ShellExecuteW 0, StrPtr("open"), StrPtr(file), 0, 0, ShowNormal
+    End Sub
+
+    ' The name of a heading as the manual's pages mark it: small letters
+    ' and digits, with one hyphen for whatever lies between them.
+    ' "Install File(s)" is "install-file-s". The tool that builds the
+    ' manual follows the same rule.
+    Public Function HelpAnchor(ByVal name As String) As String
+        Dim result As String
+        Dim index As Long
+        Dim character As String
+        For index = 1 To Len(name)
+            character = LCase$(Mid$(name, index, 1))
+            If character Like "[a-z0-9]" Then
+                result = result & character
+            ElseIf Len(result) > 0 And Right$(result, 1) <> "-" Then
+                result = result & "-"
+            End If
+        Next
+        If Right$(result, 1) = "-" Then result = Left$(result, Len(result) - 1)
+        Return result
+    End Function
+
+    ' A file's path as a browser wants it.
+    Private Function FileAddress(ByVal path As String) As String
+        Return "file:///" & Replace(Replace(Replace(Replace(path, "%", "%25"), "#", "%23"), " ", "%20"), "\", "/")
+    End Function
+End Module

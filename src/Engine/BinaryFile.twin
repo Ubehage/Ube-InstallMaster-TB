@@ -9,6 +9,8 @@ Class BinaryFile
     Private Declare PtrSafe Function GetFileSizeEx Lib "kernel32" (ByVal handle As LongPtr, ByRef size As LongLong) As Long
     Private Declare PtrSafe Function SetEndOfFile Lib "kernel32" (ByVal handle As LongPtr) As Long
     Private Declare PtrSafe Function CloseHandle Lib "kernel32" (ByVal handle As LongPtr) As Long
+    Private Declare PtrSafe Function GetFileTime Lib "kernel32" (ByVal handle As LongPtr, ByVal creation As LongPtr, ByVal lastAccess As LongPtr, ByRef lastWrite As LongLong) As Long
+    Private Declare PtrSafe Function SetFileTime Lib "kernel32" (ByVal handle As LongPtr, ByVal creation As LongPtr, ByVal lastAccess As LongPtr, ByRef lastWrite As LongLong) As Long
 
     Private Const GenericRead As Long = &H80000000
     Private Const GenericWrite As Long = &H40000000
@@ -65,6 +67,18 @@ Class BinaryFile
     Public Property Let Position(ByVal value As LongLong)
         Dim current As LongLong
         If SetFilePointerEx(mHandle, value, current, 0) = 0 Then Fail "move within"
+    End Property
+
+    ' When the file was last changed, as Windows counts time: in units of
+    ' 100 nanoseconds since 1601. Setting it needs a file opened for writing.
+    Public Property Get LastWriteTime() As LongLong
+        Dim time As LongLong
+        If GetFileTime(mHandle, 0, 0, time) = 0 Then Fail "read the date of"
+        Return time
+    End Property
+
+    Public Property Let LastWriteTime(ByVal value As LongLong)
+        If SetFileTime(mHandle, 0, 0, value) = 0 Then Fail "set the date of"
     End Property
 
     ' Cuts the file off at the present position.

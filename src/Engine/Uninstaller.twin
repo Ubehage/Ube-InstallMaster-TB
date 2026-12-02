@@ -144,6 +144,8 @@ Module Uninstaller
                 End If
             Case "Font"
                 If UBound(fields) >= 1 Then UnloadFont fields(1)
+            Case "Path"
+                If UBound(fields) >= 2 Then RemoveDirectoryFromPath fields(1), fields(2)
             Case "Ini"
                 If UBound(fields) >= 3 Then
                     If FileExists(fields(1)) Then WritePrivateProfileStringW StrPtr(fields(2)), StrPtr(fields(3)), 0, StrPtr(fields(1))

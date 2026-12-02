@@ -89,7 +89,16 @@ Class DesignerForm
         Unload Me
     End Function
 
+    ' F1 opens the manual's chapter on dialogs.
+    Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+        If KeyCode = vbKeyF1 And Shift = 0 Then
+            KeyCode = 0
+            ShowHelpPage "dialogs"
+        End If
+    End Sub
+
     Private Sub Form_Load()
+        Me.KeyPreview = True        ' for F1
         Dim controlType As ActionDef
         For Each controlType In ControlTypes()
             TypesList.AddItem controlType.Name

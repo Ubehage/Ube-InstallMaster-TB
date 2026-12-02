@@ -34,7 +34,64 @@ Module RunnerMain
         ExitProcess 2
     End Sub
 
+    ' Prints the action catalog and the control types of a dialog, one
+    ' line for each action or control and one for each of its fields, with
+    ' tabs between the values. The tool that builds the manual reads this,
+    ' so that the manual's lists of fields cannot differ from the programs.
+    Private Function PrintCatalog() As Long
+        Dim definition As ActionDef
+        For Each definition In Actions()
+            PrintLine Join(Array("action", definition.Name, definition.Category, definition.Summary, definition.Description, _
+                RoleName(definition), YesNoText(definition.ChangesComputer), YesNoText(definition.OutsideSandbox), definition.ResultNote), vbTab)
+            PrintFields definition
+        Next
+        For Each definition In ControlTypes()
+            PrintLine Join(Array("control", definition.Name, definition.Description), vbTab)
+            PrintFields definition
+        Next
+        Return 0
+    End Function
+
+    Private Sub PrintFields(ByVal definition As ActionDef)
+        Dim field As FieldDef
+        For Each field In definition.Fields
+            PrintLine Join(Array("field", field.Key, field.Label, KindName(field.Kind), field.DefaultValue, field.Choices, YesNoText(field.Required)), vbTab)
+        Next
+    End Sub
+
+    Private Function RoleName(ByVal definition As ActionDef) As String
+        If Len(definition.BlockField) > 0 Then Return "Open when " & definition.BlockField & "=" & definition.BlockValue
+        Select Case definition.Role
+            Case brOpen: Return "Open"
+            Case brLoop: Return "Loop"
+            Case brElseIf: Return "ElseIf"
+            Case brElse: Return "Else"
+            Case brClose: Return "Close"
+        End Select
+        Return "None"
+    End Function
+
+    Private Function KindName(ByVal kind As FieldKind) As String
+        Select Case kind
+            Case fkText: Return "Text"
+            Case fkMultiLine: Return "Lines"
+            Case fkVariable: Return "Variable"
+            Case fkChoice: Return "Choice"
+            Case fkFlag: Return "Flag"
+            Case fkSourceFile: Return "Source"
+            Case fkPath: Return "Path"
+            Case fkParameters: Return "Parameters"
+        End Select
+        Return "Text"
+    End Function
+
+    Private Function YesNoText(ByVal value As Boolean) As String
+        If value Then Return "Yes"
+        Return "No"
+    End Function
+
     Private Function RunCommand(ByVal arguments As Collection) As Long
+        If arguments.Count = 1 AndAlso LCase$(CStr(arguments(1))) = "catalog" Then Return PrintCatalog()
         If arguments.Count < 2 Then Return Usage()
         If LCase$(CStr(arguments(1))) = "uninstall" Then
             Dim uninstallHost As New ConsoleHost
@@ -177,6 +234,7 @@ Module RunnerMain
         PrintLine "  UbeRunner capitals <script.uis>"
         PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe> [COMPILER_VARIABLE=value ...]"
         PrintLine "  UbeRunner uninstall <Install.log> [--no]"
+        PrintLine "  UbeRunner catalog"
         Return 2
     End Function
 End Module
