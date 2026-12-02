@@ -41,7 +41,7 @@
 </tbody>
 </table>
 <p>Setup is a 64-bit program and writes to the 64-bit registry. To write where a 32-bit program looks, name the key yourself: <code>Software\WOW6432Node\...</code>.</p>
-<dl class="facts"><dt>If it fails</dt><dd>Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>A value that was set is recorded and deleted again. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>A value that was set is recorded and deleted again. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

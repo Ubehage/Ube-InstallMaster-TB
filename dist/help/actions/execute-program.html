@@ -32,7 +32,7 @@
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <div class="callout trap"><strong>The program gets the installer's rights.</strong><p>A program started by an installer that runs as administrator runs as administrator too. Do not launch your installed application this way at the end of such an installer, or it will run elevated.</p></div>
 <p>By convention an exit code of <code>0</code> means success, but each program has its own codes: look them up for the one you run.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A program that cannot be started stops the script. A program that starts and then reports failure does not: test its exit code.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>What the program did is not recorded, and uninstall does not undo it.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A program that cannot be started stops the script. A program that starts and then reports failure does not: test its exit code.</dd><dt>In a test run</dt><dd>Simulate and Preview both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>What the program did is not recorded, and uninstall does not undo it.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

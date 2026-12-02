@@ -21,7 +21,7 @@ Module ActionCatalog
     Public Enum RunMode
         rmInstall       ' every action is carried out
         rmSimulate      ' every action is carried out, with its changes sent to the sandbox
-        rmWalkThrough   ' actions that change the computer are skipped
+        rmPreview       ' actions that change the computer are skipped
     End Enum
 
     Public Enum BlockRole

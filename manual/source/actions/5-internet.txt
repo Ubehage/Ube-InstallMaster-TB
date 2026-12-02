@@ -30,7 +30,7 @@ details:
 <p>The data is sent as UTF-8, and the reply is read as UTF-8. Values with spaces or special characters are sent as they are: if the server expects them encoded, encode them yourself.</p>
 <p>Leaving out the variable is a decision. It says "this installer cannot go on without the server". Give a variable when it can, and test it.</p>
 fails: With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.
-testrun: Simulate and Walk through send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.
+testrun: Simulate and Preview send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.
 uninstall: Nothing is recorded: what was sent stays sent.
 example: The installer checks a licence key with the vendor's server and reads the reply.
 > Post to HTTP Server https://example.com/licence/check answer into SENT
@@ -56,7 +56,7 @@ details:
 <p>The progress bar follows the download when the server says how long the file is.</p>
 <div class="callout trap"><strong>The file is not checked against a hash.</strong><p>Download over HTTPS, from a server you control.</p></div>
 fails: With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.
-testrun: Simulate downloads into the sandbox. Walk through downloads nothing.
+testrun: Simulate downloads into the sandbox. Preview downloads nothing.
 uninstall: The downloaded file is recorded like an installed file, and treated as <b>When uninstalling</b> says.
 example: A runtime is fetched and installed, and the installer copes when the download fails.
 > Download File https://example.com/runtime.exe to %TEMP%\runtime.exe answer into GOT

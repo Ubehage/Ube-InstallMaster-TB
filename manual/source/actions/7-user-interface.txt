@@ -157,7 +157,7 @@ details:
 <p>The file is shown as it is: variables in it are not replaced. It has to be on the user's computer, so install it first.</p>
 <p>In a silent installation the window is not shown. For a licence the user must accept, use a [[Custom Dialog]] with a [[control:Long Text]] and a [[control:Check Box]] instead.</p>
 fails: A file that does not exist stops the script.
-testrun: Shown in every kind of run. A simulation finds a file the script has installed into the sandbox. A walk-through installs nothing, so there a file the script would have installed is missing, and this line stops the run.
+testrun: Shown in every kind of run. A simulation finds a file the script has installed into the sandbox. A preview installs nothing, so there a file the script would have installed is missing, and this line stops the run.
 example: The release notes are installed and then shown.
 > Install File(s) ReadMe.txt to %MAINDIR%\ReadMe.txt
 > Display Text File %MAINDIR%\ReadMe.txt

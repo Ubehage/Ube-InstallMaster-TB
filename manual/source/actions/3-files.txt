@@ -65,7 +65,7 @@ details:
 <p>Read-only files are deleted too. A file that is not there is not an error.</p>
 <p>Be sure of the path. Because every file action insists on a full path, a line whose variable was never set is refused instead of deleting in whatever directory the installer happened to start from.</p>
 fails: A file in use stops the script. So does a path that is not full.
-testrun: Simulate does not delete a real file: it is left where it is, and later lines still find it. Walk through skips the line.
+testrun: Simulate does not delete a real file: it is left where it is, and later lines still find it. Preview skips the line.
 uninstall: Deletions are not recorded. Uninstall does not bring a deleted file back.
 example: The temporary files of an earlier version are cleared before the new one is installed.
 > Delete File(s) %MAINDIR%\cache\*.tmp
@@ -83,7 +83,7 @@ overview:
 details:
 <p>The root of a drive and the root of a network share are refused, whatever the path came from.</p>
 fails: Something in the directory that is in use stops the script, and what could be deleted before it is already gone by then. A path that is not full, a pattern and a drive's root stop the script before anything is deleted.
-testrun: Simulate does not delete a real directory: it is left where it is. Walk through skips the line.
+testrun: Simulate does not delete a real directory: it is left where it is. Preview skips the line.
 uninstall: Deletions are not recorded and cannot be undone.
 example: The program's cache is removed, and the script notes whether there was one.
 > Delete Directory %LOCALAPPDATA%\My App\cache result into CACHE
@@ -102,7 +102,7 @@ overview:
 details:
 <p>It renames; it does not move. To move something to another directory, copy it with [[Copy Local File(s)]] and delete the original.</p>
 fails: The script stops when Windows cannot rename the file or directory, and when the path is not a full one.
-testrun: Simulate does not rename a real file: it is left under its old name. Walk through skips the line.
+testrun: Simulate does not rename a real file: it is left under its old name. Preview skips the line.
 uninstall: Renames are not recorded. Uninstall does not change the name back.
 example: The old settings are kept under another name before the new file is installed.
 > Check If File Exists: %MAINDIR%\settings.ini (start block)
@@ -187,7 +187,7 @@ details:
 <p>The file keeps its encoding and line ends, as described for [[Insert Line Into Text File]].</p>
 <div class="callout trap"><strong>Leave the loop through its End.</strong><p>A loop left with [[Jump To]] is not saved.</p></div>
 fails: With Update Lines, a file that cannot be saved stops the script.
-testrun: The lines are read in every kind of run. Simulate saves the updated file to the sandbox, and Walk through skips the saving.
+testrun: The lines are read in every kind of run. Simulate saves the updated file to the sandbox, and Preview skips the saving.
 uninstall: Not recorded. Uninstall does not put the old lines back.
 example: Every line of a configuration file that sets the port is rewritten; all other lines are left as they are.
 > Update Lines of %MAINDIR%\server.cfg into LINE loop
@@ -214,7 +214,7 @@ details:
 <p>Writing replaces as many bytes as it writes and never moves the rest of the file. It makes the file longer when it must, fills a gap before the offset with nulls, and creates a file that is not there.</p>
 <p>Reading past the end of the file gives fewer bytes, or none.</p>
 fails: Reading a file that does not exist stops the script. Compile reports a Read without a variable.
-testrun: Reading happens in every kind of run. Simulate writes to the sandbox, and Walk through skips the writing.
+testrun: Reading happens in every kind of run. Simulate writes to the sandbox, and Preview skips the writing.
 uninstall: A file that this action created is removed. Bytes written into a file that was already there stay: uninstall does not restore what was overwritten.
 example: The first line reads the first two bytes of a file, with Length set to 2. The second writes four bytes, <code>01 00 00 00</code>, at position 128 of a data file.
 > Read Binary File %MAINDIR%\app.exe at 0 into MAGIC

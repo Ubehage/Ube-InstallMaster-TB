@@ -19,6 +19,6 @@ see: about/index, actions/index, controls/index
 <a class="card" href="@/learn/installing-files.html"><strong>Files</strong><span>Installing, replacing, files in use, editing text files.</span></a>
 <a class="card" href="@/learn/registry.html"><strong>Windows</strong><span>Registry, shortcuts, programs, services, the internet, administrator rights.</span></a>
 <a class="card" href="@/learn/uninstall.html"><strong>Uninstall</strong><span>The install log, what is removed, and restarts.</span></a>
-<a class="card" href="@/learn/testing.html"><strong>Testing</strong><span>Simulate, walk through, step, run silently.</span></a>
+<a class="card" href="@/learn/testing.html"><strong>Testing</strong><span>Preview, simulate, step, run silently.</span></a>
 <a class="card" href="@/learn/settings.html"><strong>Building</strong><span>Settings, compiler variables, shared scripts, templates, the file format.</span></a>
 </div>

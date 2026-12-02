@@ -9,8 +9,8 @@
 		"StartUpPosition": "vbStartUpScreen",
 		"Width": 1040,
 		"Height": 680,
-		"MinWidth": 700,
-		"MinHeight": 420,
+		"MinWidth": 600,
+		"MinHeight": 350,
 		"KeyPreview": true,
 		"_children": [
 			{

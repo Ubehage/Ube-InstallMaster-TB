@@ -6,7 +6,7 @@ Class MainForm
     ' script on the right, and the messages from Compile and Run below.
     '
     ' Keyboard: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, F7 Compile, F5 Run,
-    ' F6 Simulate, F8 Walk through, Ctrl+F filter the actions. F9 switches
+    ' F6 Simulate, F8 Preview, Ctrl+F filter the actions. F9 switches
     ' pausing at each line on and off; in a paused run F10 runs the next
     ' line, F5 carries on without pausing, and Esc stops. In the script: Enter edits, Delete deletes,
     ' Ctrl+Z and Ctrl+Y undo and redo, Ctrl+X, Ctrl+C and Ctrl+V cut, copy
@@ -71,7 +71,7 @@ Class MainForm
         mToolbar.AddButton "Compile", "Compile", &HE7B8&, "Build the installer (F7)"
         mToolbar.AddButton "Run", "Run", &HE768&, "Run the script here, for real (F5)"
         mToolbar.AddButton "Simulate", "Simulate", &HE7AC&, "Run every action, with all changes sent to a sandbox that is deleted afterwards (F6)"
-        mToolbar.AddButton "Walk", "Walk", &HE7B3&, "Run the script, skipping every action that changes the computer (F8)"
+        mToolbar.AddButton "Preview", "Preview", &HE7B3&, "Preview: runs the whole script to show its dialogs and its path, but does not perform any action that changes the computer (F8). To stop at each line, turn on Pause (F9) first."
         mToolbar.AddSeparator
         mToolbar.AddButton "Pause", "", &HE769&, "Pause before each line of a run, to step through it (F9)"
         mToolbar.AddButton "Next", "", &HE72A&, "Run the next line (F10)"
@@ -101,23 +101,33 @@ Class MainForm
         ' The first resize can arrive before Form_Load has created the views.
         If mView Is Nothing Or Me.WindowState = vbMinimized Then Exit Sub
         Const Margin As Long = 10
-        Const ToolbarHeight As Long = 40
         Const LabelHeight As Long = 20
         Const FilterHeight As Long = 24
         Const PaletteWidth As Long = 230
         Const MessagesHeight As Long = 110
+        Const SmallestListHeight As Long = 80
+        Const SmallestScriptWidth As Long = 120
 
-        Dim labelTop As Long = ToolbarHeight + 8
+        ' In a narrow window the toolbar takes two or three rows, and
+        ' everything below it starts lower.
+        Dim toolbarHeight As Long = mToolbar.FitToWidth(Me.ScaleWidth)
+        Dim labelTop As Long = toolbarHeight + 8
         Dim listTop As Long = labelTop + LabelHeight
-        Dim messagesTop As Long = Me.ScaleHeight - Margin - MessagesHeight
-        Dim listHeight As Long = messagesTop - LabelHeight - 6 - listTop
+        Dim listHeight As Long = Me.ScaleHeight - Margin - MessagesHeight - LabelHeight - 6 - listTop
         Dim scriptLeft As Long = Margin + PaletteWidth + Margin
         Dim scriptWidth As Long = Me.ScaleWidth - scriptLeft - Margin
         ' The variables panel takes its width from the script while it shows.
         If VariablesList.Visible Then scriptWidth = scriptWidth - VariablesWidth - Margin
-        If listHeight < 80 Or scriptWidth < 120 Then Exit Sub
+        ' A window too small for everything keeps the lists at their
+        ' smallest size and lets them run off its edge. The toolbar is at
+        ' the top and wraps, so its buttons stay in reach all the same.
+        If listHeight < SmallestListHeight Then listHeight = SmallestListHeight
+        If scriptWidth < SmallestScriptWidth Then scriptWidth = SmallestScriptWidth
+        Dim messagesTop As Long = listTop + listHeight + 6 + LabelHeight
+        Dim messagesWidth As Long = Me.ScaleWidth - 2 * Margin
+        If messagesWidth < PaletteWidth Then messagesWidth = PaletteWidth
 
-        ToolbarCanvas.Move 0, 0, Me.ScaleWidth, ToolbarHeight
+        ToolbarCanvas.Move 0, 0, Me.ScaleWidth, toolbarHeight
         ActionsLabel.Move Margin, labelTop
         FilterText.Move Margin, listTop, PaletteWidth, FilterHeight
         ActionsList.Move Margin, listTop + FilterHeight + 4, PaletteWidth, listHeight - FilterHeight - 4
@@ -127,7 +137,7 @@ Class MainForm
         VariablesLabel.Move scriptLeft + scriptWidth + Margin, labelTop
         VariablesList.Move scriptLeft + scriptWidth + Margin, listTop, VariablesWidth, listHeight
         MessagesLabel.Move Margin, messagesTop - LabelHeight
-        MessagesList.Move Margin, messagesTop, Me.ScaleWidth - 2 * Margin, MessagesHeight
+        MessagesList.Move Margin, messagesTop, messagesWidth, MessagesHeight
 
         mToolbar.Resized
         mView.Resized
@@ -171,7 +181,7 @@ Class MainForm
                 Case vbKeyF7: key = "Compile"
                 Case vbKeyF5: key = "Run"
                 Case vbKeyF6: key = "Simulate"
-                Case vbKeyF8: key = "Walk"
+                Case vbKeyF8: key = "Preview"
                 Case vbKeyF9: key = "Pause"
                 Case vbKeyF10: key = "Next"
                 Case vbKeyEscape: If mPaused Then key = "Stop"
@@ -258,7 +268,7 @@ Class MainForm
             Case "Compile": CompileScript
             Case "Run": RunScript rmInstall
             Case "Simulate": RunScript rmSimulate
-            Case "Walk": RunScript rmWalkThrough
+            Case "Preview": RunScript rmPreview
             Case "Pause": SetPauseAtLines Not mPauseAtLines
             Case "Edit": EditSelectedLine
             Case "Duplicate": DuplicateSelectedLines
@@ -666,18 +676,18 @@ Class MainForm
 
     ' Runs the script here. Run does it for real: files are installed and the
     ' registry is changed exactly as Setup would. Simulate does the same with
-    ' every change sent to a sandbox. Walk through skips the changes.
+    ' every change sent to a sandbox. Preview skips the changes.
     Private Sub RunScript(ByVal mode As RunMode)
         ClearMessages
         Dim compiler As New ScriptCompiler
-        compiler.WithoutSourceFiles = (mode = rmWalkThrough)
+        compiler.WithoutSourceFiles = (mode = rmPreview)
         If Not CheckScript(compiler) Then Exit Sub
 
         ' A run here has Studio's rights, not those the installer would ask
         ' for. Better said before the first line than found at the tenth.
         If mode = rmInstall And compiler.HasLinesNeedingRights And Not IsElevated() Then
             If MsgBox("This script has lines that need administrator rights. The installer would ask for them when it starts, but a run from Studio has only the rights Studio was started with, so those lines will fail." & vbCrLf & vbCrLf & _
-                      "To try the script for real, press Compile and run the installer. Simulate and Walk need no rights." & vbCrLf & vbCrLf & _
+                      "To try the script for real, press Compile and run the installer. Simulate and Preview need no rights." & vbCrLf & vbCrLf & _
                       "Run it here anyway?", vbExclamation Or vbYesNo Or vbDefaultButton2, AppTitle) <> vbYes Then Exit Sub
         End If
 
@@ -710,7 +720,7 @@ Class MainForm
         Next
         Dim kind As String = "The script"
         If mode = rmSimulate Then kind = "The simulation"
-        If mode = rmWalkThrough Then kind = "The walk-through"
+        If mode = rmPreview Then kind = "The preview"
         If mStopAsked Then kind = kind & " was stopped and"
         AddMessage kind & " ended at line " & runner.SourceLine & " with exit code " & exitCode & ".", runner.SourceLine
     End Sub

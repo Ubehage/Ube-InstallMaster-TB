@@ -31,7 +31,7 @@
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>The data is sent as UTF-8, and the reply is read as UTF-8. Values with spaces or special characters are sent as they are: if the server expects them encoded, encode them yourself.</p>
 <p>Leaving out the variable is a decision. It says "this installer cannot go on without the server". Give a variable when it can, and test it.</p>
-<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.</dd><dt>In a test run</dt><dd>Simulate and Walk through send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.</dd><dt>On uninstall</dt><dd>Nothing is recorded: what was sent stays sent.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.</dd><dt>In a test run</dt><dd>Simulate and Preview send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.</dd><dt>On uninstall</dt><dd>Nothing is recorded: what was sent stays sent.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

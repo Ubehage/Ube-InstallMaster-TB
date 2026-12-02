@@ -57,7 +57,7 @@ Module ActionsBinary
 
         ' Reading is harmless in any kind of run, so the action is not one
         ' that a test run leaves out; the writing is settled here.
-        If runner.Mode = rmWalkThrough Then
+        If runner.Mode = rmPreview Then
             runner.Host.Note runner.SourceLine, "Skipped: writing " & path
             Exit Sub
         End If

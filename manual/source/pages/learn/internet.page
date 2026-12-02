@@ -36,4 +36,4 @@ End
 <div class="callout trap"><strong>A download is not checked against a hash.</strong><p>Download over HTTPS, from a server you control.</p></div>
 
 <h2 id="testing" data-nav="Test runs">In a test run</h2>
-<p>Check HTTP Connection only asks, and runs in every kind of run. A simulation downloads into its sandbox; a walk-through downloads nothing. Nothing is ever posted in a test run, because what a post changes is on the server.</p>
+<p>Check HTTP Connection only asks, and runs in every kind of run. A simulation downloads into its sandbox; a preview downloads nothing. Nothing is ever posted in a test run, because what a post changes is on the server.</p>

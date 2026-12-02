@@ -27,5 +27,5 @@ see: Require Administrator, learn/settings, learn/variables, learn/shortcuts, le
 <p>What Compile cannot foresee is a folder the user picks when the default was harmless. [[Require Administrator]] is for that case: it stops the script with a message when the rights are missing.</p>
 
 <h2 id="in-studio" data-nav="In Studio">When you test in Studio</h2>
-<p>A script run from Studio has <em>Studio's</em> rights, not the installer's. Studio warns you before a real run (<kbd>F5</kbd>) of a script with lines that need rights it does not have. Simulate and Walk through need none, which is one more reason to test with them first, and to try the real thing with the compiled installer.</p>
+<p>A script run from Studio has <em>Studio's</em> rights, not the installer's. Studio warns you before a real run (<kbd>F5</kbd>) of a script with lines that need rights it does not have. Simulate and Preview need none, which is one more reason to test with them first, and to try the real thing with the compiled installer.</p>
 <p>The uninstaller follows the installer: when the installer asked for the rights, the install log says so, and the uninstaller asks too.</p>

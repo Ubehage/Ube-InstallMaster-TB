@@ -272,7 +272,7 @@ End
 
 The file is read when the loop starts, so lines added to it inside the block are not visited. Leave the loop through its `End Statement`: a loop left with `Jump To` is not saved, and carries on where it was if the script comes back to it.
 
-In a walk-through the lines are read as usual and only the saving is skipped.
+In a preview the lines are read as usual and only the saving is skipped.
 
 #### Read/Write Binary File
 
@@ -288,7 +288,7 @@ Read Binary File %MAINDIR%\app.exe at 0 into MAGIC        (Length=2: "4D 5A" for
 Write Binary File %MAINDIR%\data.bin at 128               (Data=01 00 00 00)
 ```
 
-Reading happens in every kind of run. In a walk-through the writing is skipped, and in a simulation it goes to the sandbox.
+Reading happens in every kind of run. In a preview the writing is skipped, and in a simulation it goes to the sandbox.
 
 It differs from Wise, which reads and writes text only, in the hex format and the choice of encoding.
 
@@ -364,7 +364,7 @@ end
 
 A `Long` value above 2147483647 is taken as unsigned, so a flag such as `4294967295` can be written as it is documented. A function that returns nothing has `Return Type=None`.
 
-A DLL that cannot be loaded, or a function it does not have, stops the script with a message. The call itself cannot be checked: a parameter list that does not match the function can end Setup without any message, as it would in any program. A test run does not make the call, in a simulation or a walk-through, because what a function does cannot be kept in the sandbox.
+A DLL that cannot be loaded, or a function it does not have, stops the script with a message. The call itself cannot be checked: a parameter list that does not match the function can end Setup without any message, as it would in any program. A test run does not make the call, in a simulation or a preview, because what a function does cannot be kept in the sandbox.
 
 It differs from Wise in leaving out the Wise-specific calling mode, structures, and the window handle as a source.
 
@@ -391,7 +391,7 @@ End
 
 `Post to HTTP Server` sends `Data` as UTF-8 and reads what comes back as UTF-8. `Download File` writes to a file beside the destination and puts it in place when all of it has arrived, so a download that fails leaves a file that was there as it was. The file is recorded in the install log like an installed file. The progress bar follows the download when the server says how long the file is.
 
-In a test run nothing is posted: the server is somewhere a sandbox does not reach. A simulation downloads into its sandbox, and a walk-through downloads nothing. `Check HTTP Connection` only asks, and runs in every kind of run.
+In a test run nothing is posted: the server is somewhere a sandbox does not reach. A simulation downloads into its sandbox, and a preview downloads nothing. `Check HTTP Connection` only asks, and runs in every kind of run.
 
 `Download File` is not in Wise. Wise's two actions gave a text or a number for an error; here all three give the server's answer as HTTP numbers it.
 
@@ -465,11 +465,11 @@ Reopening an existing log continues it, so installing over an earlier installati
 
 ## Test runs
 
-A script can be run in three ways. Studio has a command for each, and the console runner takes `--simulate` or `--walk`.
+A script can be run in three ways. Studio has a command for each, and the console runner takes `--simulate` or `--preview`.
 
 - **Run** carries out every action.
 - **Simulate** carries out every action, but sends every change to a sandbox: files and directories go to a private directory under `%TEMP%`, and registry values to a private key. Later lines see those changes laid over the real machine, so a file the script installed is found by a later `Check If File/Dir Exists`, and a value it wrote is read back. The sandbox is deleted when the run ends. Use it to see what an installer would do, with its real timing, without installing anything.
-- **Walk through** skips every action that changes the machine. Messages, prompts, variables, and branching work as usual. Use it to check the flow of an installer without waiting for it to do anything.
+- **Preview** shows the dialogs and the path through the script, and does not perform any action that changes the machine. It runs the whole script without stopping at each line; that is what Pause is for (see Stepping below). Messages, prompts, variables, and branching work as usual. Use it to check the flow of an installer without waiting for it to do anything.
 
 The actions that count as changing the machine are those of the Files, System, and Uninstall groups, with `Download File` and `Post to HTTP Server`. Two actions of the Files group read as well as write, and only their writing counts: `Read/Update Text File` and `Read/Write Binary File`. `Search for File` looks at the real disk only, also in a simulation. Each one a test run meets is listed in Studio's Messages as simulated or skipped.
 
@@ -477,7 +477,7 @@ A simulation has two limits. It does not start programs: `Execute Program` is li
 
 ### Stepping through a run
 
-Studio can pause a run before each line. Turn on **Pause** (F9) and start the script with Run, Simulate, or Walk; it stops before the first line. The line about to run is marked in the script, and a Variables panel beside it lists the script's variables with their values, newest first, followed by the ones every script starts with.
+Studio can pause a run before each line. Turn on **Pause** (F9) and start the script with Run, Simulate, or Preview; it stops before the first line. The line about to run is marked in the script, and a Variables panel beside it lists the script's variables with their values, newest first, followed by the ones every script starts with.
 
 While the run is paused, **Next** (F10) carries out the marked line and pauses at the following one, **Run** (F5) carries on without pausing, and **Stop** (Esc) ends the run. A stopped run ends with exit code 1.
 

@@ -9,7 +9,7 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#walk-through">Walk through</a><a href="#simulate">Simulate</a><a href="#run">Run</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/testing.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#preview">Preview</a><a href="#simulate">Simulate</a><a href="#run">Run</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/testing.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Testing / Testing a script</p>
 <section id="overview">
@@ -18,16 +18,16 @@
 <div class="table"><table>
 <thead><tr><th>Command</th><th>Key</th><th>What happens</th></tr></thead>
 <tbody>
-<tr><td><b>Walk through</b></td><td><kbd>F8</kbd></td><td>Every action that changes the computer is skipped. Messages, dialogs, variables and branching work as usual.</td></tr>
+<tr><td><b>Preview</b></td><td><kbd>F8</kbd></td><td>The whole script runs and shows its dialogs, but no action that changes the computer is performed. Messages, dialogs, variables and branching work as usual.</td></tr>
 <tr><td><b>Simulate</b></td><td><kbd>F6</kbd></td><td>Every action is carried out, with every change sent to a sandbox that is deleted when the run ends.</td></tr>
 <tr><td><b>Run</b></td><td><kbd>F5</kbd></td><td>Every action is carried out for real, on this computer.</td></tr>
 </tbody></table></div>
 <p>The engine is the one Setup uses, so the script behaves as it will in the installer. Each line that a test run simulates or skips is listed in <b>Messages</b>.</p>
 
 </section>
-<section id="walk-through">
-<h2>Walk through: check the flow</h2>
-<p>Use it to click through your wizard, try each branch and read your messages. It needs none of the files the script installs, so it works on a script whose <code>files</code> folder does not exist yet. Actions that only read (does this file exist, what is in the registry) still read the real computer.</p>
+<section id="preview">
+<h2>Preview: check the flow</h2>
+<p>A preview goes through the whole script, from its first line to its last, and shows what the user will see: the dialogs, the messages and the path the script takes. It does not perform any action that changes the computer. Use it to click through your wizard, try each branch and read your messages. It needs none of the files the script installs, so it works on a script whose <code>files</code> folder does not exist yet. Actions that only read (does this file exist, what is in the registry) still read the real computer. A preview does not stop at each line; for that, turn on Pause (<kbd>F9</kbd>) first and <a href="../learn/stepping.html">step through the script</a>. To try a single dialog while you draw it, use the designer's own Preview button, described in <a href="../learn/designer.html">the dialog designer</a>.</p>
 
 </section>
 <section id="simulate">

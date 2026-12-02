@@ -29,7 +29,7 @@
 <p>The file is read once, when the loop starts, so lines the block adds to it are not visited. A file that is missing or empty has no lines, and the block is passed over.</p>
 <p>The file keeps its encoding and line ends, as described for <a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a>.</p>
 <div class="callout trap"><strong>Leave the loop through its End.</strong><p>A loop left with <a href="../actions/jump-to.html">Jump To</a> is not saved.</p></div>
-<dl class="facts"><dt>If it fails</dt><dd>With Update Lines, a file that cannot be saved stops the script.</dd><dt>In a test run</dt><dd>The lines are read in every kind of run. Simulate saves the updated file to the sandbox, and Walk through skips the saving.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not put the old lines back.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>With Update Lines, a file that cannot be saved stops the script.</dd><dt>In a test run</dt><dd>The lines are read in every kind of run. Simulate saves the updated file to the sandbox, and Preview skips the saving.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not put the old lines back.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

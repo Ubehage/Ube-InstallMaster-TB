@@ -18,7 +18,7 @@ Class ScriptCompiler
     Public Overrides As ScriptVariables
 
     ' Set to check a script without looking for the files it installs. A
-    ' walk-through installs nothing, so it can run before the files exist.
+    ' preview installs nothing, so it can run before the files exist.
     Public WithoutSourceFiles As Boolean
     Private mAdministratorReason As String
     Private mRightsLines As Collection      ' the lines that need administrator rights, and why

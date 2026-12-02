@@ -37,7 +37,7 @@ There is no Installation Expert and no built-in wizard. What the end user sees i
 
 The properties dialog is generated from the action catalog: each field has a label, a kind (text, multi-line text, variable name, choice, yes/no, file, path), and a default. Actions that need a richer editor later (Custom Dialog, Edit Registry lists) can register their own form.
 
-The Wise Script Editor is the inspiration for this layout, not a design to copy. What carries over is the action list, the absence of hand-written code, and a listing that reads as plain sentences. The look is Ube's own. `ScriptView` draws the listing with a line-number gutter, guide lines for nested blocks, and separate colours for remarks, flow keywords, and `%VARIABLES%`. Lines with compile errors get a red marker. `ToolbarView` draws the toolbar with an icon per command. Both draw on a PictureBox, and the listing draws only the rows on screen, so the size of a script does not slow it down.
+The Wise Script Editor is the inspiration for this layout, not a design to copy. What carries over is the action list, the absence of hand-written code, and a listing that reads as plain sentences. The look is Ube's own. `ScriptView` draws the listing with a line-number gutter, guide lines for nested blocks, and separate colours for remarks, flow keywords, and `%VARIABLES%`. Lines with compile errors get a red marker. `ToolbarView` draws the toolbar with an icon per command; in a window narrower than the toolbar, its sections move to further rows as wholes, and the form places everything else below the height the toolbar reports. Both draw on a PictureBox, and the listing draws only the rows on screen, so the size of a script does not slow it down.
 
 ## Setup: the script interpreter
 
@@ -121,7 +121,7 @@ Each installed file is recorded with the uninstall rule of its script line: remo
 
 ## Test runs
 
-`ScriptRunner.Mode` selects a real run, a simulation, or a walk-through. The catalog marks the actions that change the computer. A walk-through leaves those out.
+`ScriptRunner.Mode` selects a real run, a simulation, or a preview. The catalog marks the actions that change the computer. A preview leaves those out.
 
 A simulation carries them out through `Sandbox`. Every handler passes the paths and registry keys it touches through that module: `DiskPath` gives where to write, `SeenPath` and its relatives give where to read, laying what the simulation wrote over the real machine. Outside a simulation each of those functions returns what it was given, which is why the handlers need no second code path and a real installation is unaffected. The sandbox is a directory under `%TEMP%` and a registry key under the current user, both deleted when the run ends.
 

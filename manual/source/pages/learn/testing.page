@@ -1,19 +1,19 @@
 title: Testing a script
 lede: You can run a script from Studio in three ways. Two of them change nothing on your computer, so you can try an installer as often as you like while you write it.
-keywords: test run simulate walk through sandbox dry run f5 f6 f8 debug
+keywords: test run simulate preview sandbox dry run walk through walk-through f5 f6 f8 debug
 see: learn/stepping, learn/silent-installs, learn/before-you-ship, learn/administrator-rights, learn/studio-window
 ---
 <div class="table"><table>
 <thead><tr><th>Command</th><th>Key</th><th>What happens</th></tr></thead>
 <tbody>
-<tr><td><b>Walk through</b></td><td><kbd>F8</kbd></td><td>Every action that changes the computer is skipped. Messages, dialogs, variables and branching work as usual.</td></tr>
+<tr><td><b>Preview</b></td><td><kbd>F8</kbd></td><td>The whole script runs and shows its dialogs, but no action that changes the computer is performed. Messages, dialogs, variables and branching work as usual.</td></tr>
 <tr><td><b>Simulate</b></td><td><kbd>F6</kbd></td><td>Every action is carried out, with every change sent to a sandbox that is deleted when the run ends.</td></tr>
 <tr><td><b>Run</b></td><td><kbd>F5</kbd></td><td>Every action is carried out for real, on this computer.</td></tr>
 </tbody></table></div>
 <p>The engine is the one Setup uses, so the script behaves as it will in the installer. Each line that a test run simulates or skips is listed in <b>Messages</b>.</p>
 
-<h2 id="walk-through" data-nav="Walk through">Walk through: check the flow</h2>
-<p>Use it to click through your wizard, try each branch and read your messages. It needs none of the files the script installs, so it works on a script whose <code>files</code> folder does not exist yet. Actions that only read (does this file exist, what is in the registry) still read the real computer.</p>
+<h2 id="preview" data-nav="Preview">Preview: check the flow</h2>
+<p>A preview goes through the whole script, from its first line to its last, and shows what the user will see: the dialogs, the messages and the path the script takes. It does not perform any action that changes the computer. Use it to click through your wizard, try each branch and read your messages. It needs none of the files the script installs, so it works on a script whose <code>files</code> folder does not exist yet. Actions that only read (does this file exist, what is in the registry) still read the real computer. A preview does not stop at each line; for that, turn on Pause (<kbd>F9</kbd>) first and <a href="@/learn/stepping.html">step through the script</a>. To try a single dialog while you draw it, use the designer's own Preview button, described in <a href="@/learn/designer.html">the dialog designer</a>.</p>
 
 <h2 id="simulate" data-nav="Simulate">Simulate: watch it work</h2>
 <p>Files and directories go to a private directory under <code>%TEMP%</code>, and registry values to a private key. Later lines see those changes laid over the real computer: a file the script installed is found by a later [[Check If File/Dir Exists]], and a value it wrote can be read back. You get the real timing and the real progress bar.</p>

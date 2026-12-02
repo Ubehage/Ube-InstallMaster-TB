@@ -72,7 +72,7 @@ Module ActionsText
             If updating And state.Lines.Count > 0 Then
                 ' The loop is not skipped as a whole in a test run, since
                 ' its lines must still be read; only the writing is.
-                If runner.Mode = rmWalkThrough Then
+                If runner.Mode = rmPreview Then
                     runner.Host.Note runner.LineNumber, "Skipped: writing " & state.Path
                 Else
                     If runner.Mode = rmSimulate Then runner.Host.Note runner.LineNumber, "Simulated: writing " & state.Path

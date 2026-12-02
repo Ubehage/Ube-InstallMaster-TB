@@ -1,7 +1,7 @@
 Module RunnerMain
     ' UbeRunner: runs, lists, checks or builds a script from the command line.
     '
-    '   UbeRunner run   <script.uis> [--no] [--simulate | --walk] [--press=a,b,...] [NAME=value ...]
+    '   UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [NAME=value ...]
     '   UbeRunner list  <script.uis>
     '   UbeRunner check <script.uis>
     '   UbeRunner format <script.uis>
@@ -15,7 +15,8 @@ Module RunnerMain
     ' and questions get their default answer (--no answers No to Yes/No
     ' messages). NAME=value sets a variable before the first line runs.
     ' --simulate sends every change to a sandbox that is deleted afterwards;
-    ' --walk skips the actions that change the computer. --press names the
+    ' --preview skips the actions that change the computer (--dry-run and --walk
+    ' are its old spellings and still work). --press names the
     ' button to press on each dialog in turn, such as --press=Next,Back,Next.
     '
     ' Exit codes: the script's own exit code for "run"; otherwise 0 for
@@ -173,8 +174,8 @@ Module RunnerMain
                 host.AnswerYes = False
             ElseIf argument = "--simulate" Then
                 runner.Mode = rmSimulate
-            ElseIf argument = "--walk" Then
-                runner.Mode = rmWalkThrough
+            ElseIf argument = "--preview" Or argument = "--dry-run" Or argument = "--walk" Then
+                runner.Mode = rmPreview
             ElseIf Left$(argument, 8) = "--press=" Then
                 Dim press As Variant
                 For Each press In Split(Mid$(argument, 9), ",")
@@ -227,7 +228,7 @@ Module RunnerMain
 
     Private Function Usage() As Long
         PrintLine "Usage:"
-        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --walk] [--press=a,b,...] [NAME=value ...]"
+        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [NAME=value ...]"
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner format <script.uis>"

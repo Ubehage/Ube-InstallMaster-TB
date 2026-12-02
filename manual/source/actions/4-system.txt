@@ -228,7 +228,7 @@ overview:
 details:
 <p>The rights cannot be gained half way: a program has them from the start or not at all. This line can only refuse; it cannot ask for them. See <a href="@/learn/administrator-rights.html">Administrator rights</a>.</p>
 fails: Without administrator rights, the script stops with a message and Setup ends with exit code 1. That is its whole purpose.
-testrun: Simulate and Walk through pass over it. In a real run from Studio it tests the rights Studio was started with.
+testrun: Simulate and Preview pass over it. In a real run from Studio it tests the rights Studio was started with.
 uninstall: Nothing to undo.
 example: An installer without the administrator switch lets the user choose a directory, and insists on the rights only when the choice is below Program Files.
 > Browse for Directory into MAINDIR

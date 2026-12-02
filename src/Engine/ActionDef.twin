@@ -15,7 +15,7 @@ Class ActionDef
     Public ResultNote As String
 
     ' True for an action that changes the computer: files, registry, the
-    ' install log, starting a program. A walk-through skips these.
+    ' install log, starting a program. A preview skips these.
     Public ChangesComputer As Boolean
 
     ' True for an action whose effect cannot be kept inside the sandbox, so

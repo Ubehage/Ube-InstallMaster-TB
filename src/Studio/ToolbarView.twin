@@ -3,6 +3,11 @@ Class ToolbarView
     ' with a caption, highlighted under the mouse. A button added with an
     ' empty caption shows its icon alone.
     '
+    ' The separators divide the buttons into sections. When the toolbar is
+    ' narrower than its buttons, whole sections move to further rows, so
+    ' the buttons that belong together stay together and every one of them
+    ' stays in the window.
+    '
     ' The icons are glyphs from "Segoe MDL2 Assets", the icon font that ships
     ' with Windows 10 and 11, so the toolbar needs no image files.
 
@@ -24,6 +29,8 @@ Class ToolbarView
     Private Const SeparatorWidth As Long = 13
     Private Const LeftMargin As Long = 8
     Private Const VerticalMargin As Long = 5
+    Private Const ButtonHeight As Long = 30
+    Private Const RowGap As Long = 2
 
     Private Declare PtrSafe Function SetCapture Lib "user32" (ByVal window As LongPtr) As LongPtr
     Private Declare PtrSafe Function ReleaseCapture Lib "user32" () As Long
@@ -37,10 +44,13 @@ Class ToolbarView
     Private mGlyphs() As String
     Private mTips() As String
     Private mLeft() As Long
+    Private mTop() As Long
     Private mWidth() As Long
+    Private mStartsRow() As Boolean     ' True for a separator whose section begins a row: it is not drawn
     Private mUsable() As Boolean        ' False for a command that cannot be used just now
     Private mChecked() As Boolean       ' True for a switch that is on
     Private mCount As Long
+    Private mRowCount As Long
 
     Private mEnabled As Boolean
     Private mHover As Long              ' index of the button under the mouse, -1 for none
@@ -67,12 +77,11 @@ Class ToolbarView
         AddEntry "", "", "", ""
     End Sub
 
-    ' Lays the buttons out and draws them. Call once after adding them.
+    ' Measures the buttons, lays them out and draws them. Call once after
+    ' adding them.
     Public Sub Layout()
-        Dim x As Long = LeftMargin
         Dim index As Long
         For index = 0 To mCount - 1
-            mLeft(index) = x
             If Len(mKeys(index)) = 0 Then
                 mWidth(index) = SeparatorWidth
             Else
@@ -81,10 +90,19 @@ Class ToolbarView
                 UseTextFont
                 If Len(mCaptions(index)) > 0 Then mWidth(index) = mWidth(index) + IconGap + mCanvas.TextWidth(mCaptions(index))
             End If
-            x = x + mWidth(index) + ButtonGap
         Next
+        ArrangeRows mCanvas.ScaleWidth
         Draw
     End Sub
+
+    ' Arranges the buttons in as many rows as a width asks for, and returns
+    ' the height those rows need. The owner of the canvas calls this before
+    ' sizing the canvas, and Resized after: the view never sizes its own
+    ' canvas, so a resize cannot set off another one.
+    Public Function FitToWidth(ByVal availableWidth As Long) As Long
+        ArrangeRows availableWidth
+        Return VerticalMargin + mRowCount * ButtonHeight + (mRowCount - 1) * RowGap + VerticalMargin
+    End Function
 
     Public Property Get Enabled() As Boolean
         Return mEnabled
@@ -124,7 +142,74 @@ Class ToolbarView
         If Not mCanvas Is Nothing Then Draw
     End Sub
 
+    ' Places the sections from left to right. A section that does not fit in
+    ' what is left of a row moves to the next row as a whole. A section
+    ' wider than the toolbar gets a row to itself and runs off its end.
+    Private Sub ArrangeRows(ByVal availableWidth As Long)
+        Dim x As Long = LeftMargin
+        Dim top As Long = VerticalMargin
+        Dim rowHasButtons As Boolean
+        Dim separator As Long               ' the separator in front of the section, -1 for none
+        Dim first As Long
+        Dim last As Long
+        Dim needed As Long
+        Dim index As Long
+        Dim button As Long
+        mRowCount = 1
+        Do While index < mCount
+            separator = -1
+            If Len(mKeys(index)) = 0 Then
+                separator = index
+                index = index + 1
+            End If
+            first = index
+            Do While index < mCount
+                If Len(mKeys(index)) = 0 Then Exit Do
+                index = index + 1
+            Loop
+            last = index - 1
+
+            ' On a row that has buttons already, the section needs room for
+            ' its separator too. The right-hand margin is as wide as the left.
+            needed = SectionWidth(first, last)
+            If separator >= 0 And rowHasButtons Then needed = needed + SeparatorWidth + ButtonGap
+            If rowHasButtons And last >= first And x + needed > availableWidth - LeftMargin Then
+                mRowCount = mRowCount + 1
+                x = LeftMargin
+                top = top + ButtonHeight + RowGap
+                rowHasButtons = False
+            End If
+
+            If separator >= 0 Then
+                ' A row does not begin with a dividing line.
+                mStartsRow(separator) = Not rowHasButtons
+                mLeft(separator) = x
+                mTop(separator) = top
+                If rowHasButtons Then x = x + SeparatorWidth + ButtonGap
+            End If
+            For button = first To last
+                mLeft(button) = x
+                mTop(button) = top
+                x = x + mWidth(button) + ButtonGap
+                rowHasButtons = True
+            Next
+        Loop
+    End Sub
+
+    ' The width of the buttons from first to last with the gaps between them.
+    Private Function SectionWidth(ByVal first As Long, ByVal last As Long) As Long
+        Dim total As Long
+        Dim index As Long
+        For index = first To last
+            total = total + mWidth(index)
+            If index < last Then total = total + ButtonGap
+        Next
+        Return total
+    End Function
+
     Private Sub AddEntry(ByVal key As String, ByVal caption As String, ByVal glyph As String, ByVal tip As String)
+        ReDim Preserve mTop(0 To mCount)
+        ReDim Preserve mStartsRow(0 To mCount)
         ReDim Preserve mKeys(0 To mCount)
         ReDim Preserve mCaptions(0 To mCount)
         ReDim Preserve mGlyphs(0 To mCount)
@@ -142,17 +227,18 @@ Class ToolbarView
     End Sub
 
     Private Sub Draw()
-        Dim height As Long = mCanvas.ScaleHeight
-        Dim top As Long = VerticalMargin
-        Dim bottom As Long = height - VerticalMargin - 1
         mCanvas.Cls
 
         Dim index As Long
         Dim x As Long
+        Dim top As Long
+        Dim bottom As Long
         For index = 0 To mCount - 1
             x = mLeft(index)
+            top = mTop(index)
+            bottom = top + ButtonHeight - 1
             If Len(mKeys(index)) = 0 Then
-                mCanvas.Line (x + SeparatorWidth \ 2, top + 3)-(x + SeparatorWidth \ 2, bottom - 3), SeparatorColor
+                If Not mStartsRow(index) Then mCanvas.Line (x + SeparatorWidth \ 2, top + 3)-(x + SeparatorWidth \ 2, bottom - 3), SeparatorColor
             Else
                 Dim usable As Boolean = mEnabled And mUsable(index)
                 If mChecked(index) Or (usable And index = mPressed And index = mHover) Then
@@ -164,14 +250,14 @@ Class ToolbarView
                 UseIconFont
                 mCanvas.ForeColor = IIf(usable, IconColor, DisabledColor)
                 mCanvas.CurrentX = x + ButtonPadding
-                mCanvas.CurrentY = (height - mCanvas.TextHeight(mGlyphs(index))) \ 2 + 1
+                mCanvas.CurrentY = top + (ButtonHeight - mCanvas.TextHeight(mGlyphs(index))) \ 2 + 1
                 mCanvas.Print mGlyphs(index);
                 Dim textLeft As Long = mCanvas.CurrentX + IconGap
 
                 UseTextFont
                 mCanvas.ForeColor = IIf(usable, TextColor, DisabledColor)
                 mCanvas.CurrentX = textLeft
-                mCanvas.CurrentY = (height - mCanvas.TextHeight(mCaptions(index))) \ 2
+                mCanvas.CurrentY = top + (ButtonHeight - mCanvas.TextHeight(mCaptions(index))) \ 2
                 mCanvas.Print mCaptions(index);
             End If
         Next
@@ -190,10 +276,11 @@ Class ToolbarView
 
     ' The index of the button at a point, or -1.
     Private Function ButtonAt(ByVal x As Single, ByVal y As Single) As Long
-        If y < 0 Or y >= mCanvas.ScaleHeight Then Return -1
         Dim index As Long
         For index = 0 To mCount - 1
-            If Len(mKeys(index)) > 0 And mUsable(index) And x >= mLeft(index) And x < mLeft(index) + mWidth(index) Then Return index
+            If Len(mKeys(index)) > 0 And mUsable(index) Then
+                If x >= mLeft(index) And x < mLeft(index) + mWidth(index) And y >= mTop(index) And y < mTop(index) + ButtonHeight Then Return index
+            End If
         Next
         Return -1
     End Function

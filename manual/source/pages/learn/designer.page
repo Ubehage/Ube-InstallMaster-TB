@@ -14,7 +14,7 @@ see: Custom Dialog, learn/custom-dialogs, learn/dialog-conditions, controls/inde
 <li><b>Earlier</b> and <b>Later</b> change the selected control's place in the order. That is the order the <kbd>Tab</kbd> key follows.</li>
 <li>Everything can also be typed in the Properties panel, position and size included.</li>
 </ul>
-<p><b>Preview</b> shows the dialog running, through the same code Setup uses, so you can try the buttons and conditions without leaving the designer.</p>
+<p><b>Preview</b> shows the dialog running, through the same code Setup uses, so you can try the buttons and conditions without leaving the designer. This is the designer's Preview button and shows one dialog; a preview of the whole script (<kbd>F8</kbd> in the Studio window) is described in <a href="@/learn/testing.html">Testing</a>.</p>
 <div class="callout"><strong>The designer has no undo of its own.</strong><p>Cancel throws away everything done since it opened. OK keeps it, as one step that Studio's <kbd>Ctrl+Z</kbd> can take back.</p></div>
 
 <h2 id="picture">Adding a picture</h2>

@@ -10,7 +10,7 @@ see: learn/studio-window, learn/lines-and-blocks, learn/testing, learn/settings,
 <li><strong>Add your files</strong>Make a folder named <code>files</code> beside the script and copy your program into it, subfolders and all. Everything in it will be installed.</li>
 <li><strong>Name your product</strong>Double-click each of the three <b>Set Variable</b> lines near the top and change the value: <code>APPTITLE</code> is the program's name, <code>PUBLISHER</code> is you, <code>VERSION</code> is the version. The rest of the script uses these three everywhere.</li>
 <li><strong>Point the shortcut at your program</strong>Double-click the <b>Create Shortcut</b> line and change <code>MyApplication.exe</code> in the target to your program's file name.</li>
-<li><strong>Walk through it</strong>Press <kbd>F8</kbd>. The wizard shows its pages and you can click through them, but nothing is installed. This is the quick way to see what the user will see.</li>
+<li><strong>Preview it</strong>Press <kbd>F8</kbd>. The wizard shows its pages and you can click through them, but nothing is installed. This is the quick way to see what the user will see.</li>
 <li><strong>Simulate it</strong>Press <kbd>F6</kbd>. This time every line really runs, with a real progress bar, but all changes go to a sandbox that is thrown away afterwards. <b>Messages</b>, at the bottom, lists what was done.</li>
 <li><strong>Build it</strong>Press <kbd>F7</kbd>. Studio checks the script and writes <code>MyApp.exe</code> beside it. That file is your installer.</li>
 </ol>

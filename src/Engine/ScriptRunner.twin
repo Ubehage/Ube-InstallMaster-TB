@@ -7,7 +7,7 @@ Class ScriptRunner
     Public Payload As IPayloadSource
     Public Log As InstallLog
 
-    ' How the script is run: for real, as a simulation, or as a walk-through.
+    ' How the script is run: for real, as a simulation, or as a preview.
     Public Mode As RunMode
 
     ' Set by a debugger to be told about each line before it runs.
@@ -139,7 +139,7 @@ Class ScriptRunner
         If Mode = rmInstall Then Return True
         Dim definition As ActionDef = FindAction(item.Action)
         If definition Is Nothing OrElse Not definition.ChangesComputer Then Return True
-        If Mode = rmWalkThrough Then
+        If Mode = rmPreview Then
             Host.Note SourceLine, "Skipped: " & DescribeItem(item)
             Return False
         End If

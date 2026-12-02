@@ -40,7 +40,7 @@
 </tbody>
 </table>
 <div class="callout trap"><strong>A wrong parameter list can end the installer without a message.</strong><p>Setup cannot check the call, any more than another program could. Test a line like this in a compiled installer, on a machine you can afford to break.</p></div>
-<dl class="facts"><dt>If it fails</dt><dd>A DLL that cannot be loaded, or a function it does not have, stops the script with a message. Compile checks the parameter list's form, and reports a variable for the result without a return type.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>What the function did is not recorded, and uninstall does not undo it.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A DLL that cannot be loaded, or a function it does not have, stops the script with a message. Compile checks the parameter list's form, and reports a variable for the result without a return type.</dd><dt>In a test run</dt><dd>Simulate and Preview both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>What the function did is not recorded, and uninstall does not undo it.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

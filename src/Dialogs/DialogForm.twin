@@ -35,6 +35,7 @@ Class DialogForm
     Private mParts As Collection
     Private mWindows As Collection
     Private mShown() As Boolean
+    Private mUsable() As Boolean        ' whether each control was last told it can be used
     Private mBuilding As Boolean        ' True while the controls are made, when their events mean nothing
     Private mFirstPass As Boolean       ' True until the conditions have been applied once
     Private mBoxesDrawn As String       ' the Group Boxes drawn on the form, to know when to draw again
@@ -153,6 +154,7 @@ Class DialogForm
             If Not IsControl(part, "Group Box") Then AddPart part
         Next
         ReDim mShown(0 To mParts.Count)
+        ReDim mUsable(0 To mParts.Count)
 
         ' Radio Buttons are selected last, when all of them exist and are in
         ' their groups: creating a Radio Button, and selecting one, both
@@ -217,10 +219,19 @@ Class DialogForm
             If IsControl(part, "Group Box") Then
                 If shown Then boxes = boxes & index & "=" & live.Expand(ControlValue(part, "Text")) & vbLf
             Else
-                If mFirstPass Or mShown(index) <> shown Then window.Visible = shown
                 usable = ControlEnabled(part, live)
                 If ButtonRole(part) = "Back" Then usable = usable And mCanGoBack
-                If window.Enabled <> usable Then window.Enabled = usable
+                ' What the control was last told is kept here, not asked of
+                ' the control: a control that is hidden does not always
+                ' answer with what it was told. A control that comes into
+                ' view is told again whether it can be used.
+                If mFirstPass Or mShown(index) <> shown Then
+                    window.Visible = shown
+                    window.Enabled = usable
+                ElseIf mUsable(index) <> usable Then
+                    window.Enabled = usable
+                End If
+                mUsable(index) = usable
                 ShowText part, window, live
             End If
             mShown(index) = shown

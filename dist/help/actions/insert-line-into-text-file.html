@@ -35,7 +35,7 @@
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>The file keeps its encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page. A new file is UTF-8 with Windows line ends.</p>
 <p>To change a line only when it is there, use the variable: it tells you whether anything matched. To comment a line out, use <code>Replace</code> with the commented line as the text.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A file that cannot be written, or a path that is not full, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>A file that this action created is removed. A line put into a file that was already there stays: uninstall does not take it out again. If that matters, install the whole file from a copy of your own and let uninstall remove the file.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A file that cannot be written, or a path that is not full, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>A file that this action created is removed. A line put into a file that was already there stays: uninstall does not take it out again. If that matters, install the whole file from a copy of your own and let uninstall remove the file.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>
