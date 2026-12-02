@@ -203,6 +203,9 @@ Module ActionsText
             FileCopy SeenPath(file), DiskPath(file & ".bak")
         End If
         WriteLines DiskPath(file), lines, encoding, lineEnd
+        ' A file this line created is the installer's own, and uninstall
+        ' removes it. A line put into a file that was there stays.
+        If Not existed Then runner.Log.RecordFile file, "Remove"
     End Sub
 
     ' The number of the first line that matches, or 0.

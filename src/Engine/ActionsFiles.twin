@@ -357,6 +357,7 @@ Module ActionsFiles
         If operation <> "delete section" And Len(key) = 0 Then Err.Raise vbObjectError + 1052, "Edit INI File", "A key is required."
         ' There is nothing to delete from a file that does not exist.
         If operation <> "set value" And Not SeenFile(fileName) Then Exit Sub
+        Dim isNew As Boolean = Not SeenFile(fileName)
 
         MakeDirectory runner, ParentPath(fileName)
         ' In a simulation an existing real file is copied to the sandbox
@@ -376,6 +377,9 @@ Module ActionsFiles
         End Select
         If written = 0 Then Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
         If operation = "set value" Then runner.Log.RecordIniValue fileName, section, key
+        ' An INI file this line created is the installer's own: uninstall
+        ' removes the file. From one that was there it takes out the value.
+        If isNew Then runner.Log.RecordFile fileName, "Remove"
     End Sub
 
     ' Creates a directory and any missing parents, and records each one it

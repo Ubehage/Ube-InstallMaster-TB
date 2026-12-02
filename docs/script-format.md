@@ -300,7 +300,7 @@ With `Search Text`, the first line that matches decides where the new line goes:
 
 The file keeps its encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and any other file is read and written in the computer's own code page. A new file is UTF-8 with Windows line ends.
 
-Wise's field for commenting out the matched line is left out: `Insert=Replace` with the commented line as `Text` does the same. What this action changes is not recorded in the install log, so uninstall does not take the line out again.
+Wise's field for commenting out the matched line is left out: `Insert=Replace` with the commented line as `Text` does the same. A file this action creates is recorded in the install log and removed by uninstall. A line put into a file that was already there is not recorded, so uninstall does not take it out again.
 
 ### Restarting Windows
 
@@ -432,6 +432,7 @@ An installation can be removed when its script keeps an install log. Open the lo
 - Any action that creates a directory, whether asked to or to hold a file: each directory created.
 - `Edit Registry`: a value that is set, and the key when setting the value or `Create Key` creates it.
 - `Edit INI File`: the value written.
+- `Edit INI File`, `Insert Line Into Text File`, and `Read/Write Binary File`: the file itself, when the action created it because it was not there. Uninstall removes such a file, as the installer's own (owner's rule, 2026-12-02: uninstall removes anything the installer left behind). What they change in a file that was already there is not recorded, apart from the INI value.
 
 Nothing done before the log is opened, or while writing is stopped, is recorded. Deletions, renames, and what a program started with `Execute Program` does are not recorded either.
 

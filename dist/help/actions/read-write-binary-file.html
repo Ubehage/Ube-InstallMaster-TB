@@ -33,7 +33,7 @@
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>Writing replaces as many bytes as it writes and never moves the rest of the file. It makes the file longer when it must, fills a gap before the offset with nulls, and creates a file that is not there.</p>
 <p>Reading past the end of the file gives fewer bytes, or none.</p>
-<dl class="facts"><dt>If it fails</dt><dd>Reading a file that does not exist stops the script. Compile reports a Read without a variable.</dd><dt>In a test run</dt><dd>Reading happens in every kind of run. Simulate writes to the sandbox, and Walk through skips the writing.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not restore the bytes that were overwritten.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>Reading a file that does not exist stops the script. Compile reports a Read without a variable.</dd><dt>In a test run</dt><dd>Reading happens in every kind of run. Simulate writes to the sandbox, and Walk through skips the writing.</dd><dt>On uninstall</dt><dd>A file that this action created is removed. Bytes written into a file that was already there stay: uninstall does not restore what was overwritten.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

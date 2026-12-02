@@ -33,5 +33,5 @@ End
 <p>The two text actions keep a file's encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page.</p>
 
 <h2 id="uninstall" data-nav="Uninstall">What uninstall makes of it</h2>
-<p>Of everything on this page, uninstall undoes only two things: a directory that was created (removed when empty) and an INI value that was set (deleted). Deletions and renames cannot be undone, and edits to text and binary files are not recorded.</p>
+<p>Uninstall removes what your installer created: a directory (when it is empty), and any file that one of these actions made because it was not there yet, whether an INI file, a text file or a binary file. In a file that was already on the computer it undoes one thing, an INI value that was set. Lines and bytes put into such a file stay, and deletions and renames cannot be undone.</p>
 <p>If a line you add to a text file must go again on uninstall, install the whole file from a copy of your own instead, and let uninstall remove the file.</p>

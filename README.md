@@ -8,12 +8,16 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 ## Status
 
-This is version 0.10.0: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. A manual comes with it: press F1 in Studio. What separates it from a release:
+This is version 0.10.1: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. A manual comes with it: press F1 in Studio. What separates it from a release:
 
 - It has not yet been tested on Windows 10.
 - The script format is settling, but may still change in small ways.
 
 ## Change log
+
+### 0.10.1 (2 December 2026)
+
+- Fixed uninstall leaving behind an INI file, a text file or a binary file that the installer had created.
 
 ### 0.10.0 (2 December 2026)
 

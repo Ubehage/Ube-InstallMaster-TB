@@ -22,13 +22,14 @@ Register Uninstall "My App"
 <tbody>
 <tr><td>Each file written by [[Install File(s)]], [[Copy Local File(s)]] or [[Download File]]</td><td>Deleted, kept, or kept if changed, as the line's <a href="@/learn/replacing-files.html#on-uninstall">When uninstalling</a> says.</td></tr>
 <tr><td>A shortcut; the uninstaller itself</td><td>Deleted.</td></tr>
+<tr><td>A file that [[Edit INI File]], [[Insert Line Into Text File]] or [[Read/Write Binary File]] created because it was not there yet</td><td>Deleted.</td></tr>
 <tr><td>Each directory that was created, asked for or needed</td><td>Removed when it is empty.</td></tr>
 <tr><td>A registry value that was set; a key that was created</td><td>The value is deleted; the key when no key is left below it.</td></tr>
 <tr><td>An INI value that was set</td><td>Deleted.</td></tr>
 <tr><td>A library or font that was registered; a service that was created</td><td>Unregistered; taken out of use; stopped and removed.</td></tr>
 <tr><td>A directory added to the PATH</td><td>Taken out again.</td></tr>
 </tbody></table></div>
-<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; lines put into text files and bytes written into binary files; and whatever a program started with [[Execute Program]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
+<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; lines and bytes put into files that were already on the computer; and whatever a program started with [[Execute Program]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
 <p>To keep something on purpose, bracket its lines with the log's <code>Stop Writing</code> and <code>Resume Writing</code>.</p>
 
 <h2 id="the-user">What the user sees</h2>

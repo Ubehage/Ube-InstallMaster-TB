@@ -124,7 +124,7 @@ overview:
 details:
 <p>Setting a value creates the file, and the directory for it, when they are not there. Deleting from a file that does not exist does nothing and creates no file.</p>
 fails: Compile reports a Set Value or Delete Key without a key. A file that cannot be written stops the script.
-uninstall: A value that was set is recorded and deleted again. Deleted keys and sections are not brought back.
+uninstall: An INI file that this action created is removed. From a file that was already there, only the value that was set is taken out again. Deleted keys and sections are not brought back.
 example: The port the user typed is written to the program's settings, and a section an old version used is removed.
 > Edit INI File %MAINDIR%\app.ini [Server] Port=%PORT%
 > Edit INI File %MAINDIR%\app.ini: delete section [Obsolete]
@@ -169,7 +169,7 @@ details:
 <p>The file keeps its encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page. A new file is UTF-8 with Windows line ends.</p>
 <p>To change a line only when it is there, use the variable: it tells you whether anything matched. To comment a line out, use <code>Replace</code> with the commented line as the text.</p>
 fails: A file that cannot be written, or a path that is not full, stops the script.
-uninstall: Not recorded. Uninstall does not take the line out again. If that matters, install the whole file from a copy of your own and let uninstall remove the file.
+uninstall: A file that this action created is removed. A line put into a file that was already there stays: uninstall does not take it out again. If that matters, install the whole file from a copy of your own and let uninstall remove the file.
 example: The line that sets the port in a configuration file is replaced, wherever it is. The search text is <code>port=</code>, matched at the beginning of a line, and Insert is set to Replace.
 > Insert Line "port=%PORT%" into %MAINDIR%\server.cfg found into HADPORT
 result: The first line of <code>server.cfg</code> that begins with <code>port=</code> now reads <code>port=9000</code>, and <code>HADPORT</code> is <code>Yes</code>. In a file without such a line, the new line is added at the end and <code>HADPORT</code> is <code>No</code>.
@@ -215,7 +215,7 @@ details:
 <p>Reading past the end of the file gives fewer bytes, or none.</p>
 fails: Reading a file that does not exist stops the script. Compile reports a Read without a variable.
 testrun: Reading happens in every kind of run. Simulate writes to the sandbox, and Walk through skips the writing.
-uninstall: Not recorded. Uninstall does not restore the bytes that were overwritten.
+uninstall: A file that this action created is removed. Bytes written into a file that was already there stay: uninstall does not restore what was overwritten.
 example: The first line reads the first two bytes of a file, with Length set to 2. The second writes four bytes, <code>01 00 00 00</code>, at position 128 of a data file.
 > Read Binary File %MAINDIR%\app.exe at 0 into MAGIC
 > Write Binary File %MAINDIR%\data.bin at 128

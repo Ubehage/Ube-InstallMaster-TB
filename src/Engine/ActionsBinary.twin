@@ -72,10 +72,14 @@ Module ActionsBinary
         End If
 
         Dim file As New BinaryFile
-        If FileExists(disk) Then file.OpenForChanging disk Else file.Create disk
+        Dim isNew As Boolean = Not FileExists(disk)
+        If isNew Then file.Create disk Else file.OpenForChanging disk
         file.Position = CLngLng(offset)
         file.WriteFrom VarPtr(bytes(0)), count
         file.CloseFile
+        ' A file this line created is the installer's own, and uninstall
+        ' removes it. Bytes written into a file that was there stay.
+        If isNew Then runner.Log.RecordFile path, "Remove"
     End Sub
 
     ' Bytes as the text a variable holds.
