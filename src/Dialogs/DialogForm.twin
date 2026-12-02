@@ -540,7 +540,7 @@ Class DialogForm
 
         Dim path As String = box.Text
         If forFolder Then
-            If Not BrowseForFolder(Me.Caption, path) Then Exit Sub
+            If Not BrowseForFolder(Me.Caption, path, Me.hWnd) Then Exit Sub
         Else
             path = ChooseFileToOpen(Me.hWnd, Me.Caption, "All files|*.*", ParentPath(path))
             If Len(path) = 0 Then Exit Sub

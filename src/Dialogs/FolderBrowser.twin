@@ -24,11 +24,14 @@ Module FolderBrowser
     Private Declare PtrSafe Function SendMessageW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
 
     ' path holds the directory to start in on entry and the chosen directory
-    ' on return. Returns False when the user cancels.
-    Public Function BrowseForFolder(ByVal prompt As String, ByRef path As String) As Boolean
+    ' on return. Returns False when the user cancels. 'owner' is the window
+    ' the dialog belongs to: without one it can open behind the window it
+    ' was asked for from, where nobody sees it.
+    Public Function BrowseForFolder(ByVal prompt As String, ByRef path As String, Optional ByVal owner As LongPtr = 0) As Boolean
         Dim displayName As String = String$(260, vbNullChar)
         Dim startIn As String = path
         Dim info As BrowseInfo
+        info.Owner = owner
         info.DisplayName = StrPtr(displayName)
         info.Title = StrPtr(prompt)
         info.Flags = ReturnOnlyFileSystemDirectories Or EditBox Or NewDialogStyle
