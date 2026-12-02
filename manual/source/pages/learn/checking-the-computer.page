@@ -1,0 +1,37 @@
+title: Checking the computer
+lede: A good installer looks before it leaps. These actions find out what the computer is like, so your script can refuse politely instead of failing half way.
+keywords: requirements prerequisites windows version disk space memory exists detect system information
+see: Check Configuration, Check Disk Space, Check If File/Dir Exists, Get System Information, learn/results-and-errors, learn/administrator-rights
+---
+<h2 id="requirements" data-nav="Requirements">Is the computer good enough?</h2>
+<p>[[Check Configuration]] tests one requirement: a Windows version, Windows Server, an amount of memory, a screen size, or administrator rights. [[Check Disk Space]] tests whether a drive has room. Both can act on the answer themselves: open a block, show a message, or end the installation with a message.</p>
+~~~script
+Check Configuration: Windows Version At Least 10.0.19041 Is Not Met
+Check Disk Space: 250000 KB on %MAINDIR% (start block)
+   Display Message "Not enough room on that drive"
+   Exit Installation with code 3
+End
+~~~
+<p>The first line is set to <code>Abort Installation</code>, so it needs no block: on an older Windows the user sees its message and the installer ends. Put checks like this at the top of the script, before anything is changed. The disk check belongs after the user has chosen where to install.</p>
+<p>Windows 11 is version <code>10.0.22000</code> and later.</p>
+
+<h2 id="whats-there" data-nav="What is there">What is already there?</h2>
+<div class="table"><table>
+<tbody>
+<tr><td>[[Check If File/Dir Exists]]</td><td>Is this file or directory there? The quick test for an earlier installation or a prerequisite.</td></tr>
+<tr><td>[[Get Registry Key Value]]</td><td>What did an earlier version, or another program, write to the registry?</td></tr>
+<tr><td>[[Check In-use File]]</td><td>Is the program I am about to replace running?</td></tr>
+<tr><td>[[Check Service]]</td><td>Does this service exist, and is it running?</td></tr>
+<tr><td>[[Find File in Path]]</td><td>Is a tool such as <code>git.exe</code> on the PATH?</td></tr>
+<tr><td>[[Search for File]]</td><td>Where is this file? Slow when it has to search whole drives, so name the directories when you can.</td></tr>
+</tbody></table></div>
+
+<h2 id="facts" data-nav="Facts">Facts into variables</h2>
+<p>[[Get System Information]] fetches one fact into a variable: the Windows version, the computer's or the user's name, the date, the memory; a file's version, size or date; a drive's type, label or free space. [[Get Environment Variable]] reads the environment.</p>
+~~~script
+Get System Information: File Version %MAINDIR%\app.exe into INSTALLED
+If INSTALLED Not Equal "" then
+   Add Text to Install.log "Updating from version %INSTALLED%"
+End
+~~~
+<p>A file that does not exist gives an empty value, not an error, so the same line also tells you whether the file is there.</p>

@@ -1,0 +1,35 @@
+title: Installing files
+lede: Two actions put files in place. Install File(s) installs what the installer carries. Copy Local File(s) copies what is already on the user's side. They work the same way otherwise.
+keywords: files source destination pattern wildcard subdirectories folder tree copy pack
+see: Install File(s), Copy Local File(s), learn/replacing-files, learn/other-file-work, learn/progress, learn/uninstall
+---
+<h2 id="where-from">Where the files come from</h2>
+<ul>
+<li>The source of [[Install File(s)]] is on <em>your</em> machine, relative to the script: <code>files\app.exe</code>. Compile packs the files into the installer.</li>
+<li>The source of [[Copy Local File(s)]] is a full path on the <em>user's</em> machine, read when the line runs: <code>%INST%\data\*.*</code> for files shipped beside the installer, or a path on a network share.</li>
+</ul>
+
+<h2 id="one-or-many">One file, or many</h2>
+<p>The file name in the source decides how the line is read.</p>
+<div class="table"><table>
+<thead><tr><th>Source</th><th>The destination is</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>One file: <code>app.exe</code></td><td>the installed <b>file</b></td><td><code>%MAINDIR%\app.exe</code>. You can rename the file as it is installed.</td></tr>
+<tr><td>A pattern: <code>files\*.*</code>, <code>docs\*.pdf</code>, <code>a?.dll</code></td><td>the <b>directory</b> that receives the files</td><td><code>%MAINDIR%</code></td></tr>
+</tbody></table></div>
+<p>With a pattern, tick <b>Include subdirectories</b> to take the matching files in every folder below as well. The folders are rebuilt below the destination, so a whole program folder goes across in one line:</p>
+~~~script
+Install File(s) files\*.* to %MAINDIR%
+~~~
+<div class="callout trap"><strong>The most common mistake</strong><p>is one file with a directory as its destination. <code>app.exe</code> to <code>%MAINDIR%</code> installs a file <em>named</em> like the directory. Either name the file, <code>%MAINDIR%\app.exe</code>, or use a pattern.</p></div>
+
+<h2 id="good-to-know">Good to know</h2>
+<ul>
+<li>Directories are created as needed. A folder with no matching file in it is not created.</li>
+<li>For Install File(s), a pattern that matches nothing is a compile error, so you find out at once. For Copy Local File(s) it simply copies nothing.</li>
+<li>An installed file keeps the date it had on your machine, and a copied file the date of its source.</li>
+<li>A file named by several lines is packed only once.</li>
+<li>One line can install thousands of files. Ten thousand small ones build in seconds and install in a few more.</li>
+<li>The source of Install File(s) cannot hold script variables, because it is read when you compile. It can hold <a href="@/learn/compiler-variables.html">compiler variables</a>.</li>
+</ul>
+<p>What happens when a file is already there, or is in use, is the subject of <a href="@/learn/replacing-files.html">the next page</a>.</p>

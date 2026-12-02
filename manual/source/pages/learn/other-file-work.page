@@ -1,0 +1,37 @@
+title: Directories, deleting and editing files
+lede: Besides installing files, a script can create and remove directories, delete and rename, and change what is inside a text or INI file that is already there.
+keywords: delete rename directory folder attributes ini text file edit insert line binary encoding
+see: Create Directory, Delete File(s), Delete Directory, Edit INI File, Insert Line Into Text File, Read/Update Text File, learn/installing-files
+---
+<h2 id="directories" data-nav="Directories">Directories, deleting, renaming</h2>
+<div class="table"><table>
+<tbody>
+<tr><td>[[Create Directory]]</td><td>Rarely needed, since every action that writes a file creates its directory. Use it for a directory that starts empty.</td></tr>
+<tr><td>[[Delete File(s)]]</td><td>Deletes a file, or the files matching a pattern in one directory. Something that is not there is not an error.</td></tr>
+<tr><td>[[Delete Directory]]</td><td>Deletes a directory with everything in it, or only when it is empty. It refuses the root of a drive.</td></tr>
+<tr><td>[[Rename File/Directory]]</td><td>Renames in place. The new name is a name, not a path.</td></tr>
+<tr><td>[[Set File Attributes]]</td><td>Gives files <em>exactly</em> the attributes you tick, and clears the others.</td></tr>
+</tbody></table></div>
+<div class="callout trap"><strong>Delete Directory deletes what the user put there too.</strong><p>Uninstall never does that: it removes only what the log recorded, and leaves a directory that still holds something. Use Delete Directory to clear a cache or a temporary folder of your own, not to tidy up after an installation.</p></div>
+
+<h2 id="editing" data-nav="Editing files">Changing a file that is there</h2>
+<div class="table"><table>
+<tbody>
+<tr><td>[[Edit INI File]], [[Read INI Value]]</td><td>One value in an INI file: set it, read it, or delete a key or a whole section.</td></tr>
+<tr><td>[[Insert Line Into Text File]]</td><td>One line into a text file: before, after or in place of the first line that matches a search text, or at a line number.</td></tr>
+<tr><td>[[Read/Update Text File]]</td><td>A block that runs once for each line of a file, with the line in a variable. With Update Lines, what the variable holds at the End is written back.</td></tr>
+<tr><td>[[Read/Write Binary File]]</td><td>Bytes at a position in a file, as hex or as text in a given encoding.</td></tr>
+</tbody></table></div>
+<p>This loop rewrites one setting in a configuration file and leaves every other line alone:</p>
+~~~script
+Update Lines of %MAINDIR%\server.cfg into LINE loop
+   If Left(LINE, 5) = "port=" then
+      Set Variable LINE to port=%PORT%
+   End
+End
+~~~
+<p>The two text actions keep a file's encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page.</p>
+
+<h2 id="uninstall" data-nav="Uninstall">What uninstall makes of it</h2>
+<p>Of everything on this page, uninstall undoes only two things: a directory that was created (removed when empty) and an INI value that was set (deleted). Deletions and renames cannot be undone, and edits to text and binary files are not recorded.</p>
+<p>If a line you add to a text file must go again on uninstall, install the whole file from a copy of your own instead, and let uninstall remove the file.</p>

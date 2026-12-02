@@ -1,0 +1,16 @@
+title: Dialog controls
+tree: About the controls
+class: landing
+lede: A control is one thing on a dialog of your own: a text, a box to fill in, a button. There are nine kinds.
+keywords: controls widgets dialog elements list
+see: learn/custom-dialogs, learn/designer, learn/dialog-conditions, Custom Dialog, Wizard Loop
+---
+{{controls}}
+
+<h3>What every control has</h3>
+<ul>
+<li><b>Left</b>, <b>Top</b>, <b>Width</b> and <b>Height</b>, in pixels at 100% display scaling. You set them by dragging in <a href="@/learn/designer.html">the designer</a>, or by typing.</li>
+<li><b>Show when</b>: an expression that decides whether the control is visible. All but the Group Box also have <b>Enable when</b>. See <a href="@/learn/dialog-conditions.html">Dialogs that follow the user</a>.</li>
+<li>A control that takes an answer names the <b>variable</b> the answer goes into, by its bare name. It starts with that variable's value when the variable has been set.</li>
+</ul>
+<p>In Studio, the controls are added from the list on the left of the designer.</p>

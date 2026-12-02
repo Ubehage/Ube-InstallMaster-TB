@@ -1,40 +1,57 @@
 Module HelpPages
-    ' Opens the manual: the HTML pages in the "help" folder beside Studio,
-    ' shown by the user's own browser.
+    ' Opens the manual: the pages in the "help" folder beside Studio, shown
+    ' by the user's own browser. help\index.html is the viewer, with the
+    ' topic tree beside the page; every page also opens on its own.
 
     Private Declare PtrSafe Function ShellExecuteW Lib "shell32" (ByVal window As LongPtr, ByVal operation As LongPtr, ByVal file As LongPtr, ByVal parameters As LongPtr, ByVal directory As LongPtr, ByVal showCommand As Long) As LongPtr
 
     Private Const ShowNormal As Long = 1
     Private Const HelpFolder As String = "help"
+    Private Const ViewerPage As String = "index"
 
-    ' The page of the manual that lists every action.
-    Public Const ActionsPage As String = "actions"
+    ' The page about the dialog designer.
+    Public Const DesignerHelpPage As String = "learn/designer"
 
-    ' Opens a page of the manual, such as "index" or "dialogs". With a
-    ' place, the page opens at that heading: for the actions page, the
-    ' name of an action.
-    Public Sub ShowHelpPage(ByVal page As String, Optional ByVal place As String = "")
-        Dim file As String = ParentPath(ProgramPath()) & "\" & HelpFolder & "\" & page & ".html"
-        If Not FileExists(file) Then
+    ' Opens the manual. Without a page it opens at its contents; with one,
+    ' such as "learn/variables", at that page, with the topic tree beside it.
+    Public Sub ShowHelpPage(Optional ByVal page As String = "")
+        Dim folder As String = ParentPath(ProgramPath()) & "\" & HelpFolder & "\"
+        Dim viewer As String = folder & ViewerPage & ".html"
+        If Not FileExists(viewer) Then
             MsgBox "The manual was not found. Its pages belong in a folder named '" & HelpFolder & "' beside UbeStudio.exe.", vbExclamation, "Ube InstallMaster"
             Exit Sub
         End If
 
-        ' Windows drops the place when it hands a file to the browser, so
-        ' a page that is to open at a heading is reached through a small
-        ' page of our own that sends the browser on.
-        If Len(place) > 0 Then
-            Dim forward As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeInstallMasterHelp.html"
-            WriteTextFile forward, "<!doctype html><meta charset=""utf-8""><meta http-equiv=""refresh"" content=""0; url=" & FileAddress(file) & "#" & HelpAnchor(place) & """><title>Ube InstallMaster</title>"
-            file = forward
+        Dim pageFile As String = folder & Replace(page, "/", "\") & ".html"
+        If Len(page) = 0 Or Not FileExists(pageFile) Then
+            OpenInBrowser viewer
+            Exit Sub
         End If
-        ShellExecuteW 0, StrPtr("open"), StrPtr(file), 0, 0, ShowNormal
+
+        ' The viewer shows the page named after # in its address. Windows
+        ' drops that part when it hands a file to the browser, so the viewer
+        ' is reached through a small page of our own that sends the browser
+        ' on. When that page cannot be written, the page is opened by
+        ' itself; it has a link to the topic tree.
+        Dim address As String = FileAddress(viewer) & "#" & page & ".html"
+        Dim forward As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeInstallMasterHelp.html"
+        On Error GoTo WithoutViewer
+        WriteTextFile forward, "<!doctype html><meta charset=""utf-8""><meta http-equiv=""refresh"" content=""0; url=" & address & """><title>Ube InstallMaster</title><p><a href=""" & address & """>Open the manual</a></p>"
+        On Error GoTo 0
+        OpenInBrowser forward
+        Exit Sub
+    WithoutViewer:
+        OpenInBrowser pageFile
     End Sub
 
-    ' The name of a heading as the manual's pages mark it: small letters
-    ' and digits, with one hyphen for whatever lies between them.
-    ' "Install File(s)" is "install-file-s". The tool that builds the
-    ' manual follows the same rule.
+    ' Opens the page of an action, by the action's name.
+    Public Sub ShowActionHelp(ByVal actionName As String)
+        ShowHelpPage "actions/" & HelpAnchor(actionName)
+    End Sub
+
+    ' The file name of an action's page: small letters and digits, with one
+    ' hyphen for whatever lies between them. "Install File(s)" is
+    ' "install-file-s". The tool that builds the manual follows the same rule.
     Public Function HelpAnchor(ByVal name As String) As String
         Dim result As String
         Dim index As Long
@@ -50,6 +67,10 @@ Module HelpPages
         If Right$(result, 1) = "-" Then result = Left$(result, Len(result) - 1)
         Return result
     End Function
+
+    Private Sub OpenInBrowser(ByVal file As String)
+        ShellExecuteW 0, StrPtr("open"), StrPtr(file), 0, 0, ShowNormal
+    End Sub
 
     ' A file's path as a browser wants it.
     Private Function FileAddress(ByVal path As String) As String

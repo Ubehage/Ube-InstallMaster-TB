@@ -1,0 +1,41 @@
+== Flow
+overview:
+<p>The Flow actions decide which lines run, and in what order. They change nothing on the computer themselves: they are the ifs, loops and jumps that hold the rest of the script together, plus the lines that are settled when the installer is built.</p>
+result: Ifs, loops, jumps, remarks, and the lines settled when you compile.
+see: learn/lines-and-blocks, learn/expressions, learn/compiler-variables, learn/included-scripts
+
+== Variables
+overview:
+<p>The Variables actions put something into a variable: a value you give, a fact about the computer, the answer to a test. None of them changes the computer. Use them to find out what a script needs to know before it acts.</p>
+result: Set variables, read the registry and INI files, and test the computer.
+see: learn/variables, learn/expressions, learn/checking-the-computer, learn/results-and-errors
+
+== Files
+overview:
+<p>The Files actions install, copy, delete and edit files and directories. These are the lines that do an installer's main work. Every one of them insists on a full path, so a variable that was never set stops the line instead of sending it somewhere unexpected.</p>
+result: Install, copy, delete and rename files; edit text, INI and binary files.
+see: learn/installing-files, learn/replacing-files, learn/other-file-work, learn/uninstall
+
+== System
+overview:
+<p>The System actions reach into Windows itself: the registry, shortcuts, programs, DLLs, services, fonts and the PATH. Many of them need administrator rights when they act for all users, and Compile warns you when a script does something the installer will not have the rights for.</p>
+result: Registry, shortcuts, programs and DLLs, services, fonts and the PATH.
+see: learn/registry, learn/shortcuts, learn/running-programs, learn/services, learn/administrator-rights
+
+== Internet
+overview:
+<p>The Internet actions speak HTTP and HTTPS: ask whether a server is there, send it something, download a file. All three report the server's answer the same way, as a number in a variable: <code>200</code> for success, <code>0</code> when no answer came.</p>
+result: Check a connection, post to a server, download a file.
+see: learn/internet, learn/results-and-errors
+
+== Uninstall
+overview:
+<p>The Uninstall actions make an installation removable. One opens the install log, which records what the script creates; one writes the uninstaller and lists the program in Windows. There is no uninstall script to write: uninstall is the log read backwards.</p>
+result: The install log and the entry under Installed apps.
+see: learn/uninstall, learn/restarts, learn/first-installer
+
+== User Interface
+overview:
+<p>The User Interface actions are everything the user sees. Setup shows no screens of its own, so every message, question, dialog and status text is one of these lines. They change nothing on the computer, and they all work in a test run.</p>
+result: Messages, prompts, your own dialogs, wizards and progress.
+see: learn/asking-the-user, learn/custom-dialogs, learn/wizards, learn/progress, controls/index

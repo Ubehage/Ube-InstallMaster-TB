@@ -1,0 +1,30 @@
+title: Testing a script
+lede: You can run a script from Studio in three ways. Two of them change nothing on your computer, so you can try an installer as often as you like while you write it.
+keywords: test run simulate walk through sandbox dry run f5 f6 f8 debug
+see: learn/stepping, learn/silent-installs, learn/before-you-ship, learn/administrator-rights, learn/studio-window
+---
+<div class="table"><table>
+<thead><tr><th>Command</th><th>Key</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td><b>Walk through</b></td><td><kbd>F8</kbd></td><td>Every action that changes the computer is skipped. Messages, dialogs, variables and branching work as usual.</td></tr>
+<tr><td><b>Simulate</b></td><td><kbd>F6</kbd></td><td>Every action is carried out, with every change sent to a sandbox that is deleted when the run ends.</td></tr>
+<tr><td><b>Run</b></td><td><kbd>F5</kbd></td><td>Every action is carried out for real, on this computer.</td></tr>
+</tbody></table></div>
+<p>The engine is the one Setup uses, so the script behaves as it will in the installer. Each line that a test run simulates or skips is listed in <b>Messages</b>.</p>
+
+<h2 id="walk-through" data-nav="Walk through">Walk through: check the flow</h2>
+<p>Use it to click through your wizard, try each branch and read your messages. It needs none of the files the script installs, so it works on a script whose <code>files</code> folder does not exist yet. Actions that only read (does this file exist, what is in the registry) still read the real computer.</p>
+
+<h2 id="simulate" data-nav="Simulate">Simulate: watch it work</h2>
+<p>Files and directories go to a private directory under <code>%TEMP%</code>, and registry values to a private key. Later lines see those changes laid over the real computer: a file the script installed is found by a later [[Check If File/Dir Exists]], and a value it wrote can be read back. You get the real timing and the real progress bar.</p>
+<p>A simulation has three limits. Know them before you trust it.</p>
+<ul>
+<li><b>It cannot hide something real.</b> A real file that the script deletes or renames stays where it is, so a later line still finds it.</li>
+<li><b>It leaves out what no sandbox can hold.</b> [[Execute Program]], [[Call DLL Function]], the service actions, registering libraries and fonts, and [[Post to HTTP Server]] are listed as not simulated, and their result variables are not set. A script that branches on such a result takes the branch for an empty variable.</li>
+<li><b>[[Search for File]]</b> looks at the real disk only.</li>
+</ul>
+
+<h2 id="run" data-nav="Run">Run: the real thing, with a caveat</h2>
+<p>A real run from Studio installs for real, but with <em>Studio's</em> rights and with your files read from disk. The installer has its own rights and its own copy of the files. Studio asks before a real run of a script that needs <a href="@/learn/administrator-rights.html">administrator rights</a> it does not have.</p>
+<p>So the last test is always the compiled installer itself: see <a href="@/learn/before-you-ship.html">Before you ship</a>.</p>
+<div class="callout"><strong>Want to see each line as it runs?</strong><p>Turn on Pause (<kbd>F9</kbd>) before any of the three, and <a href="@/learn/stepping.html">step through the script</a>.</p></div>

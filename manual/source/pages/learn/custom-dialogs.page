@@ -1,0 +1,40 @@
+title: Custom dialogs
+lede: A Custom Dialog is a window you design yourself. It is one line of the script, and it can ask as many things as you like in one go.
+keywords: dialog window form controls buttons inputs design ok cancel
+see: Custom Dialog, controls/index, learn/designer, learn/dialog-conditions, learn/wizards
+---
+<p>Insert a [[Custom Dialog]] line and <a href="@/learn/designer.html">the designer</a> opens. You place controls on the dialog, and each control that takes an answer names the variable the answer goes into. When the user closes the dialog with one of your buttons, those variables are set and the script goes on.</p>
+
+<h2 id="controls">The controls</h2>
+<div class="table"><table>
+<thead><tr><th>Control</th><th>What it is</th><th>What it stores</th></tr></thead>
+<tbody>
+<tr><td>[[control:Label]]</td><td>Text that explains or names something.</td><td>Nothing.</td></tr>
+<tr><td>[[control:Text Box]]</td><td>A box to type one line in.</td><td>What was typed.</td></tr>
+<tr><td>[[control:Long Text]]</td><td>Text to read, in a box that scrolls: a licence.</td><td>Nothing.</td></tr>
+<tr><td>[[control:Check Box]]</td><td>A box to tick.</td><td><code>Yes</code> or <code>No</code>.</td></tr>
+<tr><td>[[control:Radio Button]]</td><td>One of several choices.</td><td>The value of the selected button.</td></tr>
+<tr><td>[[control:Drop-down List]]</td><td>A list to choose one option from.</td><td>The chosen option.</td></tr>
+<tr><td>[[control:Push Button]]</td><td>A button that closes the dialog.</td><td>Its value, or its caption.</td></tr>
+<tr><td>[[control:Browse Button]]</td><td>Opens the folder or file chooser.</td><td>Nothing itself: it fills a Text Box.</td></tr>
+<tr><td>[[control:Group Box]]</td><td>A frame around related controls.</td><td>Nothing.</td></tr>
+</tbody></table></div>
+<p>An input starts with its variable's value when the variable has been set, and otherwise with its own default. That one rule does a lot: it lets a wizard's Back button show what the user entered before, and it lets a variable from the command line fill in a dialog in advance.</p>
+<p>Any text on a dialog may use <code>%VARIABLES%</code>.</p>
+
+<h2 id="buttons">Buttons are yours</h2>
+<p>A dialog has only the buttons you give it. Every Push Button does the same two things: it stores its value in its variable, and it closes the window. Afterwards the script tests the variable to see which button it was.</p>
+~~~script
+Custom Dialog "Old version found"
+If CHOICE Equals "Remove" then
+   Delete Directory %OLDDIR%
+ElseIf CHOICE Equals "Cancel" then
+   Exit Installation with code 2
+End
+~~~
+<p>This dialog has three buttons that share the variable <code>CHOICE</code>, with the values <code>Remove</code>, <code>Keep</code> and <code>Cancel</code>.</p>
+<p>Before a button closes the window, what the user entered is stored, and a Text Box marked <b>May not be left empty</b> is asked for. Give the Cancel button the wizard role <code>Cancel</code> and it skips both: it stores only its own value, <kbd>Esc</kbd> presses it, and the window's close box counts as it.</p>
+<p>Compile refuses a dialog without any Push Button, since nothing but the close box could close it.</p>
+
+<h2 id="sizes">Sizes</h2>
+<p>Positions and sizes are in pixels at 100% display scaling. Setup scales the whole dialog to the user's setting, so you design once.</p>

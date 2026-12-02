@@ -1,0 +1,258 @@
+== Remark
+keywords: comment note rem blank line
+overview:
+<p>A Remark is a note to yourself, or to whoever opens the script after you. It does nothing when the installer runs. Use one wherever a line needs a reason: why a file is installed, what a variable is for, what the next ten lines are about.</p>
+<p>Studio shows remarks in green, so they double as headings that divide a long script into parts. A Remark with no text makes a blank line.</p>
+@Text: Anything you like. Leave it empty for a blank line in the listing.
+details:
+<p>The first Remark of a script has one extra job. When you save the script in the <code>templates</code> folder beside Studio, that text is what <b>New</b> shows as the template's description. See <a href="@/learn/templates.html">Templates</a>.</p>
+example: Two remarks explain a step, with an empty one between the parts of the script.
+> Rem  Ask where to install, unless the command line said so.
+> If MAINDIR Equals "" then
+>    Browse for Directory into MAINDIR
+> End
+> Rem
+> Rem  From here on, everything is recorded for uninstall.
+> Install.log: Open Log %MAINDIR%\Install.log
+result: The user never sees any of the three remarks. Setup passes over them and carries out the other lines.
+see: learn/lines-and-blocks, learn/templates, Label
+
+== If Statement
+keywords: condition compare test branch decision then
+overview:
+<p>If lets a script decide. It compares a variable with a value, and when the comparison holds, the lines up to the matching [[Else Statement|Else]] or [[End Statement|End]] run. When it does not hold, Setup skips them.</p>
+<p>Reach for it whenever something depends on the user's choice or on the computer: install the samples only if the box was ticked, set a default only if nothing was given, show a warning only on an old Windows.</p>
+@Variable: The <em>name</em> of the variable on the left side, without percent signs: <code>MAINDIR</code>. Not used by <code>Expression True</code>.
+@Comparison: How the two sides are compared. <code>Equals</code> minds capitals; the two <code>(Ignore Case)</code> ones and <code>Contains</code> do not. The four ordering comparisons compare as numbers when both sides are numbers, and as text otherwise. <code>Expression True</code> ignores the variable and tests the expression in the value field.
+@Value: The right side: text, which may hold <code>%VARIABLES%</code>. Leave it empty to test for "nothing". With <code>Expression True</code>, an <a href="@/learn/expressions.html">expression</a> such as <code>Len(SERIAL) = 16</code>.
+details:
+<p>Every If needs its own End. Lines inside the block are indented in the listing, which makes a missing End easy to spot, and Compile names the line when blocks do not match.</p>
+<p>The ordering comparisons are not meant for version numbers: <code>10.0.22000</code> is not a number, so it is compared as text. Use [[Check Configuration]] to test the Windows version.</p>
+example: This gives the installation directory a default, but only when the command line has not set one already.
+> If MAINDIR Equals "" then
+>    Set Variable MAINDIR to %PROGRAM_FILES%\My App
+> End
+result: Started normally, the installer finds <code>MAINDIR</code> empty and sets it to the folder below Program Files. Started as <code>Setup.exe MAINDIR="D:\Apps\My App"</code>, the comparison does not hold, the block is skipped, and the directory from the command line stays.
+see: ElseIf Statement, Else Statement, End Statement, While Statement, learn/expressions, learn/lines-and-blocks
+
+== ElseIf Statement
+like: If Statement
+keywords: condition otherwise branch else if
+overview:
+<p>ElseIf adds another test to an [[If Statement|If]] block. It is looked at only when no earlier branch of the block ran. Use it when there are more than two cases: this edition, that edition, or anything else.</p>
+<p>A block may hold as many ElseIf lines as you need. Setup runs the first branch whose comparison holds and then continues after the End.</p>
+details:
+<p>An ElseIf belongs between the If and the [[Else Statement|Else]], if there is one. Compile reports an ElseIf outside an If block.</p>
+example: The installer chooses a data folder by edition. <code>EDITION</code> was set earlier, by a dialog or on the command line.
+> If EDITION Equals "Pro" then
+>    Set Variable DATADIR to %MAINDIR%\pro-data
+> ElseIf EDITION Equals "Lite" then
+>    Set Variable DATADIR to %MAINDIR%\lite-data
+> Else
+>    Set Variable DATADIR to %MAINDIR%\data
+> End
+result: With <code>EDITION</code> holding <code>Lite</code>, the first comparison fails, the ElseIf holds, and <code>DATADIR</code> becomes the lite folder. The Else branch is not looked at.
+see: If Statement, Else Statement, End Statement, learn/expressions
+
+== Else Statement
+keywords: otherwise branch
+overview:
+<p>Else starts the part of an [[If Statement|If]] block that runs when nothing above it did. It has no fields: it is simply the "otherwise".</p>
+details:
+<p>A block has at most one Else, and it comes after every [[ElseIf Statement|ElseIf]]. The four actions that can open a block themselves ([[Display Message]] and the three Check actions) may be followed by an Else too.</p>
+example: A message box asks a question. The block runs for Yes, and the Else for No.
+> Display Message "Keep your settings?" (start block)
+>    Rem  Yes: leave the old file alone.
+> Else
+>    Delete File(s) %APPDATA%\My App\settings.ini
+> End
+result: The settings file is deleted only when the user answers No.
+see: If Statement, ElseIf Statement, End Statement, Display Message
+
+== End Statement
+keywords: close block end if end while wend
+overview:
+<p>End closes a block. Whatever opened it (an [[If Statement|If]], a [[While Statement|While]], a [[Wizard Loop]], a [[Read/Update Text File]] loop, or a [[Display Message]] or Check action that was asked to start a block), one End finishes it.</p>
+<p>An End always closes the innermost block that is still open, so blocks nest the way brackets do.</p>
+details:
+<p>You do not need to count them yourself. Compile reports an End without a block and a block without an End, and names the line. In the listing, every line inside a block is indented, so a script with a missing End looks wrong at a glance.</p>
+<p>For a loop, End is also where Setup goes back to the top to test the condition again.</p>
+example: Two blocks, one inside the other. The first End closes the message's block, the second closes the check's.
+> Check If File Exists: %MAINDIR%\app.exe (start block)
+>    Display Message "Replace the existing copy?" (start block)
+>       Delete File(s) %MAINDIR%\app.exe
+>    End
+> End
+result: The file is deleted only when it exists and the user answers Yes. In every other case the script carries on after the last End.
+see: If Statement, While Statement, Wizard Loop, learn/lines-and-blocks
+
+== While Statement
+like: If Statement
+keywords: loop repeat until do
+overview:
+<p>While repeats the lines up to the matching [[End Statement|End]] for as long as its comparison holds. Use it to try something a few times, to wait for something, or to work through a list.</p>
+<p>The comparison is tested before every round. If it does not hold the first time, the block does not run at all.</p>
+details:
+<p>Something inside the block must change the variable that is tested, or the loop never ends. Nothing stops a loop whose condition stays true. If a script seems to hang, turn on Pause (<kbd>F9</kbd>) and <a href="@/learn/stepping.html">step through it</a> to watch the variable.</p>
+<p>A [[Jump To]] may leave the loop at any time.</p>
+example: The user gets three tries to close a program whose file must be replaced.
+> Set Variable TRIES to 0
+> Check In-use File %MAINDIR%\app.exe into STATE
+> While TRIES < 3 And STATE = "In Use" loop
+>    Display Message "Please close My App, then click OK"
+>    Check In-use File %MAINDIR%\app.exe into STATE
+>    Set Variable TRIES to TRIES + 1
+> End
+result: If the program is not running, the block never runs. Otherwise the message is shown until the file is free, three times at most. The While line uses the comparison <code>Expression True</code>, so the listing shows the expression itself.
+see: If Statement, End Statement, Jump To, Check In-use File, learn/expressions
+
+== Label
+keywords: goto mark target place
+overview:
+<p>A Label gives a place in the script a name, so that [[Jump To]] can continue there. On its own it does nothing: Setup passes over it like a remark.</p>
+@Name: Letters, digits and underscores, as for a variable. It is kept as you write it, and capitals do not matter when a jump looks for it.
+details:
+<p>Compile reports a name that is used for two labels.</p>
+example: A label marks the place to come back to when the user's answer is not good enough.
+> Label ASK_PORT:
+> Prompt for Text into PORT
+> If PORT Less Than "1024" then
+>    Display Message "Choose a port from 1024 up"
+>    Jump To ASK_PORT
+> End
+result: The prompt comes back until the user types 1024 or more. The Label line itself shows nothing.
+see: Jump To, While Statement, learn/lines-and-blocks
+
+== Jump To
+keywords: goto branch skip label
+overview:
+<p>Jump To continues the script at the line after a [[Label]]. The label may be above the jump, to do something again, or below it, to skip ahead.</p>
+<p>Most of the time a block says the same thing more clearly. A jump earns its place in two situations: an "ask again" loop around a prompt, and one shared way out at the bottom of a script.</p>
+@Label: The name of the label, exactly as its Label line has it apart from capitals.
+details:
+<p>A jump may go into or out of any block. Blocks are found by their position in the script, not remembered as they are entered. So if you jump into the middle of an If block, the rest of that branch runs and the script carries on after its End. Jumping out of a While simply leaves the loop.</p>
+<p>One loop should be left only through its End: [[Read/Update Text File]] with Update Lines saves the file there.</p>
+fails: Compile reports a jump to a label that does not exist, so a script with one is never built.
+example: Several checks share one way out at the bottom of the script.
+> Check HTTP Connection https://example.com/ into ONLINE
+> If ONLINE Not Equal "200" then
+>    Jump To NO_INTERNET
+> End
+> Download File https://example.com/data.zip to %MAINDIR%\data.zip
+> Exit Installation with code 0
+> Label NO_INTERNET:
+> Display Message "No internet connection"
+> Exit Installation with code 4
+result: Without a connection the script continues at the line after the label: the message is shown and the installer ends with exit code 4. With a connection, the download runs and the script ends before it reaches the label.
+see: Label, While Statement, Exit Installation, learn/lines-and-blocks
+
+== Exit Installation
+keywords: stop quit abort end exit code return
+overview:
+<p>Exit Installation stops the script at once and ends the installer. Use it when going on makes no sense: a requirement is not met, the user said no, a download failed.</p>
+<p>It shows no message of its own. If the user should know why the installer is ending, put a [[Display Message]] on the line before.</p>
+@Exit Code: The number the installer returns to whoever started it. <code>0</code> means success by convention. Give each way out a number of its own and a calling program or script can tell them apart.
+details:
+<p>An install log that is open stays as it is, so whatever was installed up to this line can still be uninstalled.</p>
+<p>The codes <code>1</code> and <code>3010</code> have meanings of their own: see <a href="@/learn/silent-installs.html">Silent installs and exit codes</a>.</p>
+example: The installer refuses to go on when a requirement is missing.
+> Check If File Does Not Exist: %SYS%\vcruntime140.dll (start block)
+>    Display Message "The Visual C++ runtime is missing"
+>    Exit Installation with code 2
+> End
+result: When the file is missing, the user sees the message, and after OK the installer ends. A script or management tool that started the installer receives exit code 2.
+see: Display Message, Jump To, learn/silent-installs, learn/results-and-errors
+
+== Include Script
+keywords: import share reuse common file
+overview:
+<p>Include Script puts the lines of another script file in the place of this line, as if you had typed them there. Use it to keep something you need in several installers in one file: a licence page, a set of checks, the installation of a prerequisite.</p>
+@File: Another <code>.uis</code> file, relative to this script. It may hold compiler variables, but not script variables: the file is read before the script runs.
+details:
+<p>The lines are brought in when the script is compiled or test-run. The installer carries one finished script and never looks for the file on the user's computer.</p>
+<p>Everything is shared: variables, labels and blocks. A source file or picture named by an included line is looked for beside the <em>included</em> script, so a script and its files can live together in one folder. See <a href="@/learn/included-scripts.html">Included scripts</a>.</p>
+fails: Compile reports a file that is not there, and one that includes itself. Included scripts may include others, sixteen deep.
+example: Two installers share a licence page that is kept, with its picture, in a folder named <code>common</code>.
+> Wizard Loop
+>    Custom Dialog "Welcome"
+>    Include Script common\licence-page.uis
+>    Custom Dialog "Destination"
+> End
+result: The Custom Dialog in <code>licence-page.uis</code> becomes the second page of the wizard. Change the file, compile both installers again, and both have the new page.
+see: learn/included-scripts, learn/compiler-variables, Compiler Variable If
+
+== Compiler Variable If
+like: If Statement
+keywords: conditional compilation build edition ifdef
+overview:
+<p>Compiler Variable If decides when the installer is <em>built</em>, not when it runs. The lines up to the matching [[Compiler Variable Else]] or [[Compiler Variable End]] are kept in the installer only when the comparison holds. Lines that are left out are not in the installer at all, and neither are the files they would have installed.</p>
+<p>Use it to build several installers from one script: a Pro and a Lite edition, a 64-bit and a 32-bit one. An ordinary [[If Statement|If]] cannot do this, because it ships both branches and chooses on the user's computer.</p>
+@Variable: The name of a compiler variable, defined in <a href="@/learn/settings.html">Settings</a>. Not used by <code>Expression True</code>.
+details:
+<p>The comparison works exactly as in an If, expressions included, but it knows only compiler variables. Any other name is empty at that moment.</p>
+<p>Compiler blocks may be nested and may hold whole If blocks. A compiler block and an ordinary block must not cross: close inside what you opened inside.</p>
+example: One script builds two editions. <code>EDITION</code> is a compiler variable in Settings.
+> Compiler If EDITION Equals "Pro" then
+>    Install File(s) pro\*.* to %MAINDIR%\pro
+> Compiler Else
+>    Install File(s) lite\readme.txt to %MAINDIR%\readme.txt
+> Compiler End
+result: Compiled with <code>EDITION</code> set to <code>Pro</code>, the installer contains the files of the <code>pro</code> folder and no trace of the lite readme. Change the value and compile again for the other edition.
+see: Compiler Variable Else, Compiler Variable End, Halt Compilation, learn/compiler-variables
+
+== Compiler Variable Else
+keywords: conditional compilation otherwise
+overview:
+<p>Compiler Variable Else divides a [[Compiler Variable If]] block. The lines after it are kept in the installer when the comparison of the Compiler Variable If does <em>not</em> hold.</p>
+details:
+<p>A compiler block has at most one Compiler Variable Else. There is no compiler ElseIf: put a second Compiler Variable If inside the Else part when you need three cases.</p>
+example: A debug build gets a log folder; every other build gets a remark in the install log.
+> Compiler If CONFIG Equals "Debug" then
+>    Create Directory %MAINDIR%\debug-logs
+> Compiler Else
+>    Add Text to Install.log "Release build"
+> Compiler End
+result: An installer compiled with <code>CONFIG</code> set to anything but <code>Debug</code> holds only the Add Text line.
+see: Compiler Variable If, Compiler Variable End, learn/compiler-variables
+
+== Compiler Variable End
+keywords: conditional compilation close endif
+overview:
+<p>Compiler Variable End closes a [[Compiler Variable If]] block. Every Compiler Variable If needs one.</p>
+details:
+<p>It closes only compiler blocks, and [[End Statement|End]] closes only ordinary ones. The two kinds must not cross: an If that opens inside a compiler block must end inside it.</p>
+example: The compiler block closes before the ordinary lines go on.
+> Compiler If WITH_SAMPLES Equals "Yes" then
+>    Install File(s) samples\*.* to %MAINDIR%\samples
+> Compiler End
+> Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
+result: The shortcut is created by every build. The samples are in the installer only when <code>WITH_SAMPLES</code> is <code>Yes</code>.
+see: Compiler Variable If, Compiler Variable Else, End Statement
+
+== Halt Compilation
+keywords: stop build error refuse compile
+overview:
+<p>Halt Compilation makes Compile fail with a message of your own. It protects you from building an installer that must not exist: one without a version number, or one for a configuration you forgot to finish.</p>
+@Text: The message Compile shows. It may hold compiler variables.
+details:
+<p>Put it inside a [[Compiler Variable If]] block. Outside one it would refuse every build. Inside a block that is left out, it does nothing.</p>
+example: The build is refused when no version was given.
+> Compiler If VERSION Equals "" then
+>    Halt Compilation: Give the build a VERSION in Settings.
+> Compiler End
+result: With the compiler variable <code>VERSION</code> empty, Compile stops, shows the message in Messages, and writes no installer.
+see: Compiler Variable If, learn/compiler-variables, learn/settings
+
+== Pause
+keywords: wait sleep delay
+overview:
+<p>Pause waits for a moment before the next line runs. It is useful right after starting a program that needs a second to get going, or to keep a status text on screen long enough to read.</p>
+@Milliseconds: How long to wait. 1000 milliseconds are one second.
+details:
+<p>To wait until a program has <em>finished</em>, do not guess with a Pause: tick <b>Wait for the program to exit</b> on [[Execute Program]].</p>
+example: A helper program is started without waiting, and gets two seconds before the script asks whether its service is up.
+> Execute Program %MAINDIR%\agent.exe --start
+> Pause 2000 ms
+> Check Service MyAgent into STATE
+result: The script stands still for two seconds between the two lines.
+see: Execute Program, Start/Stop Service, Display Progress Message

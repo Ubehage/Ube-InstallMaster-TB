@@ -65,11 +65,11 @@ Class ItemForm
         Me.Hide
     End Sub
 
-    ' F1 opens the manual at this action.
+    ' F1 opens the manual at this action's page.
     Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
         If KeyCode = vbKeyF1 And Shift = 0 Then
             KeyCode = 0
-            ShowHelpPage ActionsPage, mDefinition.Name
+            ShowActionHelp mDefinition.Name
         End If
     End Sub
 

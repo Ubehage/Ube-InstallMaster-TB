@@ -1,0 +1,59 @@
+== Open/Close Install.log
+keywords: install log uninstall record open stop resume
+overview:
+<p>Open/Close Install.log starts the install log: the record uninstall works from. From this line on, the script's file, registry and shortcut actions write down what they create, and uninstall later reads that record backwards and undoes it. Without an open log, nothing can be uninstalled.</p>
+<p>The same action can pause the log and resume it, for lines whose work should stay on the computer.</p>
+@Operation: <code>Open Log</code> starts or continues a log. <code>Stop Writing</code> and <code>Resume Writing</code> bracket lines you do not want undone.
+@File: The full path of the log file, needed to open a log. The usual place is <code>%MAINDIR%\Install.log</code>.
+details:
+<p>Open the log as soon as the destination is known, and before the first line whose work should be undone. Nothing done before that is recorded.</p>
+<p>The log is a text file, written line by line as things happen, so an installation that stops half way can still be removed. Opening a log that exists continues it: installing a new version over an old one keeps the old records, and uninstall removes both.</p>
+<p>What is and is not recorded is listed in <a href="@/learn/uninstall.html">Uninstall</a>.</p>
+fails: Open Log without a file stops the script.
+uninstall: The log file itself is removed at the end of an uninstall.
+example: The log is opened once the wizard has settled the destination. A settings file the user will edit is installed while writing is stopped, so uninstall leaves it.
+> Install.log: Open Log %MAINDIR%\Install.log
+> Install File(s) files\*.* to %MAINDIR%
+> Install.log: Stop Writing
+> Install File(s) defaults.ini to %MAINDIR%\settings.ini
+> Install.log: Resume Writing
+> Register Uninstall "My App"
+result: Uninstall removes the program's files and its entry in Windows. The settings file was never recorded, so it stays.
+see: Register Uninstall, Add Text to Install.log, learn/uninstall, Install File(s)
+
+== Add Text to Install.log
+keywords: install log note comment write
+overview:
+<p>Add Text to Install.log writes a line of your own into the install log. It is for people: whoever opens the log later to see what an installation did, or to work out which build was installed. It has no effect on uninstall.</p>
+@Text: The line to write. Variables are filled in.
+details:
+<p>The line is written only while a log is open and writing.</p>
+uninstall: Nothing to undo. The line goes when the log does.
+example: The log notes who installed the program and from where.
+> Install.log: Open Log %MAINDIR%\Install.log
+> Add Text to Install.log "Version %VERSION% installed from %INST%"
+result: The log holds a readable line such as "Version 2.1 installed from D:\Downloads" among its records.
+see: Open/Close Install.log, learn/uninstall, Remark
+
+== Register Uninstall
+keywords: uninstaller installed apps add remove programs control panel settings
+overview:
+<p>Register Uninstall is what makes your program removable from Windows. It writes the uninstaller to the user's computer and lists the program under Installed apps, with its name, publisher and version.</p>
+<p>Put it after the files have been installed. It needs an open install log, because uninstall works from the log.</p>
+@Title: The name Windows shows in the list of installed apps.
+@Registry Name: The name of the entry in Windows' own records. Make it unique, without backslashes, and keep it the same from version to version, or every version gets an entry of its own.
+@Uninstaller: The full path of the uninstaller to write. Usually <code>%MAINDIR%\Uninstall.exe</code>.
+@Publisher: Your name or your company's, shown beside the program.
+@Version: The version shown beside the program.
+@Scope: <code>All Users</code> lists the program for everyone and needs administrator rights. <code>Current User</code> lists it for this user only. Match it to where the files went.
+details:
+<p>The uninstaller is Setup itself without a script or files, so it is small. It carries the same icon and details as your installer. When the installer asked for administrator rights, the log says so and the uninstaller asks for them too.</p>
+<p>The user sees "Do you want to remove <em>name</em>?", then a report. See <a href="@/learn/uninstall.html">Uninstall</a> for what is removed and what is left.</p>
+fails: Without an open install log the script stops and says so.
+uninstall: The uninstaller and the entry in Windows are recorded like everything else, so uninstall removes itself last.
+example: The usual ending of an installation: the log was opened earlier, and this line makes the result removable.
+> Install.log: Open Log %MAINDIR%\Install.log
+> Install File(s) files\*.* to %MAINDIR%
+> Register Uninstall "My App"
+result: Installed apps in Windows Settings lists <code>My App</code>. Choosing Uninstall there starts <code>Uninstall.exe</code>, which removes the files, the entry and itself.
+see: Open/Close Install.log, learn/uninstall, learn/first-installer, learn/administrator-rights

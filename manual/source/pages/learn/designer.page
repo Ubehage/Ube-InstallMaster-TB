@@ -1,0 +1,36 @@
+title: The dialog designer
+lede: Editing a Custom Dialog line opens the designer: the dialog at its real size, with controls you drag into place.
+keywords: designer drag resize grid handles preview picture banner image tab order properties
+see: Custom Dialog, learn/custom-dialogs, learn/dialog-conditions, controls/index, learn/wizards
+---
+<p>The designer has three parts. <b>Add</b>, on the left, puts a new control on the dialog. <b>The surface</b>, in the middle, shows the dialog as the user will see it. <b>Properties</b>, on the right, shows the selected control; with nothing selected it shows the dialog's own properties, such as its title and size.</p>
+
+<h2 id="working">Working on the surface</h2>
+<ul>
+<li>Click a control to select it. Drag it to move it, or drag one of its eight handles to resize it. Dragging snaps to a 4-pixel grid, which keeps things lined up.</li>
+<li>The arrow keys move the selected control one pixel at a time. <kbd>Shift</kbd> with an arrow key resizes it by one pixel, and <kbd>Delete</kbd> removes it.</li>
+<li>Click an empty part of the dialog to select the dialog itself. The handle at its bottom right corner resizes it.</li>
+<li>A Group Box is selected by its frame or its caption, so the controls inside it stay within reach.</li>
+<li><b>Earlier</b> and <b>Later</b> change the selected control's place in the order. That is the order the <kbd>Tab</kbd> key follows.</li>
+<li>Everything can also be typed in the Properties panel, position and size included.</li>
+</ul>
+<p><b>Preview</b> shows the dialog running, through the same code Setup uses, so you can try the buttons and conditions without leaving the designer.</p>
+<div class="callout"><strong>The designer has no undo of its own.</strong><p>Cancel throws away everything done since it opened. OK keeps it, as one step that Studio's <kbd>Ctrl+Z</kbd> can take back.</p></div>
+
+<h2 id="picture">Adding a picture</h2>
+<p>A dialog can show one picture: a BMP, GIF, JPEG or PNG file kept beside your script. Select the dialog itself, and type the file's name in the <b>Picture file</b> property or pick it with the <code>...</code> button. It is packed into the installer when you compile.</p>
+<div class="table"><table>
+<thead><tr><th>Picture layout</th><th>Where the picture goes</th></tr></thead>
+<tbody>
+<tr><td><code>Header Banner</code></td><td>Across the top, as wide as the dialog. A banner 500 pixels wide and 60 high takes the top 60 pixels of a dialog 500 wide.</td></tr>
+<tr><td><code>Left Side</code></td><td>Down the left edge, as tall as the dialog: the classic installer look.</td></tr>
+<tr><td><code>Custom</code></td><td>At the position you type, at its own size or the size you give.</td></tr>
+</tbody></table></div>
+<p>In the first two layouts the picture keeps its proportions and is scaled to the window. It lies <em>under</em> the controls and does not move them, so place your controls beside or below it. The designer shows the picture exactly where Setup will.</p>
+
+<h2 id="tips">A few tips</h2>
+<ul>
+<li>Start from a dialog that works. The <b>Standard installer</b> and <b>Dialog examples</b> <a href="@/learn/templates.html">templates</a> have pages you can copy with <kbd>Ctrl+C</kbd> and paste into your own script.</li>
+<li>Give the pages of a wizard the same size, and put their buttons in the same place, so the window stays still from page to page.</li>
+<li>Mark one button as <b>Pressed by the Enter key</b>. It is also the button a silent installation presses.</li>
+</ul>

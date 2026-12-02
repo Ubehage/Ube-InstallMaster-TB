@@ -1,0 +1,33 @@
+title: Compiler variables
+lede: An ordinary variable gets its value when the installer runs. A compiler variable has its value earlier: when the installer is built. That lets it decide what goes into the installer in the first place.
+keywords: compiler variable build time conditional compilation editions configurations pro lite debug release
+see: Compiler Variable If, Compiler Variable Else, Compiler Variable End, Halt Compilation, learn/settings, learn/included-scripts
+---
+<p>Many scripts never need one. Ordinary variables do everything else, and you can skip this page until you want to build two installers from one script.</p>
+
+<h2 id="two-jobs">The two things they are for</h2>
+<p><b>Leaving lines out of the installer.</b> A [[Compiler Variable If]] block keeps its lines only when its comparison holds. Lines that are left out are not in the installer at all, and neither are the files they would have installed. An ordinary If ships both branches, and all their files, and chooses on the user's computer.</p>
+~~~script
+Compiler If EDITION Equals "Pro" then
+   Install File(s) pro\*.* to %MAINDIR%\pro
+Compiler Else
+   Install File(s) lite\readme.txt to %MAINDIR%\readme.txt
+Compiler End
+~~~
+<p><b>Naming files that are read when you compile.</b> A source file, a picture, an included script, the icon and the installer file cannot use ordinary variables, because those do not exist yet. They can use compiler variables:</p>
+~~~script
+Install File(s) build\%CONFIG%\app.exe to %MAINDIR%\app.exe
+~~~
+
+<h2 id="defining">Defining them</h2>
+<p>Open <a href="@/learn/settings.html">Settings</a> and add each one as a name and a value: <code>EDITION</code> = <code>Pro</code>. To build the other edition, change the value and compile again.</p>
+<p>While the script runs, a compiler variable is an ordinary variable that starts with its value. So <code>%EDITION%</code> also works in every text field, for example in a message. A variable of the same name given on the installer's command line still wins.</p>
+
+<h2 id="rules">The rules</h2>
+<ul>
+<li>A compiler block compares exactly as an [[If Statement|If]] does, expressions included, but it knows only compiler variables. Any other name is empty at that moment.</li>
+<li>Compiler blocks may be nested, and may hold whole If blocks. A compiler block and an ordinary block must not cross: close inside what you opened inside.</li>
+<li>[[Halt Compilation]] inside a compiler block refuses a build that must not be made, with a message of your own.</li>
+<li>Compile's errors keep the line numbers of the script as you wrote it, however many lines were left out above.</li>
+<li>A test run in Studio settles the compiler lines first, just as Compile does.</li>
+</ul>

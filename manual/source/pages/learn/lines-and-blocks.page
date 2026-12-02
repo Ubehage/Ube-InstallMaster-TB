@@ -1,0 +1,43 @@
+title: Lines and blocks
+lede: A script is a list of lines. Setup runs them from the top, one at a time, and stops at the end. Blocks are how some lines get skipped or repeated on the way.
+keywords: if else end while loop nesting indent label jump goto flow control
+see: If Statement, While Statement, End Statement, Label, Jump To, learn/expressions, learn/results-and-errors
+---
+<p>That really is the whole model. There are no events, no functions and no hidden steps: if you can read the listing from top to bottom, you know what the installer does.</p>
+
+<h2 id="blocks">Blocks</h2>
+<p>Some lines open a <b>block</b>, and an [[End Statement|End]] closes it. Whether the lines in between run depends on the line that opened the block.</p>
+~~~script
+If MAINDIR Equals "" then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+ElseIf MAINDIR Contains "Temp" then
+   Display Message "Please choose another folder"
+   Exit Installation with code 1
+Else
+   Rem  The directory came from the command line.
+End
+~~~
+<p>Setup tests the [[If Statement|If]]. If it holds, the first branch runs and the rest is skipped. If not, the [[ElseIf Statement|ElseIf]] is tested, and the [[Else Statement|Else]] branch runs when nothing above it did. Blocks can sit inside blocks, as deep as you like; the listing indents them so you can see where you are.</p>
+<p>These lines open a block:</p>
+<ul>
+<li>[[If Statement]] runs its block when a comparison holds.</li>
+<li>[[While Statement]] repeats its block while a comparison holds.</li>
+<li>[[Wizard Loop]] shows the dialogs in its block as pages of one window.</li>
+<li>[[Read/Update Text File]] runs its block once for each line of a file.</li>
+<li>[[Compiler Variable If]] keeps or drops its block when the installer is built.</li>
+</ul>
+
+<h2 id="shortcut-blocks" data-nav="Without an If">Blocks without an If</h2>
+<p>Four more actions can open a block when you ask them to, and then behave just like an If on their own result: [[Display Message]] (the block runs for Yes or OK), [[Check If File/Dir Exists]], [[Check Disk Space]] and [[Check Configuration]]. The listing marks such a line with <code>(start block)</code>. It saves you a variable and an If:</p>
+~~~script
+Check If File Exists: %MAINDIR%\app.exe (start block)
+   Display Message "Replace the existing copy?" (start block)
+      Delete File(s) %MAINDIR%\app.exe
+   End
+End
+~~~
+<p>You never have to count Ends. Compile refuses a script whose blocks do not match, and tells you which line is the problem.</p>
+
+<h2 id="jumps">Labels and jumps</h2>
+<p>A [[Label]] marks a place, and [[Jump To]] continues at the line after it, above or below. A jump may go into or out of any block: jump into the middle of an If block and the rest of that branch runs, then the script carries on after its End. Jumping out of a While simply leaves the loop.</p>
+<p>Prefer blocks; they are easier to read. A jump earns its place for an "ask again" loop around a prompt, and for one shared exit at the bottom of a script.</p>

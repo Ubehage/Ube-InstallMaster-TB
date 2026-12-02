@@ -1,0 +1,181 @@
+== Display Message
+keywords: message box msgbox alert question confirm yes no ok cancel ask
+overview:
+<p>Display Message shows a message box: a title, a text, an icon, and one to three buttons. Use it to tell the user something, or to ask a question that Yes or No can answer.</p>
+<p>The button the user chooses can go into a variable, and the line can open a block that runs for Yes or OK. For most questions that block is all you need: no variable, no If.</p>
+@Title: The title of the message box. It is also what the script listing shows for the line.
+@Text: The message. Several lines are allowed, and variables are filled in.
+@Icon: The picture beside the text: none, information, warning, question or error.
+@Buttons: Which buttons the box has.
+@Variable: Optional. Receives the button chosen: <code>OK</code>, <code>Yes</code>, <code>No</code> or <code>Cancel</code>.
+@Start Block: The line opens a block, closed by an End, that runs when the user chooses Yes or OK. An Else inside it runs for the other buttons.
+details:
+<p>In a silent installation no box is shown and the answer is the first button: OK, or Yes. Make sure that is the answer you want an unattended installation to give.</p>
+<p>For a question with more than three answers, or one with a box to tick, build a [[Custom Dialog]].</p>
+testrun: Shown in every kind of run. Showing a message changes nothing on the computer.
+example: The user is asked before an existing file is replaced. Buttons is set to Yes/No, the icon to Question, and Start a block is ticked.
+> Display Message "Replace the existing copy?" (start block)
+>    Delete File(s) %MAINDIR%\app.exe
+> Else
+>    Exit Installation with code 2
+> End
+result: Yes deletes the file and the script goes on after the End. No ends the installer with exit code 2. A silent installation answers Yes.
+see: Custom Dialog, Prompt for Text, Else Statement, End Statement, learn/asking-the-user
+
+== Wizard Loop
+keywords: wizard pages back next cancel steps
+overview:
+<p>Wizard Loop turns a run of dialogs into a wizard: one window whose pages the user moves through with Next and Back. Every [[Custom Dialog]] between this line and its [[End Statement|End]] is a page of that window.</p>
+<p>The buttons are your own. Next, Back and Cancel are Push Buttons you place on each page, and the wizard knows which is which by their <b>Wizard Role</b>.</p>
+@Exit Code: The installer's exit code when the user cancels the wizard.
+details:
+<p>Other lines may stand between the pages and run on the way: an If that skips a page, a check that sends the user back with a message. Because Back makes the script continue from the earlier page again, those lines can run more than once. Keep lines that change the computer out of the wizard, and do the installing after its End.</p>
+<p>Cancel asks "are you sure" first. On Yes the script ends with the exit code of this line. Going on from the last page leaves the loop.</p>
+<p>See <a href="@/learn/wizards.html">Wizards</a> for how to lay out the pages so the window stays still.</p>
+testrun: Shown in every kind of run, so <kbd>F8</kbd> is a quick way to click through your pages.
+example: A three-page wizard, with one page that only some users see.
+> Wizard Loop
+>    Custom Dialog "Welcome"
+>    Custom Dialog "Destination"
+>    If SHOWTYPE Equals "Yes" then
+>       Custom Dialog "Installation type"
+>    End
+>    Custom Dialog "Ready to install"
+> End
+result: One window shows the pages in turn. Back on "Ready to install" returns to whichever page was shown before it, "Installation type" or "Destination". After the last page the window closes and the script goes on.
+see: Custom Dialog, control:Push Button, learn/wizards, End Statement
+
+== Set Progress Bar
+keywords: progress bar hide show off on
+overview:
+<p>Set Progress Bar switches the progress bar of the file actions off or on for the lines that follow. The bar appears by itself while files are installed, copied or downloaded, so you only need this line to turn that off: for a quick step that would make the window flicker, or for a whole installer that should stay quiet.</p>
+@State: <code>Off</code> hides the bar from here on. <code>On</code> brings it back.
+details:
+<p>It is on when a script starts. Put the line at the top of the script to switch the bar off for the whole installation. To leave out a single line instead, use that line's own <b>Progress bar</b> field.</p>
+example: A few small files are installed without a bar; the large ones get it back.
+> Set Progress Bar Off
+> Install File(s) licence.txt to %MAINDIR%\licence.txt
+> Install File(s) readme.txt to %MAINDIR%\readme.txt
+> Set Progress Bar On
+> Install File(s) files\*.* to %MAINDIR%
+result: Nothing is shown during the first two lines. The progress window appears for the third.
+see: Display Progress Message, Install File(s), learn/progress
+
+== Custom Dialog
+keywords: dialog window form designer controls page wizard input
+overview:
+<p>Custom Dialog shows a window you design yourself: text, boxes to fill in, boxes to tick, choices, and buttons. It is one line of the script that holds a whole window. Use it whenever a message box or a single prompt is not enough: a welcome page, a licence page, a choice of what to install.</p>
+<p>Inserting or editing this line opens <a href="@/learn/designer.html">the designer</a> instead of the usual properties dialog. The fields below are the dialog's own properties there; the controls each have <a href="@/controls/index.html">properties of their own</a>.</p>
+@Name: Your name for the dialog. The script listing shows it; the user never sees it.
+@Title: The text in the window's title bar.
+@Width: The width of the window's inside, in pixels at 100% display scaling. Setup scales it to the user's setting.
+@Height: The height, measured the same way.
+@Picture: A BMP, GIF, JPEG or PNG file, relative to the script. It is packed into the installer when you compile, and it may hold compiler variables.
+@Picture Layout: Where the picture goes. <code>Header Banner</code> runs across the top, <code>Left Side</code> down the left edge; in both it keeps its proportions and is scaled to the window. <code>Custom</code> puts it where the four fields below say.
+@Picture Left: For the Custom layout: the picture's distance from the left edge.
+@Picture Top: For the Custom layout: its distance from the top.
+@Picture Width: For the Custom layout: its width. With only a width or only a height, the other follows from the picture's proportions; <code>0</code> for both shows it at its own size.
+@Picture Height: For the Custom layout: its height.
+details:
+<p>A dialog has only the buttons you give it, and every Push Button does the same two things: it stores its value in its variable, and it closes the window. The lines after the dialog test that variable to see which button it was.</p>
+<p>Inside a [[Wizard Loop]] the dialog is a page of the wizard's window instead of a window of its own.</p>
+<p>In a silent installation the dialog is not shown: each input keeps its starting value and the default button is pressed.</p>
+fails: Compile reports a dialog without a Push Button (it could only be closed by its close box), and a picture that does not exist or is not one of the four kinds.
+testrun: Shown in every kind of run. Showing a dialog changes nothing on the computer.
+example: A dialog asks what to install. It has two Radio Buttons that share the variable <code>TYPE</code>, with the values <code>Full</code> and <code>Minimal</code>, and an OK button.
+> Custom Dialog "Installation type"
+> If TYPE Equals "Full" then
+>    Install File(s) samples\*.* to %MAINDIR%\samples
+> End
+result: The window stays until the user presses OK. <code>TYPE</code> then holds the value of the selected Radio Button, and the samples are installed only for <code>Full</code>.
+see: Wizard Loop, learn/custom-dialogs, learn/designer, learn/dialog-conditions, controls/index
+
+== Prompt for Text
+keywords: input ask type text box question
+overview:
+<p>Prompt for Text asks the user to type one line of text, in a small ready-made window with OK and Cancel. Use it for a single value: a server name, a port, a name.</p>
+@Title: The title of the window.
+@Description: The text above the box, saying what to type. Several lines are allowed.
+@Variable: The variable that receives what was typed.
+@Default: What the box holds to begin with.
+details:
+<p>Cancel ends the installation with exit code 1. If that is not what you want, ask with a [[Custom Dialog]], which has only the buttons you give it.</p>
+<p>In a silent installation no window is shown and the answer is the default.</p>
+testrun: Shown in every kind of run.
+example: The installer asks for the address of the user's server and writes it to the settings.
+> Prompt for Text into SERVER
+> Edit INI File %MAINDIR%\app.ini [Connection] Server=%SERVER%
+result: Whatever the user types is in <code>SERVER</code> and ends up in the INI file. Run with <code>/S</code>, the default from the line is written instead.
+see: Custom Dialog, Browse for Directory, Display Message, learn/asking-the-user
+
+== Browse for Directory
+keywords: folder chooser picker destination select directory
+overview:
+<p>Browse for Directory shows the Windows folder chooser and stores the directory the user picks. Use it when choosing a folder is the only question, for example where to install or where the user's data is.</p>
+@Title: The title of the chooser.
+@Description: Text that says what the folder is for. Several lines are allowed.
+@Variable: The variable that receives the directory, without a trailing backslash.
+@Default: The directory the chooser starts with.
+details:
+<p>Cancel ends the installation with exit code 1. In a wizard, a Text Box with a [[control:Browse Button]] beside it does the same job on a page of your own and lets the user go back.</p>
+<p>In a silent installation the answer is the default.</p>
+testrun: Shown in every kind of run.
+example: The user chooses where to install, starting from a sensible suggestion.
+> Browse for Directory into MAINDIR
+> Install File(s) files\*.* to %MAINDIR%
+result: The files go to the folder the user picked. With <code>/S</code> they go to the default named in the line.
+see: Prompt for Filename, control:Browse Button, Custom Dialog, learn/asking-the-user
+
+== Prompt for Filename
+keywords: file chooser open save picker select
+overview:
+<p>Prompt for Filename shows the Windows file chooser and stores the file the user picks. It can ask for a file that exists, to open, or for a name to save under. Use it to let the user point at a licence file, a data file to import, or a place to write a report.</p>
+@Title: The title of the chooser.
+@Variable: The variable that receives the full path of the file.
+@Kind: <code>File To Open</code> asks for a file that exists. <code>File To Save</code> asks for a name, which may be new.
+@Filter: The file types the chooser offers, as pairs of a name and a pattern with <code>|</code> between them: <code>Text files|*.txt|All files|*.*</code>.
+@Default: The file the chooser starts with.
+details:
+<p>Cancel ends the installation with exit code 1. In a silent installation the answer is the default.</p>
+<p>The chooser only gives you the name. What happens to the file is up to the next lines.</p>
+testrun: Shown in every kind of run.
+example: The user points at the licence file they were sent, and it is copied into the program's directory.
+> Prompt for Filename into LICENCEFILE
+> Copy Local File(s) %LICENCEFILE% to %MAINDIR%\licence.key
+result: The chosen file is copied and renamed to <code>licence.key</code> on the way, wherever it was and whatever it was called.
+see: Browse for Directory, Copy Local File(s), Parse String, learn/asking-the-user
+
+== Display Text File
+keywords: readme licence release notes show view text
+overview:
+<p>Display Text File shows a text file in a window that scrolls, with a line of your own above it and one button below. Use it to show the ReadMe or the release notes the script has just installed.</p>
+@Title: The title of the window.
+@Description: Text above the file. Several lines are allowed.
+@File: A text file on the user's computer, as a full path.
+@Button Text: The caption of the one button.
+details:
+<p>The file is shown as it is: variables in it are not replaced. It has to be on the user's computer, so install it first.</p>
+<p>In a silent installation the window is not shown. For a licence the user must accept, use a [[Custom Dialog]] with a [[control:Long Text]] and a [[control:Check Box]] instead.</p>
+fails: A file that does not exist stops the script.
+testrun: Shown in every kind of run. A simulation finds a file the script has installed into the sandbox. A walk-through installs nothing, so there a file the script would have installed is missing, and this line stops the run.
+example: The release notes are installed and then shown.
+> Install File(s) ReadMe.txt to %MAINDIR%\ReadMe.txt
+> Display Text File %MAINDIR%\ReadMe.txt
+result: After the file has been installed, a window shows its text until the user presses Close.
+see: Display Message, control:Long Text, Execute Program, learn/asking-the-user
+
+== Display Progress Message
+keywords: status text progress window installing
+overview:
+<p>Display Progress Message puts a line of status text in the progress window, such as "Installing My App...". The text stays until the next Display Progress Message. Use it to tell the user which part of a long installation is under way.</p>
+@Text: The status text. Leave it empty to hide the progress window.
+details:
+<p>The window with the text appears at once, and the bar joins it while a file action works. A line with empty text at the end of the installing part takes the window away again before your closing dialog.</p>
+example: Each part of the installation says what it is doing, and the window is hidden at the end.
+> Display Progress Message "Installing %APPTITLE%..."
+> Install File(s) files\*.* to %MAINDIR%
+> Display Progress Message "Fetching the samples..."
+> Download File https://example.com/samples.zip to %MAINDIR%\samples.zip
+> Display Progress Message ""
+result: The user sees the first text with a bar that fills as the files are written, then the second with a bar for the download, and then the window disappears.
+see: Set Progress Bar, Install File(s), Pause, learn/progress

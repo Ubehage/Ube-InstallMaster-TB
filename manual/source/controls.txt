@@ -1,0 +1,212 @@
+== (common)
+@Left: The control's distance from the left edge of the dialog, in pixels at 100% display scaling. Dragging the control in the designer sets it.
+@Top: Its distance from the top of the dialog.
+@Width: Its width in pixels.
+@Height: Its height in pixels.
+@Enable When: An <a href="@/learn/expressions.html">expression</a>. The control is greyed out while it is false. Empty means always enabled.
+@Show When: An expression. The control is shown only while it is true. Empty means always shown.
+@Initial Focus: The control has the cursor when the dialog opens. Without one, the first control in the order has it.
+
+== Label
+keywords: text caption static heading
+overview:
+<p>A Label is text on the dialog: a heading, an explanation, the name of a box beside it. The user cannot change it, and it stores nothing.</p>
+<p>Labels do more than sit there. Any <code>%VARIABLE%</code> in the text is filled in, and keeps being filled in while the dialog is open. A Label reading <code>Install to %MAINDIR%</code> follows the Text Box for <code>MAINDIR</code> as the user types.</p>
+@Text: The text to show. Several lines are allowed, and variables are filled in.
+details:
+<p>Give the label room. It shows what fits inside its width and height, so a label with three lines of text needs the height for three lines.</p>
+example: A welcome text that names the product, as the Standard installer template has it.
+> control: Label
+>   Left=24
+>   Top=64
+>   Width=452
+>   Height=60
+>   Text=This will install %APPTITLE% %VERSION% on your computer.
+>   Text=
+>   Text=Click Next to continue, or Cancel to leave Setup.
+result: With <code>APPTITLE</code> set to <code>My Application</code> and <code>VERSION</code> to <code>1.0</code>, the dialog reads "This will install My Application 1.0 on your computer.", an empty line, and the sentence about Next and Cancel.
+see: control:Long Text, control:Group Box, learn/custom-dialogs, learn/dialog-conditions
+
+== Text Box
+keywords: input edit field type password entry
+overview:
+<p>A Text Box is a box the user types one line of text into: a folder, a name, a serial number. What was typed goes into the box's variable when the dialog is accepted.</p>
+@Variable: The variable that receives the text. If it already has a value when the dialog opens, the box starts with that value.
+@Default: The text the box starts with when its variable has not been set.
+@Password: Shows dots in place of what is typed.
+@Required: The box may not be left empty. A button that accepts the dialog asks for it first.
+details:
+<p>Starting from the variable's value is what makes a wizard's Back button work (the page shows what the user entered), and it lets a variable from the command line fill in a dialog beforehand.</p>
+<p>A Required box that is hidden or greyed out at the moment is not asked for. A box that is hidden when the dialog is accepted stores nothing.</p>
+example: The destination box of the Standard installer template. <code>MAINDIR</code> is set before the wizard, so the box needs no default.
+> control: Text Box
+>   Left=24
+>   Top=80
+>   Width=358
+>   Height=24
+>   Variable=MAINDIR
+>   Required=Yes
+result: The box opens showing the suggested folder. If the user empties it and presses Next, the dialog asks for it and stays open. Otherwise <code>MAINDIR</code> holds what the box shows.
+see: control:Browse Button, control:Label, Prompt for Text, learn/custom-dialogs
+
+== Long Text
+keywords: licence license agreement readme scroll multiline read-only
+overview:
+<p>A Long Text shows text to read, in a box that scrolls. It is made for a licence agreement or release notes: more text than fits on a dialog. The user cannot change it, and it stores nothing.</p>
+@Text: The text to show. Several lines are allowed.
+details:
+<p>The text is part of the script: you type or paste it into the Text property, and it travels inside the installer. To show a file that is on the user's computer instead, use [[Display Text File]].</p>
+example: A licence page: the text, a box to tick, and a Next button that wakes up when the box is ticked.
+> control: Long Text
+>   Left=24
+>   Top=24
+>   Width=452
+>   Height=200
+>   Text=LICENCE AGREEMENT
+>   Text=
+>   Text=1. You may install this program on ...
+> control: Check Box
+>   Text=I accept the terms
+>   Variable=ACCEPT
+> control: Push Button
+>   Text=Next >
+>   Enable When=ACCEPT = "Yes"
+result: The user can scroll through the whole text. Next stays grey until "I accept the terms" is ticked.
+see: control:Check Box, control:Push Button, Display Text File, learn/dialog-conditions
+
+== Check Box
+keywords: tick option yes no checkbox toggle
+overview:
+<p>A Check Box is a box to tick, for a question with two answers: create a desktop shortcut or not, accept the terms or not. Its variable receives <code>Yes</code> when it is ticked and <code>No</code> when it is not.</p>
+@Text: The caption beside the box.
+@Variable: The variable that receives <code>Yes</code> or <code>No</code>. If it already has a value when the dialog opens, the box starts that way.
+@Default: Whether the box is ticked to begin with, when its variable has not been set.
+details:
+<p>Other controls can follow it while the dialog is open: <code>ACCEPT = "Yes"</code> as the <b>Enable when</b> of a button, or as the <b>Show when</b> of a group of extra options.</p>
+example: The Start menu option of the Standard installer template, and the lines after the wizard that act on it.
+> control: Check Box
+>   Left=24
+>   Top=128
+>   Width=452
+>   Height=20
+>   Text=Create a shortcut in the Start menu
+>   Variable=STARTMENU_SHORTCUT
+>   Default=Yes
+result: The box starts ticked. Later in the script, <code>If STARTMENU_SHORTCUT Equals "Yes" then</code> decides whether the Create Shortcut line runs.
+see: control:Radio Button, control:Push Button, If Statement, learn/dialog-conditions
+
+== Radio Button
+keywords: option choice one of several select exclusive
+overview:
+<p>Radio Buttons offer a choice of one among a few: Typical or Custom, this language or that. All the buttons of one choice share a variable, and each has a value of its own. The variable receives the value of the button that is selected.</p>
+@Text: The caption beside the button.
+@Variable: The variable the buttons of this choice share.
+@Value: What the variable receives when this button is the selected one.
+@Default: Selects this button to begin with, when the variable has not been set. Give it to one button of the choice.
+details:
+<p>On screen, Radio Buttons inside the same [[control:Group Box]], or outside every Group Box, form one group: selecting one clears the others. Keep the two in step. Buttons that share a variable belong in the same Group Box, and two choices on one dialog need a Group Box each.</p>
+<p>For more than four or five options, a [[control:Drop-down List]] takes less room.</p>
+example: Two buttons make one choice. They share <code>TYPE</code>.
+> control: Radio Button
+>   Text=Typical: everything most people need
+>   Variable=TYPE
+>   Value=Typical
+>   Default=Yes
+> control: Radio Button
+>   Text=Custom: let me choose
+>   Variable=TYPE
+>   Value=Custom
+result: Typical is selected when the dialog opens. When the dialog is accepted, <code>TYPE</code> holds <code>Typical</code> or <code>Custom</code>, and a control with the Show when <code>TYPE = "Custom"</code> appears as soon as the second button is clicked.
+see: control:Group Box, control:Drop-down List, control:Check Box, learn/dialog-conditions
+
+== Drop-down List
+keywords: combo box list select choose options
+overview:
+<p>A Drop-down List lets the user pick one option from a list that opens when clicked. Use it when there are too many options for Radio Buttons, or little room: a language, a region, a database type. The variable receives the option chosen.</p>
+@Variable: The variable that receives the chosen option, exactly as it is written in the list.
+@Options: The options, one per line.
+@Default: The option chosen to begin with, when the variable has not been set.
+details:
+<p>The user can only pick from the list, not type something else.</p>
+example: A list of three languages, with English chosen at first.
+> control: Drop-down List
+>   Left=24
+>   Top=80
+>   Width=240
+>   Height=24
+>   Variable=LANGUAGE
+>   Options=English
+>   Options=Deutsch
+>   Options=Norsk
+>   Default=English
+result: After the dialog, <code>LANGUAGE</code> holds <code>English</code>, <code>Deutsch</code> or <code>Norsk</code>, ready for an If or for a path such as <code>lang\%LANGUAGE%.txt</code>.
+see: control:Radio Button, control:Text Box, learn/custom-dialogs
+
+== Push Button
+keywords: button ok next back cancel finish close command
+overview:
+<p>A Push Button is how a dialog ends. Every Push Button does the same two things: it stores its value in its variable, and it closes the window. The script lines after the dialog test the variable to see which button it was.</p>
+<p>A dialog has only the buttons you give it. OK, Cancel, Next, Back, Finish, Install, Skip: they are all Push Buttons with a caption of your choosing.</p>
+@Text: The caption on the button.
+@Variable: The variable that receives the button's value. Several buttons may share one. Without a variable the button only closes the window.
+@Value: What the variable receives. When empty, the caption is stored.
+@Wizard Role: What the button means. <code>None</code> accepts the dialog: the inputs are checked and stored, and in a wizard the script goes on after the page. <code>Back</code> returns to the previous page of a wizard. <code>Cancel</code> gives up: in a wizard it asks whether to cancel the installation.
+@Default Button: The <kbd>Enter</kbd> key presses this button. It is also the button a silent installation presses.
+details:
+<p>Before a button with the role None closes the window, what the user entered is stored in the variables of the inputs, and a Required Text Box that is empty is asked for. Back and Cancel store nothing but their own value.</p>
+<p><kbd>Esc</kbd> presses the Cancel button, and the window's close box counts as Cancel. A Back button is greyed out on a wizard's first page and outside a wizard.</p>
+<p>Compile refuses a dialog without a Push Button.</p>
+example: The three buttons at the bottom of a wizard page, as the Standard installer template has them.
+> control: Push Button
+>   Text=< Back
+>   Value=Back
+>   Wizard Role=Back
+> control: Push Button
+>   Text=Next >
+>   Default Button=Yes
+>   Value=Next
+> control: Push Button
+>   Text=Cancel
+>   Value=Cancel
+>   Wizard Role=Cancel
+result: Enter and a click on Next accept the page and move on. Back shows the previous page with what the user entered there. Cancel and Esc ask whether to cancel the installation.
+see: Wizard Loop, control:Browse Button, learn/custom-dialogs, learn/wizards
+
+== Browse Button
+keywords: folder file chooser picker browse dots
+overview:
+<p>A Browse Button opens the Windows folder or file chooser and puts the user's choice into a Text Box. It is the button usually captioned "Browse..." beside a path. Unlike a Push Button it does not close the dialog.</p>
+@Text: The caption on the button.
+@Kind: Whether the chooser asks for a folder or for a file.
+@Target Variable: The variable of the Text Box to fill. The button finds the box by its variable.
+details:
+<p>The button stores nothing itself. The choice lands in the Text Box, where the user can still edit it, and the Text Box stores it when the dialog is accepted.</p>
+example: The Browse button of the Standard installer template, beside the Text Box for <code>MAINDIR</code>.
+> control: Browse Button
+>   Left=390
+>   Top=79
+>   Width=86
+>   Height=26
+>   Text=Browse...
+>   Kind=Folder
+>   Target Variable=MAINDIR
+result: Clicking it opens the folder chooser. The folder the user picks appears in the destination box, and the dialog stays open.
+see: control:Text Box, Browse for Directory, Prompt for Filename, learn/custom-dialogs
+
+== Group Box
+keywords: frame border group section panel
+overview:
+<p>A Group Box is a frame with a caption, drawn around controls that belong together. It tidies a busy dialog, and it has one real job: Radio Buttons inside the same Group Box form one choice.</p>
+@Text: The caption in the frame's top edge.
+details:
+<p>A control belongs to a Group Box when it lies inside the frame. In the designer, select a Group Box by its frame or caption, so that the controls inside it can still be clicked.</p>
+<p>A Group Box has <b>Show when</b> but no <b>Enable when</b>.</p>
+example: A frame around the two Radio Buttons of an installation type.
+> control: Group Box
+>   Left=20
+>   Top=60
+>   Width=460
+>   Height=90
+>   Text=Installation type
+result: The dialog shows a framed area titled "Installation type" with the two choices inside it. Radio Buttons elsewhere on the dialog are a separate choice.
+see: control:Radio Button, control:Label, learn/designer

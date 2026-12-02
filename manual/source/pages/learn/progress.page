@@ -1,0 +1,28 @@
+title: The progress bar
+lede: You do not have to build a progress window. One appears by itself while files are installed, copied or downloaded, and you only decide what it says.
+keywords: progress bar status text installing percent window
+see: Display Progress Message, Set Progress Bar, Install File(s), Download File, learn/installing-files
+---
+<p>The bar follows the bytes written. It moves steadily through one large file and through thousands of small ones alike. For a download it follows the file as it arrives, when the server says how long the file is.</p>
+
+<h2 id="text">Saying what is happening</h2>
+<p>[[Display Progress Message]] puts a line of status text in the progress window. The text stays until the next one, and an empty text hides the window.</p>
+~~~script
+Display Progress Message "Installing %APPTITLE%..."
+Install File(s) files\*.* to %MAINDIR%
+Display Progress Message "Downloading the samples..."
+Download File https://example.com/samples.zip to %MAINDIR%\samples.zip
+Display Progress Message ""
+Custom Dialog "Finished"
+~~~
+<p>The last progress line hides the window before the closing dialog appears.</p>
+
+<h2 id="one-bar-per-line">One bar per line</h2>
+<p>The bar covers the files of the line being carried out, not the whole script. One line with a pattern gives one smooth bar from empty to full; twenty lines with one file each give twenty short ones. That is a good reason to install a folder with a single [[Install File(s)]] line and a pattern.</p>
+
+<h2 id="off">Turning it off</h2>
+<ul>
+<li>[[Set Progress Bar]] switches the bar off, or on again, for the lines that follow. At the top of a script it switches it off for the whole installation.</li>
+<li>[[Install File(s)]], [[Copy Local File(s)]] and [[Download File]] each have a <b>Progress bar</b> field to leave that one line out.</li>
+</ul>
+<p>A <a href="@/learn/silent-installs.html">silent installation</a> shows no progress window at all.</p>

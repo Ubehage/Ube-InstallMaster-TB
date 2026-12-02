@@ -1,0 +1,32 @@
+title: The Studio window
+lede: Studio has three parts: the actions you can use, the script you are writing, and the messages Studio has for you.
+keywords: editor palette listing toolbar keyboard shortcuts keys undo copy paste insert edit
+see: learn/first-installer, learn/lines-and-blocks, learn/testing, learn/stepping, learn/settings
+---
+<ul>
+<li><b>Actions</b>, on the left, lists everything a line can be. Type in the box above the list to narrow it. <kbd>Ctrl+F</kbd> puts the cursor there, and <kbd>Enter</kbd> inserts the first match.</li>
+<li><b>The script</b>, in the middle, shows each line as a sentence. Lines inside a block are indented, and remarks are green.</li>
+<li><b>Messages</b>, at the bottom, shows what Compile and the test runs report. Select a message and Studio selects the line it is about.</li>
+</ul>
+
+<h2 id="editing">Writing a script</h2>
+<p><b>To add a line</b>, double-click an action. Its dialog opens; fill in the fields and press OK. The new line goes in <em>above</em> the line that is selected.</p>
+<p><b>To change a line</b>, double-click it or press <kbd>Enter</kbd>. The same dialog opens. Every action is edited this way, with one exception: a [[Custom Dialog]] line opens <a href="@/learn/designer.html">the dialog designer</a>.</p>
+<p>Lines can be selected in runs (hold <kbd>Shift</kbd>), moved, duplicated, cut and pasted. Copied lines travel as text, so you can paste them into another Studio window, a text editor or an e-mail, and back.</p>
+<p>The gear at the end of the toolbar opens <a href="@/learn/settings.html">Settings</a>: what belongs to the installer as a whole.</p>
+
+<h2 id="keys">Keys</h2>
+<div class="table"><table>
+<thead><tr><th>Key</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl+N</kbd> <kbd>Ctrl+O</kbd> <kbd>Ctrl+S</kbd></td><td>New script, open, save. <kbd>Ctrl+Shift+S</kbd> saves under a new name.</td></tr>
+<tr><td><kbd>Enter</kbd> <kbd>Delete</kbd></td><td>Edit or delete the selected lines.</td></tr>
+<tr><td><kbd>Ctrl+Up</kbd> <kbd>Ctrl+Down</kbd></td><td>Move the selected lines.</td></tr>
+<tr><td><kbd>Ctrl+D</kbd></td><td>Duplicate them.</td></tr>
+<tr><td><kbd>Ctrl+X</kbd> <kbd>Ctrl+C</kbd> <kbd>Ctrl+V</kbd></td><td>Cut, copy, and paste above the selection.</td></tr>
+<tr><td><kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd></td><td>Undo and redo, 200 steps back.</td></tr>
+<tr><td><kbd>F7</kbd></td><td>Compile: check the script and build the installer.</td></tr>
+<tr><td><kbd>F5</kbd> <kbd>F6</kbd> <kbd>F8</kbd></td><td>Run for real, Simulate, Walk through. See <a href="@/learn/testing.html">Testing</a>.</td></tr>
+<tr><td><kbd>F9</kbd> <kbd>F10</kbd> <kbd>Esc</kbd></td><td>Pause before each line, run the next line, stop. See <a href="@/learn/stepping.html">Stepping</a>.</td></tr>
+<tr><td><kbd>F1</kbd></td><td>This manual, at the page of the selected action.</td></tr>
+</tbody></table></div>

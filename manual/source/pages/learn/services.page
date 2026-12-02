@@ -1,0 +1,39 @@
+title: Services, fonts and the PATH
+lede: Three things that belong to Windows as a whole and that an installer may need to set up: a background service, a font, and a directory on the PATH.
+keywords: service background start stop font ttf path environment command line
+see: Create Service, Start/Stop Service, Check Service, Register Font, Add Directory to Path, learn/administrator-rights
+---
+<h2 id="services">Services</h2>
+<p>A service is a program Windows runs in the background, usually from startup and without anyone logged in. Three actions handle them:</p>
+<ul>
+<li>[[Create Service]] creates a service, or gives an existing one of that name new settings. It does not start it.</li>
+<li>[[Start/Stop Service]] starts or stops a service and waits for it to get there.</li>
+<li>[[Check Service]] tells you whether a service exists and what it is doing. It needs no special rights; the other two need administrator rights.</li>
+</ul>
+<p>The pattern for installing, and for updating, a service is the same: stop it, install the files, create it, start it.</p>
+~~~script
+Check Service MyService into STATE
+If STATE Not Equal "Missing" then
+   Stop Service MyService
+End
+Install File(s) service\*.* to %MAINDIR%
+Create Service MyService: "%MAINDIR%\service.exe" --run
+Start Service MyService
+~~~
+<p>On a first installation there is nothing to stop. On an update the service is stopped first, so none of its files is in use while they are replaced. A service that is already in the state you ask for counts as success.</p>
+<p>Uninstall stops and removes a service the installer <em>created</em>, and leaves one it only updated.</p>
+
+<h2 id="fonts">Fonts</h2>
+<p>[[Register Font]] makes a font file usable by every program, at once and after a restart. It does not copy the file: install it first, wherever you like, and then register it.</p>
+~~~script
+Install File(s) fonts\ExampleSans.ttf to %MAINDIR%\fonts\ExampleSans.ttf
+Register Font %MAINDIR%\fonts\ExampleSans.ttf
+~~~
+<p>Registering for all users needs administrator rights; for the current user it does not. Uninstall takes the font out of use again.</p>
+
+<h2 id="path">The PATH</h2>
+<p>[[Add Directory to Path]] adds a directory to the PATH environment variable, of the user or of all users, so that command-line tools in it can be started by name. A directory that is already there is not added twice.</p>
+~~~script
+Add Directory to Path: %MAINDIR%\bin
+~~~
+<p>Programs started afterwards see the change. A command prompt that is already open does not, so tell your users to open a new one. Uninstall takes the directory out again when this line added it, and leaves a PATH that already held it alone.</p>

@@ -1,0 +1,61 @@
+# The topic tree, and with it the reading order of the guides.
+#   = Group        - Subgroup        (=+ and -+ start open)
+#   a page by its path below pages\, without the extension
+#   *actions and *controls stand for the pages the catalog gives
+
+=+ About InstallMaster
+about/index
+about/studio-and-setup
+about/using-this-manual
+
+=+ Learn
+learn/index
+-+ Getting started
+learn/first-installer
+learn/studio-window
+learn/lines-and-blocks
+learn/results-and-errors
+- Variables
+learn/variables
+learn/expressions
+learn/checking-the-computer
+- Talking to the user
+learn/asking-the-user
+learn/custom-dialogs
+learn/designer
+learn/dialog-conditions
+learn/wizards
+learn/progress
+- Files
+learn/installing-files
+learn/replacing-files
+learn/other-file-work
+- Windows
+learn/registry
+learn/shortcuts
+learn/running-programs
+learn/services
+learn/internet
+learn/administrator-rights
+- Uninstall
+learn/uninstall
+learn/restarts
+- Testing
+learn/testing
+learn/stepping
+learn/silent-installs
+learn/before-you-ship
+- Building
+learn/settings
+learn/compiler-variables
+learn/included-scripts
+learn/templates
+learn/script-file
+
+= Action reference
+actions/index
+*actions
+
+= Dialog controls
+controls/index
+*controls

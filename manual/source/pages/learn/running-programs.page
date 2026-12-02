@@ -1,0 +1,35 @@
+title: Running programs
+lede: An installer often needs help from another program: the installer of a runtime, a tool that sets up a database, the ReadMe at the end. Three actions cover it.
+keywords: execute run program launch exit code wait dll call function regsvr32 register com prerequisite
+see: Execute Program, Call DLL Function, Self-Register OCXs/DLLs, learn/internet, learn/administrator-rights, learn/testing
+---
+<h2 id="execute" data-nav="Programs">Starting a program</h2>
+<p>[[Execute Program]] starts a program, or opens a document with whatever program opens it. The one decision is whether to <b>wait</b>.</p>
+<ul>
+<li><b>With waiting</b>, the script goes on when the program has ended, and its exit code can go into a variable. Use this for anything the rest of the script depends on.</li>
+<li><b>Without waiting</b>, the script goes on at once and there is no exit code. Use this to open the ReadMe as the installer finishes.</li>
+</ul>
+~~~script
+Execute Program %TEMP%\vc_redist.exe /quiet /norestart
+If RUNTIME_RESULT Not Equal "0" then
+   Display Message "The runtime could not be installed"
+   Exit Installation with code 5
+End
+~~~
+<p>Here <b>Wait for the program to exit</b> is ticked and <b>Variable for the exit code</b> is <code>RUNTIME_RESULT</code>. Most programs return <code>0</code> for success, but check the documentation of the one you run.</p>
+<div class="callout trap"><strong>The program gets the installer's rights.</strong><p>A program started by an installer that runs as administrator runs as administrator too. Do not use Execute Program to launch your freshly installed application at the end of such an installer, or it will run elevated, with the administrator's settings.</p></div>
+<ul>
+<li>What the program does is not recorded for uninstall.</li>
+<li>A test run does not start it, and the exit code variable is not set. A script that tests the exit code takes the branch for an empty variable in a simulation.</li>
+</ul>
+
+<h2 id="register" data-nav="Libraries">Registering a library</h2>
+<p>[[Self-Register OCXs/DLLs]] registers a COM library or an ActiveX control, as <code>regsvr32</code> does, without its message boxes. It works for 32-bit and 64-bit files. Install the file first, then register it; uninstall unregisters it before deleting it.</p>
+~~~script
+Install File(s) grid.ocx to %MAINDIR%\grid.ocx
+Register %MAINDIR%\grid.ocx
+~~~
+
+<h2 id="dll" data-nav="Calling a DLL">Calling a function in a DLL</h2>
+<p>[[Call DLL Function]] calls an exported function of a 64-bit DLL, with a parameter list you build in its own editor. It reaches anything Windows can do that no action covers.</p>
+<p>It is also the one action that can bring the installer down: a parameter list that does not match the function can end the installer without a message, as it would in any program. Test such a line in a compiled installer, on a machine you can afford to break.</p>

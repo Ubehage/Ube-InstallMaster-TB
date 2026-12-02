@@ -1,0 +1,43 @@
+title: Silent installs and exit codes
+lede: Administrators roll software out without anyone sitting at the computer. Your installer supports that out of the box: /S runs it silently, variables can be set on the command line, and the exit code says how it went.
+keywords: silent unattended quiet /S command line switches parameters exit code return code deployment 3010
+see: learn/variables, learn/restarts, Exit Installation, learn/dialog-conditions, learn/before-you-ship
+---
+~~~text
+MyApp-Setup.exe                           as the user sees it
+MyApp-Setup.exe /S                        silently
+MyApp-Setup.exe /S MAINDIR="D:\My App"    silently, with a variable set
+~~~
+
+<h2 id="silent">What /S does</h2>
+<p>With <code>/S</code> the installer shows nothing at all, and every question is answered for it:</p>
+<ul>
+<li>A message box is answered with its first button: OK, or Yes.</li>
+<li>A prompt or a chooser keeps its default.</li>
+<li>A [[Custom Dialog]] is passed over: each input keeps its starting value, and the default button is pressed. In a wizard, every page is accepted in turn.</li>
+<li>An error ends the installation without a message. The exit code is all there is.</li>
+<li>Nothing restarts, even when a restart is needed.</li>
+</ul>
+<p>So a script works silently when its defaults are right. Look at each message box and ask: is the first button the answer an unattended installation should give?</p>
+
+<h2 id="variables">Steering it from outside</h2>
+<p>Each argument written <code>NAME=value</code> sets a variable before the first line runs. Because a dialog's input starts with its variable's value, a variable from the command line both pre-fills the wizard for a person and decides the matter for a silent run.</p>
+<p>The script only has to avoid overwriting it:</p>
+~~~script
+If MAINDIR Equals "" then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End
+~~~
+<p>Quotes group words and are taken off. The variables also reach an installer that goes through the consent prompt.</p>
+
+<h2 id="exit-codes">Exit codes</h2>
+<div class="table"><table>
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>The script ran to its end.</td></tr>
+<tr><td>a code of yours</td><td>[[Exit Installation]] ended the script with it. Give each way out a number of its own, and the caller can tell them apart.</td></tr>
+<tr><td><code>1</code></td><td>A line failed; or the user cancelled a prompt, or a wizard that keeps the default exit code.</td></tr>
+<tr><td><code>3010</code></td><td>Done, and a <a href="@/learn/restarts.html">restart</a> is needed to finish.</td></tr>
+</tbody></table></div>
+<p>An installer that asks for administrator rights and is refused at the consent prompt never starts. The caller then gets Windows' own error, not an exit code from your script.</p>
+<p>The uninstaller has a silent mode too: see <a href="@/learn/uninstall.html#the-user">Uninstall</a>.</p>

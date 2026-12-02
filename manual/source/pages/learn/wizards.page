@@ -1,0 +1,34 @@
+title: Wizards
+lede: A wizard is a run of dialogs shown as pages of one window, with Back and Next between them. In the script it is a block: Wizard Loop, your dialogs, End.
+keywords: wizard pages back next cancel steps welcome destination finish
+see: Wizard Loop, Custom Dialog, control:Push Button, learn/custom-dialogs, learn/designer, learn/first-installer
+---
+~~~script
+Wizard Loop
+   Custom Dialog "Welcome"
+   Custom Dialog "Destination"
+   If SHOWTYPE Equals "Yes" then
+      Custom Dialog "Installation type"
+   End
+   Custom Dialog "Ready to install"
+End
+~~~
+<p>[[Wizard Loop]] opens one window and its End closes it. Every [[Custom Dialog]] in between is a page of that window. Other lines may stand between the pages and run on the way, like the If above, which shows a page only to some users.</p>
+
+<h2 id="buttons">Back, Next and Cancel</h2>
+<p>The buttons are Push Buttons that you place on each page. What makes one a Back or a Cancel button is its <b>In a wizard</b> property, not its caption.</p>
+<div class="table"><table>
+<thead><tr><th>In a wizard</th><th>What the button does</th></tr></thead>
+<tbody>
+<tr><td><code>None</code></td><td>Accepts the page: the inputs are checked and stored, and the script goes on after the page. This is your Next, Install and Finish.</td></tr>
+<tr><td><code>Back</code></td><td>Returns to the page shown before this one, whatever lines lie between the two. Greyed out on the first page.</td></tr>
+<tr><td><code>Cancel</code></td><td>Asks whether to cancel the installation. On Yes the script ends, with the exit code set on the Wizard Loop line. <kbd>Esc</kbd> and the window's close box do the same.</td></tr>
+</tbody></table></div>
+<p>Going on from the last page leaves the loop, and the script continues after the End. Back shows each page as the user left it, because an input starts with its variable's value.</p>
+
+<h2 id="between">Lines between the pages</h2>
+<p>After Back, the script continues from the earlier page again, so the lines between two pages can run more than once. That is fine for lines that only decide or look: an If that chooses whether a page is shown, a [[Set Variable]], a check of the folder the user just typed.</p>
+<div class="callout trap"><strong>Keep lines that change the computer out of the wizard.</strong><p>A file installed between two pages would be installed again each time the user goes back and forth. Ask everything first, and do the installing after the wizard's End.</p></div>
+
+<h2 id="layout">A window that stays still</h2>
+<p>Give every page the same width and height and put its buttons in the same place. The window then stays where it is while its contents change, which is what users expect from a wizard. The pages of the <b>Standard installer</b> template are a good pattern to copy.</p>

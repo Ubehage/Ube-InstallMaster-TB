@@ -1,0 +1,45 @@
+title: Replacing files and files in use
+lede: The second time your installer runs, every file is already there. These settings decide which ones are replaced, and what happens when Windows will not let go of one.
+keywords: replace overwrite existing version date size newer older locked in use running restart update upgrade
+see: Install File(s), Copy Local File(s), Check In-use File, learn/restarts, learn/installing-files, learn/uninstall
+---
+<h2 id="replace" data-nav="Already there">When a file is already there</h2>
+<p><b>Replace an existing file</b> is a field of [[Install File(s)]] and [[Copy Local File(s)]]. It is applied to each file on its own. A file that is not there yet is always installed.</p>
+<div class="table"><table>
+<thead><tr><th>Rule</th><th>The existing file is replaced</th></tr></thead>
+<tbody>
+<tr><td><code>Always</code></td><td>every time. This is the default, and right for your program's own files.</td></tr>
+<tr><td><code>Never</code></td><td>never. For a settings file the user may have changed.</td></tr>
+<tr><td><code>If Existing Is Older</code></td><td>when its version number is lower than the new file's. The usual rule for shared DLLs.</td></tr>
+<tr><td><code>If Existing Is Newer</code>, <code>If Version Differs</code></td><td>when its version number is higher; when it is lower or higher.</td></tr>
+<tr><td><code>If Existing Date Is Older</code></td><td>when it was last changed before the new file was.</td></tr>
+<tr><td><code>If Existing Date Is Newer</code>, <code>If Date Differs</code></td><td>when it was last changed after the new file was; at any other time.</td></tr>
+<tr><td><code>If Existing Is Smaller Than</code>, <code>If Existing Is Larger Than</code>, <code>If Existing Size Equals</code></td><td>when its size compares that way with the <b>Size</b> field, in bytes.</td></tr>
+</tbody></table></div>
+<ul>
+<li>The <b>version</b> is the file version stored in a program file, such as <code>2.1.0.37</code>. A file without one counts as <code>0.0.0.0</code>, so the version rules never replace one text file with another. Use a date rule for data files.</li>
+<li>The <b>date</b> is compared to the second. It is the files' own dates that are compared, not the moment of installation.</li>
+<li>The size rules need the <b>Size</b> field, which may hold a variable. Compile reports a size rule without one.</li>
+</ul>
+
+<h2 id="in-use" data-nav="In use">When a file is in use</h2>
+<p>A file that a running program has open cannot be overwritten. Two fields say what happens then.</p>
+<ul>
+<li><b>Install at the next restart</b>, on by default. The new file is written beside the old one as <code>name.new-1</code>, and Windows swaps them when it next starts. Windows accepts that request only from an administrator; an installer without the rights moves the old file aside instead, as the next option does.</li>
+<li><b>Force the overwrite</b>, off by default. The file in use is renamed to <code>name.old-1</code>, which Windows allows for most running programs, and the new file is written at once. The running program keeps the old file until it closes. When both fields are on, this is tried first.</li>
+</ul>
+<p>Either way the variable <code>RESTART</code> becomes <code>1</code>, and the user is asked about <a href="@/learn/restarts.html">restarting</a> when the script ends. With both fields off, a file in use makes the line fail and the script stop.</p>
+
+<h2 id="avoid" data-nav="Avoiding a restart">Better: avoid the restart</h2>
+<p>You can find out beforehand. [[Check In-use File]] tells you whether a file is in use, and the script can ask the user to close the program first:</p>
+~~~script
+Check In-use File %MAINDIR%\app.exe into STATE
+If STATE Equals "In Use" then
+   Display Message "Please close My App, then click OK"
+End
+Install File(s) files\*.* to %MAINDIR%
+~~~
+<p>For a service, stop it before installing and start it afterwards: see <a href="@/learn/services.html">Services</a>.</p>
+
+<h2 id="on-uninstall" data-nav="On uninstall">And when the program is uninstalled</h2>
+<p>Each file line also has <b>When uninstalling</b>: <code>Remove</code> (the default, whatever has happened to the file), <code>Keep If Changed</code> (kept, and reported, when its size or date differs from what was installed), or <code>Keep</code>. It matters only when an <a href="@/learn/uninstall.html">install log</a> is open.</p>

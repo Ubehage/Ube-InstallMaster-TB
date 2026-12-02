@@ -1,0 +1,54 @@
+title: Variables
+lede: A script keeps everything it knows in variables: the product's name, the folder the user chose, the answer to a question. There is one rule to learn, and it is worth learning first.
+keywords: percent name value maindir standard built-in predefined command line uppercase capitals
+see: Set Variable, learn/expressions, learn/silent-installs, learn/compiler-variables, learn/administrator-rights
+---
+<h2 id="two-ways" data-nav="Name and value">A name and a value</h2>
+<p>A variable is written in two ways, and the two are never mixed.</p>
+<ul>
+<li><b>Its name</b>, bare: <code>MAINDIR</code>. A field that says <em>which</em> variable to set, test or fill takes the name. Names are letters, digits and underscores.</li>
+<li><b>Its value</b>, between percent signs: <code>%MAINDIR%</code>. In any text field of any action, this is replaced by the variable's value when the line runs.</li>
+</ul>
+~~~script
+Set Variable MAINDIR to %PROGRAM_FILES%\My App
+Install File(s) files\*.* to %MAINDIR%
+~~~
+<p>The first line <em>names</em> <code>MAINDIR</code> as the variable to set, and uses the <em>value</em> of <code>PROGRAM_FILES</code>. The second uses the value of <code>MAINDIR</code>. Studio's dialogs and Compile refuse <code>%MAINDIR%</code> where a name belongs, so you cannot get this wrong for long.</p>
+<ul>
+<li>All variables are text. A number is text that happens to be digits.</li>
+<li>Capitals do not matter in a name, and Studio writes every name in capitals so that variables stand out in the listing.</li>
+<li><code>%NAME%</code> for a variable that was never set is left exactly as written. That is what makes an unset path <a href="@/learn/results-and-errors.html#full-paths">fail safely</a>.</li>
+<li><code>%%</code> gives one percent sign.</li>
+</ul>
+<p>Three kinds of field are not text fields and take no script variables: a fixed choice, the source of [[Install File(s)]], and a dialog's picture. The last two are read when the installer is built, before any script variable exists. They do take <a href="@/learn/compiler-variables.html">compiler variables</a>.</p>
+
+<h2 id="standard" data-nav="Standard variables">Variables Setup gives you</h2>
+<p>These are set before your first line runs. Paths have no backslash at the end, so <code>%MAINDIR%\app.exe</code> is always right.</p>
+<div class="table"><table>
+<thead><tr><th>Variable</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>PROGRAM_FILES</code>, <code>COMMON</code></td><td>Program Files, and its Common Files directory.</td></tr>
+<tr><td><code>APPDATA</code>, <code>LOCALAPPDATA</code></td><td>The user's roaming and local application data.</td></tr>
+<tr><td><code>DESKTOP</code>, <code>STARTMENU</code>, <code>PROGRAMS</code></td><td>The user's Desktop, Start menu, and Start menu Programs folder.</td></tr>
+<tr><td><code>COMMON_DESKTOP</code>, <code>COMMON_STARTMENU</code>, <code>COMMON_PROGRAMS</code></td><td>The same three for all users. Writing there needs administrator rights.</td></tr>
+<tr><td><code>WIN</code>, <code>SYS</code>, <code>SYS32</code></td><td>The Windows directory and its system directory.</td></tr>
+<tr><td><code>TEMP</code></td><td>The user's temporary directory.</td></tr>
+<tr><td><code>INST</code></td><td>The directory the installer was started from.</td></tr>
+<tr><td><code>CMDLINE</code></td><td>The installer's command line.</td></tr>
+<tr><td><code>CRLF</code></td><td>A line break, for texts of several lines.</td></tr>
+<tr><td><code>RESTART</code></td><td><code>0</code> to begin with. See <a href="@/learn/restarts.html">Restarts</a>.</td></tr>
+</tbody></table></div>
+<div class="callout trap"><strong>An installer with administrator rights runs as the administrator.</strong><p>When a standard user installs and an administrator's password is typed at the consent prompt, <code>%APPDATA%</code>, <code>%DESKTOP%</code> and the current-user registry are the <em>administrator's</em>, not the user's. An installer that asks for the rights should install for all users: Program Files, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</p></div>
+
+<h2 id="command-line" data-nav="Command line">Variables from the command line</h2>
+<p>Whoever starts the installer can set variables too. Each argument written <code>NAME=value</code> becomes a variable before the first line runs:</p>
+~~~text
+MyApp-Setup.exe MAINDIR="D:\Apps\My App" MODE=server
+~~~
+<p>A Set Variable in the script would overwrite it, so give a default only when the variable is still empty:</p>
+~~~script
+If MAINDIR Equals "" then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End
+~~~
+<p>With that pattern, the same installer works for a person clicking through the wizard and for an administrator rolling it out <a href="@/learn/silent-installs.html">silently</a>.</p>

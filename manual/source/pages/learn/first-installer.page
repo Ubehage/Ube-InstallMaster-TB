@@ -1,0 +1,54 @@
+title: Your first installer
+lede: In about ten minutes you will have an installer with a wizard, a progress bar, a Start menu entry and an uninstaller. You start from a template and change four lines.
+keywords: tutorial getting started template standard installer quick start step by step
+see: learn/studio-window, learn/lines-and-blocks, learn/testing, learn/settings, learn/wizards
+---
+<h2 id="steps">Step by step</h2>
+<ol class="steps">
+<li><strong>Start from the template</strong>Open Studio and choose <b>New</b> (<kbd>Ctrl+N</kbd>). Pick <b>Standard installer</b>. The script appears in the middle of the window.</li>
+<li><strong>Save it in a folder of its own</strong>Press <kbd>Ctrl+S</kbd> and save it as, say, <code>MyApp\MyApp.uis</code>. The script finds your files relative to itself, so it needs a home first.</li>
+<li><strong>Add your files</strong>Make a folder named <code>files</code> beside the script and copy your program into it, subfolders and all. Everything in it will be installed.</li>
+<li><strong>Name your product</strong>Double-click each of the three <b>Set Variable</b> lines near the top and change the value: <code>APPTITLE</code> is the program's name, <code>PUBLISHER</code> is you, <code>VERSION</code> is the version. The rest of the script uses these three everywhere.</li>
+<li><strong>Point the shortcut at your program</strong>Double-click the <b>Create Shortcut</b> line and change <code>MyApplication.exe</code> in the target to your program's file name.</li>
+<li><strong>Walk through it</strong>Press <kbd>F8</kbd>. The wizard shows its pages and you can click through them, but nothing is installed. This is the quick way to see what the user will see.</li>
+<li><strong>Simulate it</strong>Press <kbd>F6</kbd>. This time every line really runs, with a real progress bar, but all changes go to a sandbox that is thrown away afterwards. <b>Messages</b>, at the bottom, lists what was done.</li>
+<li><strong>Build it</strong>Press <kbd>F7</kbd>. Studio checks the script and writes <code>MyApp.exe</code> beside it. That file is your installer.</li>
+</ol>
+<p>Now run <code>MyApp.exe</code>. Windows asks for permission, because the template installs to Program Files for all users. Click through the wizard, then look for your program in the Start menu and under <b>Installed apps</b> in Windows Settings, where it can be uninstalled.</p>
+<div class="callout"><strong>If Compile says "no file matches 'files\*.*'"</strong><p>the <code>files</code> folder is missing or empty. Messages names the line; selecting the message selects it.</p></div>
+
+<h2 id="the-script">What the script does</h2>
+<p>The template is an ordinary script. Reading it from top to bottom is the fastest way to see how the pieces fit. (The green remarks are shortened here.)</p>
+~~~script
+Rem  A complete installer: a wizard, a progress bar, an uninstaller.
+Set Variable APPTITLE to My Application
+Set Variable PUBLISHER to My Company
+Set Variable VERSION to 1.0
+Set Variable MAINDIR to %PROGRAM_FILES%\%APPTITLE%
+Wizard Loop
+   Custom Dialog "Welcome"
+   Custom Dialog "Destination"
+   Custom Dialog "Ready"
+End
+Display Progress Message "Installing %APPTITLE%..."
+Install.log: Open Log %MAINDIR%\Install.log
+Install File(s) files\*.* to %MAINDIR%
+If STARTMENU_SHORTCUT Equals "Yes" then
+   Create Shortcut %COMMON_PROGRAMS%\%APPTITLE%.lnk to %MAINDIR%\MyApplication.exe
+End
+Register Uninstall "%APPTITLE%"
+Display Progress Message ""
+Custom Dialog "Finished"
+~~~
+<ul>
+<li>The [[Set Variable]] lines store the product's name, publisher and version once. <code>MAINDIR</code> is the suggested installation directory.</li>
+<li>[[Wizard Loop]] to its End is the wizard. Each [[Custom Dialog]] is one page. The Destination page has a box for <code>MAINDIR</code> and a tick box that sets <code>STARTMENU_SHORTCUT</code>. Double-click a page to open it in <a href="@/learn/designer.html">the designer</a>.</li>
+<li>[[Open/Close Install.log]] starts the record that uninstall works from. It comes after the wizard because it needs the directory the user chose.</li>
+<li>[[Install File(s)]] installs your <code>files</code> folder, subfolders included, with a progress bar.</li>
+<li>The [[If Statement|If]] block creates the shortcut only when the box on the Destination page was ticked.</li>
+<li>[[Register Uninstall]] writes the uninstaller and lists the program in Windows.</li>
+<li>The last Custom Dialog says the installation is finished.</li>
+</ul>
+
+<h2 id="next">Where to go next</h2>
+<p>Make it yours. Insert a [[Display Message]] or an [[Edit Registry]] line and simulate again. Open <a href="@/learn/settings.html">Settings</a> (the gear in the toolbar) to give the installer a name, an icon and a version. And when something behaves in a way you did not expect, select the line and press <kbd>F1</kbd>.</p>

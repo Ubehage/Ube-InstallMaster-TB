@@ -1,0 +1,53 @@
+title: Comparisons and expressions
+lede: An If needs something to test. Most of the time a simple comparison does it. When it does not, an expression can calculate, cut text apart and combine tests.
+keywords: equals contains greater less operators functions len left right mid instr replace ucase trim and or not arithmetic
+see: If Statement, While Statement, Set Variable, Parse String, learn/variables, learn/dialog-conditions
+---
+<h2 id="comparisons">Comparisons</h2>
+<p>[[If Statement|If]], [[ElseIf Statement|ElseIf]] and [[While Statement|While]] compare a variable with a value. The left side is a variable <em>name</em>; the right side is text, and may hold <code>%VARIABLES%</code>.</p>
+<div class="table"><table>
+<thead><tr><th>Comparison</th><th>Holds when</th></tr></thead>
+<tbody>
+<tr><td><code>Equals</code>, <code>Not Equal</code></td><td>the two are the same text, capitals included, or not.</td></tr>
+<tr><td><code>Equals (Ignore Case)</code>, <code>Not Equal (Ignore Case)</code></td><td>the same, without regard to capitals.</td></tr>
+<tr><td><code>Contains</code>, <code>Does Not Contain</code></td><td>the value occurs somewhere in the variable, or not. Capitals do not matter.</td></tr>
+<tr><td><code>Greater Than</code>, <code>Greater Than or Equal</code>, <code>Less Than</code>, <code>Less Than or Equal</code></td><td>the variable is larger or smaller. As numbers when both sides are numbers, and as text otherwise.</td></tr>
+<tr><td><code>Expression True</code></td><td>the expression in the value field is true. The variable field is not used.</td></tr>
+</tbody></table></div>
+<p>So <code>10</code> is greater than <code>9</code>, as you would hope. A version such as <code>10.0.22000</code> is not a number, though, and is compared as text: use [[Check Configuration]] for Windows versions.</p>
+
+<h2 id="expressions">Expressions</h2>
+<p>An expression is a small formula. You can use one in three places: an If, ElseIf or While with the comparison <code>Expression True</code>; a [[Set Variable]] with the operation <code>Evaluate Expression</code>; and the <b>Show when</b> and <b>Enable when</b> of a <a href="@/learn/dialog-conditions.html">dialog's controls</a>.</p>
+~~~text
+COUNT + 1
+"Version " & MAJOR & "." & MINOR
+Len(NAME) > 8 And TYPE = "A"
+UCase(Left(MAINDIR, 1)) = "C"
+Not (ACCEPT = "Yes")
+~~~
+<div class="table"><table>
+<tbody>
+<tr><td><b>Values</b></td><td>Numbers, text in double quotes (write <code>""</code> for a quote inside it), and variables by name. A variable that was never set is empty.</td></tr>
+<tr><td><b>Arithmetic</b></td><td><code>+ - * /</code>, and a leading <code>-</code>. Both sides must be numbers. The decimal separator is a full stop, on every computer.</td></tr>
+<tr><td><b>Joining text</b></td><td><code>&amp;</code></td></tr>
+<tr><td><b>Comparing</b></td><td><code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>, giving <code>1</code> for true or <code>0</code> for false. As numbers when both sides are numbers, otherwise as text without regard to capitals.</td></tr>
+<tr><td><b>Logic</b></td><td><code>Not</code>, <code>And</code>, <code>Or</code>, binding in that order. Empty and zero are false; anything else is true.</td></tr>
+<tr><td><b>Order</b></td><td><code>* /</code> first, then <code>+ -</code>, then <code>&amp;</code>, then comparisons, then logic. Brackets group.</td></tr>
+</tbody></table></div>
+<p>In an expression you write a variable by its name: <code>MAINDIR</code>. <code>%MAINDIR%</code> works too and means the same. Either way the variable itself is read; its value is not pasted into the formula first. A value such as <code>C:\Program Files (x86)</code> or <code>He said "no"</code> therefore cannot break the expression.</p>
+<p>An expression that cannot be worked out stops the script, with a message that says what is wrong and at which position.</p>
+
+<h2 id="functions">Functions</h2>
+<div class="table"><table>
+<thead><tr><th>Function</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>Len(text)</code></td><td>The number of characters.</td></tr>
+<tr><td><code>Left(text, n)</code>, <code>Right(text, n)</code></td><td>The first or last <code>n</code> characters.</td></tr>
+<tr><td><code>Mid(text, start)</code>, <code>Mid(text, start, n)</code></td><td>The text from position <code>start</code>, to the end or for <code>n</code> characters.</td></tr>
+<tr><td><code>Instr(text, find)</code></td><td>The position of <code>find</code> in the text.</td></tr>
+<tr><td><code>Before(text, find)</code>, <code>After(text, find)</code></td><td>The text on either side of the first occurrence: <code>Before("setup.exe", ".")</code> is <code>setup</code>.</td></tr>
+<tr><td><code>Replace(text, find, with)</code></td><td>The text with every <code>find</code> replaced. <code>Replace(LIST, CRLF, ", ")</code> turns several lines into one.</td></tr>
+<tr><td><code>UCase(text)</code>, <code>LCase(text)</code></td><td>The text in capitals or in small letters.</td></tr>
+<tr><td><code>Trim(text)</code>, <code>LTrim(text)</code>, <code>RTrim(text)</code></td><td>The text without spaces at both ends, at the start, or at the end.</td></tr>
+</tbody></table></div>
+<p>Positions count from 1, and searching ignores capitals.</p>

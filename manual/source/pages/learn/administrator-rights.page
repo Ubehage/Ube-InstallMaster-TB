@@ -1,0 +1,31 @@
+title: Administrator rights
+lede: Some places on a computer are protected: Program Files, the shared part of the registry, services. An installer that writes there needs administrator rights, and it has to ask for them before its first line runs.
+keywords: admin uac elevation consent prompt per-user all users permissions rights privileges
+see: Require Administrator, learn/settings, learn/variables, learn/shortcuts, learn/registry, learn/testing
+---
+<p>A program cannot gain administrator rights while it is running. So the question is settled when you compile: either the installer asks for the rights when it starts, through the Windows consent prompt, or it runs with the rights of whoever started it.</p>
+
+<h2 id="the-switch" data-nav="The switch">One switch</h2>
+<p>The switch is <b>Ask for administrator rights when the installer starts</b>, in <a href="@/learn/settings.html">Settings</a>. It is on unless you turn it off.</p>
+<div class="table"><table>
+<thead><tr><th></th><th>What happens</th><th>Install to</th></tr></thead>
+<tbody>
+<tr><td><b>On</b></td><td>Windows asks before the installer starts. A user who declines never sees it.</td><td>Places for all users: <code>%PROGRAM_FILES%</code>, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</td></tr>
+<tr><td><b>Off</b></td><td>The installer starts without a prompt and can do what the user can do.</td><td>The user's own places: <code>%LOCALAPPDATA%</code>, <code>%APPDATA%</code>, <code>%PROGRAMS%</code>, <code>HKEY_CURRENT_USER</code>.</td></tr>
+</tbody></table></div>
+<p>Pick one and stay consistent. The mix to avoid is an installer <em>with</em> the rights writing to the user's own places: it runs as the administrator, so <code>%APPDATA%</code> and <code>HKEY_CURRENT_USER</code> may belong to a different person than the one who will use the program.</p>
+
+<h2 id="warnings" data-nav="Compile warnings">Compile watches for you</h2>
+<p>With the switch off, Compile gives a warning for each line that will not work without the rights, and builds the installer anyway. It finds a line that:</p>
+<ul>
+<li>writes, deletes or renames below Program Files, Common Files, the Windows directories, or a <code>COMMON_</code> folder;</li>
+<li>edits <code>HKEY_LOCAL_MACHINE</code> or <code>HKEY_CLASSES_ROOT</code>;</li>
+<li>registers something for all users: [[Register Uninstall]], [[Add Directory to Path]], [[Register Font]];</li>
+<li>registers a library, or creates, starts or stops a service.</li>
+</ul>
+<p>Variables are followed. After <code>Set Variable MAINDIR to %PROGRAM_FILES%\My App</code>, a line that writes to <code>%MAINDIR%</code> counts, and so does a [[Browse for Directory]] whose default is such a place.</p>
+<p>What Compile cannot foresee is a folder the user picks when the default was harmless. [[Require Administrator]] is for that case: it stops the script with a message when the rights are missing.</p>
+
+<h2 id="in-studio" data-nav="In Studio">When you test in Studio</h2>
+<p>A script run from Studio has <em>Studio's</em> rights, not the installer's. Studio warns you before a real run (<kbd>F5</kbd>) of a script with lines that need rights it does not have. Simulate and Walk through need none, which is one more reason to test with them first, and to try the real thing with the compiled installer.</p>
+<p>The uninstaller follows the installer: when the installer asked for the rights, the install log says so, and the uninstaller asks too.</p>

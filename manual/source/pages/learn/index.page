@@ -1,0 +1,24 @@
+title: Learn InstallMaster
+tree: Where to start
+class: landing
+lede: Short guides, each about one thing. Read the first four in order; after that, go wherever your installer takes you.
+keywords: guides tutorial learn start
+see: about/index, actions/index, controls/index
+---
+<div class="card-grid">
+<a class="card" href="@/learn/first-installer.html"><strong>1. Your first installer</strong><span>Start from the template and end with a working installer.</span></a>
+<a class="card" href="@/learn/studio-window.html"><strong>2. The Studio window</strong><span>Where everything is, and the keys worth knowing.</span></a>
+<a class="card" href="@/learn/lines-and-blocks.html"><strong>3. Lines and blocks</strong><span>How a script runs, and how If and While shape it.</span></a>
+<a class="card" href="@/learn/results-and-errors.html"><strong>4. Results and errors</strong><span>How a line tells you what happened, and what stops a script.</span></a>
+</div>
+
+<h3>Then, by subject</h3>
+<div class="card-grid">
+<a class="card" href="@/learn/variables.html"><strong>Variables</strong><span>Names and values, the ones Setup gives you, expressions, checks.</span></a>
+<a class="card" href="@/learn/asking-the-user.html"><strong>Talking to the user</strong><span>Messages, prompts, your own dialogs, wizards, progress.</span></a>
+<a class="card" href="@/learn/installing-files.html"><strong>Files</strong><span>Installing, replacing, files in use, editing text files.</span></a>
+<a class="card" href="@/learn/registry.html"><strong>Windows</strong><span>Registry, shortcuts, programs, services, the internet, administrator rights.</span></a>
+<a class="card" href="@/learn/uninstall.html"><strong>Uninstall</strong><span>The install log, what is removed, and restarts.</span></a>
+<a class="card" href="@/learn/testing.html"><strong>Testing</strong><span>Simulate, walk through, step, run silently.</span></a>
+<a class="card" href="@/learn/settings.html"><strong>Building</strong><span>Settings, compiler variables, shared scripts, templates, the file format.</span></a>
+</div>

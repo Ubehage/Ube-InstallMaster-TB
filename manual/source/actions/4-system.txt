@@ -1,0 +1,239 @@
+== Edit Registry
+keywords: registry regedit hkey key value dword write delete
+overview:
+<p>Edit Registry makes one change to the registry: it sets a value, creates a key, deletes a value, or deletes a key with everything below it. Use it to record where the program was installed, to store settings, or to register a file type.</p>
+<p>Each line does one edit. An installer that writes five values has five of these lines, and reads all the better for it.</p>
+@Operation: What to do. <code>Delete Key</code> deletes the key together with every key and value below it.
+@Root: Which part of the registry. <code>HKEY_CURRENT_USER</code> is the user's own and needs no special rights. <code>HKEY_LOCAL_MACHINE</code> and <code>HKEY_CLASSES_ROOT</code> are for all users and need administrator rights.
+@Key: The key's path below the root, such as <code>Software\My App</code>. Keys that are missing on the way are created.
+@Value Name: The name of the value. Leave it empty for the key's default value.
+@Data: What to store, for Set Value. How it is written depends on the type: see below.
+@Type: The kind of data, for Set Value.
+details:
+<table>
+<thead><tr><th>Type</th><th>How to write the data</th></tr></thead>
+<tbody>
+<tr><td><code>String</code></td><td>The text.</td></tr>
+<tr><td><code>Expandable String</code></td><td>Text in which Windows fills in <code>%NAME%</code> parts later. Write those as <code>%%NAME%%</code>, because one percent sign on each side names a script variable.</td></tr>
+<tr><td><code>Multi-String</code></td><td>One string per line: <code>first%CRLF%second</code>.</td></tr>
+<tr><td><code>DWORD</code>, <code>QWORD</code></td><td>A whole number without a sign, 32 or 64 bits. A DWORD goes up to 4294967295.</td></tr>
+<tr><td><code>Binary</code></td><td>Hex, two digits a byte: <code>01 00 FF</code>. Spaces and commas are optional.</td></tr>
+</tbody>
+</table>
+<p>Setup is a 64-bit program and writes to the 64-bit registry. To write where a 32-bit program looks, name the key yourself: <code>Software\WOW6432Node\...</code>.</p>
+fails: Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.
+uninstall: A value that was set is recorded and deleted again. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone.
+example: The installer records where the program was installed, for the next version to find.
+> Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App InstallDir
+result: The value <code>InstallDir</code> below <code>HKEY_LOCAL_MACHINE\Software\My App</code> holds the Data field, here <code>%MAINDIR%</code> with the variable's value filled in. The key is created on the way if it was not there.
+see: Get Registry Key Value, learn/registry, learn/administrator-rights, Edit INI File
+
+== Create Shortcut
+keywords: shortcut lnk start menu desktop icon link
+overview:
+<p>Create Shortcut writes a shortcut: a <code>.lnk</code> file that points at your program. Where you put the file decides what it is. In <code>%PROGRAMS%</code> it is a Start menu entry for this user, in <code>%COMMON_PROGRAMS%</code> one for all users, and in <code>%DESKTOP%</code> or <code>%COMMON_DESKTOP%</code> a desktop icon.</p>
+@Shortcut: The full path of the shortcut file. <code>.lnk</code> is added when it is missing. Put a folder name in the path to get a folder in the Start menu.
+@Target: What the shortcut opens: usually your program's <code>.exe</code>, but a document or a folder works too.
+@Arguments: Command-line arguments passed to the target.
+@Working Directory: The directory the program starts in. Many programs expect their own.
+@Description: The text Windows shows when the mouse rests on the shortcut.
+@Icon: A file to take the icon from. Leave it empty for the target's own icon.
+@Icon Index: Which icon of that file, counted from 0.
+@Window: How the program's window opens.
+@Hotkey: A key combination that starts the program, written with <code>+</code> between the keys: <code>Ctrl+Alt+E</code>. Windows honours it for a shortcut on the Desktop or in the Start menu.
+details:
+<p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
+<p>Match the place to the rest of the installation. An installer that asks for administrator rights should use the <code>COMMON_</code> folders: see <a href="@/learn/shortcuts.html">Shortcuts</a>.</p>
+fails: A shortcut that cannot be written, for example in a <code>COMMON_</code> folder without administrator rights, stops the script.
+uninstall: The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty.
+example: A Start menu entry for all users, in a folder of its own.
+> Create Shortcut %COMMON_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe
+result: The Start menu of every user shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program.
+see: learn/shortcuts, learn/variables, Install File(s), Register Uninstall
+
+== Execute Program
+keywords: run start launch exe command shell open document exit code
+overview:
+<p>Execute Program starts a program, or opens a document with whatever program opens it. Use it to run the installer of a prerequisite, to run a tool that finishes the installation, or to open the ReadMe at the end.</p>
+<p>You choose whether the script waits. With waiting, the script goes on when the program has ended and can look at its exit code. Without, the script goes on at once.</p>
+@Path: The program or document, as a full path.
+@Command Line: The arguments only. The program itself is in the field above.
+@Working Directory: The directory the program starts in.
+@Window: How the program's window opens. <code>Hidden</code> shows none at all, which suits command-line tools.
+@Wait: The script stands still until the program has ended.
+@Exit Code Variable: Receives the program's exit code. It is set only when waiting.
+details:
+<div class="callout trap"><strong>The program gets the installer's rights.</strong><p>A program started by an installer that runs as administrator runs as administrator too. Do not launch your installed application this way at the end of such an installer, or it will run elevated.</p></div>
+<p>By convention an exit code of <code>0</code> means success, but each program has its own codes: look them up for the one you run.</p>
+fails: A program that cannot be started stops the script. A program that starts and then reports failure does not: test its exit code.
+uninstall: What the program did is not recorded, and uninstall does not undo it.
+example: The installer runs a runtime's own installer, waits for it, and checks how it ended. Wait is ticked.
+> Execute Program %TEMP%\vc_redist.exe /quiet /norestart
+> If RUNTIME_RESULT Not Equal "0" then
+>    Display Message "The runtime could not be installed"
+>    Exit Installation with code 5
+> End
+result: The script waits while the runtime installs. Its exit code arrives in <code>RUNTIME_RESULT</code>, the variable named in the line's exit code field; anything but 0 shows the message and ends the installer.
+see: learn/running-programs, Call DLL Function, Pause, Download File
+
+== Call DLL Function
+keywords: dll api function export win32 library call
+overview:
+<p>Call DLL Function calls a function that a DLL exports. It is the way to anything Windows can do that no action covers. It is also the sharpest tool in the box: use it when you know the function's exact parameters, and not before.</p>
+@DLL: A full path, or a bare name such as <code>kernel32.dll</code> for a DLL that belongs to Windows. It must be a 64-bit DLL, because Setup is a 64-bit program.
+@Function: The exported name. Capitals matter. Windows functions that take text come in two forms; call the one that ends in <code>W</code> and pass Text parameters.
+@Parameter: The parameters, in calling order. The <b>Edit</b> button opens an editor for the list.
+@Return Type: What the function returns: nothing, a 32-bit number, or a 64-bit number. Needed when a variable receives the result.
+@Variable: Optional. Receives what the function returns.
+details:
+<p>Each parameter has a type and a way of being passed.</p>
+<table>
+<thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Type</td><td><code>Long</code> is a 32-bit number. <code>Long Long</code> is a 64-bit number, and the one for handles and pointers. <code>Text</code> is Unicode text, <code>Text (ANSI)</code> text in the computer's code page.</td></tr>
+<tr><td>Pass: <code>Value</code></td><td>The number itself, or a pointer to the text. The value may hold variables.</td></tr>
+<tr><td>Pass: <code>Variable</code></td><td>A pointer to storage that starts with the variable's value and is copied back to the variable after the call. This is how a function hands something back.</td></tr>
+<tr><td>Pass: <code>Null</code></td><td>A null pointer.</td></tr>
+<tr><td>Length</td><td>For text passed as a Variable: the size of the buffer in characters, counting the closing null. 260 when left empty.</td></tr>
+</tbody>
+</table>
+<div class="callout trap"><strong>A wrong parameter list can end the installer without a message.</strong><p>Setup cannot check the call, any more than another program could. Test a line like this in a compiled installer, on a machine you can afford to break.</p></div>
+fails: A DLL that cannot be loaded, or a function it does not have, stops the script with a message. Compile checks the parameter list's form, and reports a variable for the result without a return type.
+uninstall: What the function did is not recorded, and uninstall does not undo it.
+example: The script asks Windows for the computer's name. The parameters are a Text passed as the variable <code>COMPUTER</code> with length 64, and a Long passed as the variable <code>SIZE</code>, which was set to 64 on the line before.
+> Set Variable SIZE to 64
+> Call DLL Function GetComputerNameW in kernel32.dll result into OK
+result: <code>COMPUTER</code> holds the computer's name, <code>SIZE</code> the number of characters in it, and <code>OK</code> is not 0 when the call worked. (For this particular fact, [[Get System Information]] is the easy way.)
+see: learn/running-programs, Execute Program, Self-Register OCXs/DLLs, Get System Information
+
+== Self-Register OCXs/DLLs
+keywords: regsvr32 register com activex ocx dll unregister
+overview:
+<p>Self-Register OCXs/DLLs registers a COM library with Windows, the way <code>regsvr32</code> does, or takes its registration out again. Use it for ActiveX controls and COM DLLs that your program finds through the registry.</p>
+@File: The DLL or OCX file. It must be on the computer already: install it first, then register it.
+@Operation: <code>Register</code> or <code>Unregister</code>.
+@Variable: Optional. Receives <code>Yes</code> when it worked and <code>No</code> when not. Without a variable, a file that will not register stops the script.
+details:
+<p>Windows' own <code>regsvr32</code> does the work, without its message boxes, and 32-bit and 64-bit files both work.</p>
+<p>Registering for all users needs administrator rights. Compile cannot know whether a library registers itself for the current user only, so with the administrator switch off it warns about every line of this kind.</p>
+fails: With a variable, the variable says <code>No</code> and the script goes on. Without one, the script stops with a message.
+uninstall: A registration is recorded. Uninstall unregisters the file before it deletes it.
+example: A grid control is installed, then registered.
+> Install File(s) grid.ocx to %MAINDIR%\grid.ocx
+> Register %MAINDIR%\grid.ocx
+result: Programs can create the control by its name. If registering fails, the installer stops and says so, because the line names no variable.
+see: Install File(s), learn/running-programs, Register Font, learn/uninstall
+
+== Register Font
+keywords: font ttf otf typeface install
+overview:
+<p>Register Font makes a font file known to Windows, so that every program can use the font. It takes effect at once and is still there after a restart.</p>
+@File: The font file. This action does not copy it: install the file first, wherever you like, and then register it.
+@Name: The name as Windows lists it, such as <code>Example Sans (TrueType)</code>. When empty, the name is taken from the file's name.
+@Scope: <code>All Users</code> needs administrator rights. <code>Current User</code> does not.
+fails: A font file that is not there, or that Windows will not accept, stops the script.
+uninstall: The font is recorded. Uninstall takes it out of use again before the file is removed.
+example: A font the program needs is installed into the program's own folder and registered for everyone.
+> Install File(s) fonts\ExampleSans.ttf to %MAINDIR%\fonts\ExampleSans.ttf
+> Register Font %MAINDIR%\fonts\ExampleSans.ttf
+result: The font appears in the font lists of programs started from now on, for every user of the computer.
+see: Install File(s), Self-Register OCXs/DLLs, learn/services, learn/administrator-rights
+
+== Create Service
+keywords: service background daemon scm sc
+overview:
+<p>Create Service sets up a Windows service: a program that Windows runs in the background, usually from startup and without anyone logged in. If a service of that name exists already, the line gives it the settings you name here instead, which is what an update needs.</p>
+<p>It does not start the service. Follow it with [[Start/Stop Service]].</p>
+@Name: The service's internal name, the one <code>sc</code> and [[Start/Stop Service]] use. Short, without spaces.
+@Display Name: The name shown in the Services window.
+@Description: The description shown there.
+@Program: The service's program with its arguments. Put quotes around a path with spaces: <code>"%MAINDIR%\service.exe" --run</code>.
+@Start: <code>Automatic</code> starts with Windows, <code>Manual</code> when something asks for it, and <code>Disabled</code> not at all.
+@Account: The account the service runs under. Leave it empty for the system account.
+@Password: The password of that account. Not needed for the system account.
+@Variable: Optional. Receives <code>Created</code>, or <code>Updated</code> when a service of that name was already there.
+details:
+<p>Services need administrator rights: build the installer with the administrator switch on.</p>
+<p>To update a service that is running: stop it, install the files, create it again to refresh its settings, and start it. See <a href="@/learn/services.html">Services, fonts and the PATH</a>.</p>
+fails: A service that cannot be created, for example without administrator rights, stops the script.
+uninstall: A service this line <em>created</em> is recorded; uninstall stops it and removes it. A service that was only updated is left as it is.
+example: The files of a background service are installed, and the service is created and started.
+> Install File(s) service\*.* to %MAINDIR%
+> Create Service MyService: "%MAINDIR%\service.exe" --run
+> Start Service MyService
+result: The Services window lists the service, set to start automatically, and it is running when the installer ends.
+see: Start/Stop Service, Check Service, learn/services, learn/administrator-rights
+
+== Start/Stop Service
+keywords: service start stop restart wait
+overview:
+<p>Start/Stop Service starts or stops a Windows service and waits until it has got there. Stop a service before you replace its files, and start it again afterwards.</p>
+@Name: The service's internal name, as given in [[Create Service]].
+@Operation: <code>Start</code> or <code>Stop</code>.
+@Wait: How many seconds to wait for the service to reach the state you asked for.
+@Variable: Optional. Receives <code>Yes</code> when the service got there in time and <code>No</code> when not. Without a variable, not getting there stops the script.
+details:
+<p>A service that is already in the state you ask for counts as success, so you need not test first.</p>
+fails: With a variable, the variable says <code>No</code> and the script goes on. Without one, a service that does not get there in time stops the script. Starting and stopping services needs administrator rights.
+uninstall: Not recorded. Uninstall stops a service only when it also removes it.
+example: A running service is stopped, updated and started again.
+> Stop Service MyService
+> Install File(s) service\*.* to %MAINDIR%
+> Start Service MyService result into STARTED
+> If STARTED Equals "No" then
+>    Display Message "The service did not start"
+> End
+result: The files are replaced while the service is down, so none of them is in use. If the service is not running within the waiting time afterwards, the user is told, and the installation still finishes.
+see: Create Service, Check Service, learn/services, Check In-use File
+
+== Check Service
+keywords: service state running stopped exists query
+overview:
+<p>Check Service tells you about a Windows service: whether it exists, and what it is doing. Use it to decide whether to stop a service before installing over its files, or to find out whether something you depend on is there.</p>
+@Name: The service's internal name.
+@Variable: Receives <code>Running</code>, <code>Stopped</code>, <code>Starting</code>, <code>Stopping</code>, <code>Paused</code>, or <code>Missing</code> when there is no service of that name.
+details:
+<p>Asking needs no administrator rights, unlike the other two service actions.</p>
+example: The script only stops the service when it is there.
+> Check Service MyService into STATE
+> If STATE Not Equal "Missing" then
+>    Stop Service MyService
+> End
+result: On a first installation <code>STATE</code> is <code>Missing</code> and nothing is stopped. On an update the running service is stopped before the files are replaced.
+see: Start/Stop Service, Create Service, learn/services
+
+== Add Directory to Path
+keywords: path environment command line tools
+overview:
+<p>Add Directory to Path adds a directory to the PATH environment variable, so that programs in it can be started by name from a command prompt. Use it for command-line tools.</p>
+<p>It checks first: a directory that is on the PATH already is not added twice.</p>
+@Directory: The directory to add, as a full path.
+@Position: At the end of the PATH, or at the start, where it is found before everything else.
+@Scope: <code>Current User</code> changes the user's own PATH. <code>All Users</code> changes the system's and needs administrator rights.
+@Variable: Optional. Receives <code>Added</code> or <code>Already There</code>.
+details:
+<p>Directories are compared without regard to capitals or a trailing backslash. Programs started afterwards see the change; ones that are already running, an open command prompt for example, do not.</p>
+fails: A PATH that cannot be written, as for All Users without administrator rights, stops the script.
+uninstall: A directory this line added is recorded and taken out again. A PATH that already held the directory is left alone.
+example: The program's command-line tools are made available everywhere.
+> Add Directory to Path: %MAINDIR%\bin
+result: A command prompt opened after the installation finds the tools in <code>bin</code> by name.
+see: Find File in Path, Get Environment Variable, learn/services, learn/administrator-rights
+
+== Require Administrator
+keywords: admin elevated uac rights privileges
+overview:
+<p>Require Administrator stops the script with a message when it runs without administrator rights. It has no fields.</p>
+<p>You need it less often than you might think. An installer normally asks for the rights when it starts, and then this line never stops anything. It is for an installer with that switch turned off which must still refuse to go on in some situation: for example when the user picks a protected directory after all.</p>
+details:
+<p>The rights cannot be gained half way: a program has them from the start or not at all. This line can only refuse; it cannot ask for them. See <a href="@/learn/administrator-rights.html">Administrator rights</a>.</p>
+fails: Without administrator rights, the script stops with a message and Setup ends with exit code 1. That is its whole purpose.
+testrun: Simulate and Walk through pass over it. In a real run from Studio it tests the rights Studio was started with.
+uninstall: Nothing to undo.
+example: An installer without the administrator switch lets the user choose a directory, and insists on the rights only when the choice is below Program Files.
+> Browse for Directory into MAINDIR
+> If MAINDIR Contains "%PROGRAM_FILES%" then
+>    Require Administrator
+> End
+result: A user who keeps the suggested folder in their own profile installs without a prompt. One who picks Program Files, in an installer that was not started as administrator, gets the message and the installer ends.
+see: learn/administrator-rights, Check Configuration, learn/settings

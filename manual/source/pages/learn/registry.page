@@ -1,0 +1,43 @@
+title: The registry
+lede: Two actions deal with the registry. Edit Registry changes it, one thing per line. Get Registry Key Value reads from it.
+keywords: registry regedit hkey hklm hkcu key value dword string binary wow6432node 64-bit
+see: Edit Registry, Get Registry Key Value, learn/administrator-rights, learn/uninstall, learn/variables
+---
+<h2 id="writing">Writing</h2>
+<p>[[Edit Registry]] does one of four things: set a value, create a key, delete a value, or delete a key with everything below it. A typical installer records where it put the program, so that the next version can find it:</p>
+~~~script
+Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App InstallDir
+Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App Version
+~~~
+<p>The data of each line (here <code>%MAINDIR%</code> and <code>%VERSION%</code>) is in its Data field, which the listing does not show.</p>
+<ul>
+<li>An empty <b>Value name</b> means the key's default value.</li>
+<li>Keys that do not exist yet are created on the way.</li>
+<li>Deleting a value or a key that is not there is not an error.</li>
+<li>Data that does not fit its type stops the script before anything is written.</li>
+</ul>
+
+<h2 id="types" data-nav="Data types">Writing each type of data</h2>
+<div class="table"><table>
+<thead><tr><th>Data type</th><th>How to write the data</th></tr></thead>
+<tbody>
+<tr><td><code>String</code></td><td>The text.</td></tr>
+<tr><td><code>Expandable String</code></td><td>Text in which Windows fills in <code>%NAME%</code> parts later. Write those as <code>%%NAME%%</code>, since one percent sign on each side names a script variable.</td></tr>
+<tr><td><code>Multi-String</code></td><td>One string per line: <code>first%CRLF%second</code>.</td></tr>
+<tr><td><code>DWORD</code>, <code>QWORD</code></td><td>A whole number without a sign, of 32 or 64 bits. A DWORD goes up to 4294967295.</td></tr>
+<tr><td><code>Binary</code></td><td>Hex, two digits a byte: <code>01 00 FF</code>. Spaces and commas are optional.</td></tr>
+</tbody></table></div>
+
+<h2 id="reading">Reading</h2>
+<p>[[Get Registry Key Value]] reads a value of any of those types and hands it over as the same text you would write. Give it a default that no real value could be when you need to tell "not there" from "empty".</p>
+~~~script
+Get Registry Key Value Software\My App into OLDDIR
+If OLDDIR Not Equal "" then
+   Set Variable MAINDIR to %OLDDIR%
+End
+~~~
+
+<h2 id="which-part" data-nav="Which root">Which part of the registry</h2>
+<p><code>HKEY_CURRENT_USER</code> belongs to the user and needs no special rights. <code>HKEY_LOCAL_MACHINE</code> and <code>HKEY_CLASSES_ROOT</code> are shared by all users and need <a href="@/learn/administrator-rights.html">administrator rights</a>. Match the root to the rest of the installation: an installer that puts files in Program Files should write its settings to <code>HKEY_LOCAL_MACHINE</code>.</p>
+<div class="callout trap"><strong>Setup is a 64-bit program.</strong><p>It sees the 64-bit registry and the real <code>System32</code>. If your program is 32-bit and looks for its keys in the 32-bit view, name that key yourself: <code>Software\WOW6432Node\My App</code>.</p></div>
+<p>With an <a href="@/learn/uninstall.html">install log</a> open, a value that is set and a key that is created are recorded. Uninstall deletes the value, and the key when nothing is left below it.</p>

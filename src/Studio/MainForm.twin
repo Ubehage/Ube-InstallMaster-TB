@@ -209,9 +209,9 @@ Class MainForm
         RunCommand "Edit"
     End Sub
 
-    ' F1: the manual's entry for the action selected in the list of
+    ' F1: the manual's page for the action selected in the list of
     ' actions while that list has the focus, and otherwise for the action
-    ' of the selected script line. The first page when there is neither.
+    ' of the selected script line. The contents when there is neither.
     Private Sub ShowHelpForSelection()
         Dim action As String
         If Me.ActiveControl Is ActionsList Then
@@ -220,15 +220,15 @@ Class MainForm
             action = mScript.Item(mView.SelectedLine).Action
         End If
         If Not FindAction(action) Is Nothing Then
-            ShowHelpPage ActionsPage, action
+            ShowActionHelp action
         Else
-            ShowHelpPage "index"
+            ShowHelpPage
         End If
     End Sub
 
     Private Sub RunCommand(ByVal key As String)
         If key = "Help" Then
-            ShowHelpPage "index"
+            ShowHelpPage
             Exit Sub
         End If
         If mPaused Then

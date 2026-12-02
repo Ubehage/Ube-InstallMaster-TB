@@ -1,0 +1,32 @@
+title: Included scripts
+lede: When several installers need the same lines (a licence page, a set of checks, a prerequisite), keep those lines in one script file and include it wherever it is needed.
+keywords: include script share reuse common library module file
+see: Include Script, learn/compiler-variables, learn/templates, learn/stepping, learn/script-file
+---
+<p>[[Include Script]] puts the lines of another script file in the place of its own line, as if they had been written there.</p>
+~~~script
+Wizard Loop
+   Custom Dialog "Welcome"
+   Include Script common\licence-page.uis
+   Custom Dialog "Destination"
+End
+Include Script common\install-runtime.uis
+~~~
+<p>The included file is an ordinary script. You write and test it in Studio like any other.</p>
+
+<h2 id="how">How it works</h2>
+<p>The lines are brought in when the script is compiled or test-run. The installer carries one finished script and never looks for the included file on the user's computer.</p>
+<ul>
+<li><b>Everything is shared</b>: variables, labels and blocks. The included lines can use a variable the main script set, and the other way round. A jump may even cross from one script into the other, though a block is best opened and closed in the same file.</li>
+<li><b>Files are found beside the included script.</b> A source file or picture named by an included line is looked for next to the <em>included</em> script, not the main one. So a script and its files can live together in one folder and be included from anywhere: a licence page with its banner, a prerequisite with its installer.</li>
+<li><b>Includes can nest</b>, sixteen deep. A script that includes itself is an error.</li>
+<li><b>The settings of an included script are not used.</b> Only the main script's count.</li>
+</ul>
+
+<h2 id="errors">Errors and stepping</h2>
+<p>An error in an included line is reported at the Include Script line of the main script, with the file and line where it is written:</p>
+~~~text
+Line 5: In common.uis, line 2: ...
+~~~
+<p>When you <a href="@/learn/stepping.html">step through a run</a>, the marker stays on the Include Script line while the included lines run.</p>
+<p>The file name may hold a <a href="@/learn/compiler-variables.html">compiler variable</a>, which lets one script include a different page per edition.</p>

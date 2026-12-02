@@ -1,0 +1,31 @@
+title: Using this manual
+lede: The manual is a folder of ordinary web pages. It works offline, in any browser, and Studio opens it at the right page when you press F1.
+keywords: help f1 search filter offline browser conventions notation print
+see: about/contents, actions/index, actions/a-z, learn/index
+---
+<h2 id="finding">Finding things</h2>
+<ul>
+<li><b>The topic tree</b> on the left lists every page. Type in the box above it to narrow the tree: <code>registry</code> finds the guide, the two registry actions and everything else that deals with it. <kbd>Enter</kbd> opens the first match and <kbd>Esc</kbd> clears the box.</li>
+<li><b>F1 in Studio</b> opens the page of the action that is selected, in the list of actions or in the script. Inside an action's dialog it opens that action, and in the dialog designer the guide to the designer.</li>
+<li><b>The <a href="@/actions/a-z.html">A&ndash;Z index</a></b> lists every action and dialog control by name.</li>
+<li>The bar at the top of each page jumps to its sections. Every page also opens on its own, so you can bookmark one or send it to a colleague.</li>
+</ul>
+
+<h2 id="notation">How things are written</h2>
+<p>A script line is shown the way Studio's listing shows it, as a sentence:</p>
+~~~script
+Install File(s) files\*.* to %MAINDIR%
+~~~
+<p>You cannot type such a line into Studio; you insert the action and fill in its fields. The examples tell you which fields were set when the listing does not show them.</p>
+<ul>
+<li>A field is called by the label it has in the action's dialog, in bold: <b>Replace an existing file</b>.</li>
+<li>A value you choose or type looks like this: <code>Keep If Changed</code>.</li>
+<li><code>%MAINDIR%</code> is the value of a variable, and <code>MAINDIR</code> is its name. <a href="@/learn/variables.html">Variables</a> explains the difference, which matters.</li>
+<li>In a field table, <b>bold</b> marks what a field holds when you leave it alone.</li>
+</ul>
+<div class="callout"><strong>A blue box like this one</strong><p>adds something useful to know.</p></div>
+<div class="callout trap"><strong>A sand-coloured box like this one</strong><p>warns about a trap: something that is easy to get wrong and costs time to find.</p></div>
+
+<h2 id="action-pages">An action's page</h2>
+<p>Every action has a page with the same three parts. <b>Overview</b> says what the action does, when you would use it, and how its line reads in the script. <b>Details</b> explains every field, what happens when the line fails, and what test runs and uninstall do with it. <b>Example</b> shows a small piece of a real script and says what happens when it runs.</p>
+<p>The lists of fields, their choices and their defaults are taken from the programs themselves when the manual is built, so they cannot fall behind.</p>

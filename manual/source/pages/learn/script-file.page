@@ -1,0 +1,57 @@
+title: The script file
+lede: A script is saved as a plain text file with the extension .uis. You never have to look inside it, but you can: it is made to be read, compared between versions, and kept in version control.
+keywords: uis file format text diff version control git item end key value settings block
+see: learn/settings, learn/custom-dialogs, learn/templates, learn/included-scripts, actions/index
+---
+~~~text
+Document Type: UIS
+settings
+  Product Name=My App
+  Version=2.1
+  Compiler Variable=EDITION=Pro
+end
+item: Set Variable
+  Variable=MAINDIR
+  Value=%PROGRAM_FILES%\My App
+end
+item: Display Message
+  Title=My App
+  Text=First line of the message.
+  Text=Second line.
+  Buttons=Yes/No
+  Variable=ANSWER
+end
+~~~
+
+<h2 id="rules">How to read it</h2>
+<ul>
+<li>The first line is always <code>Document Type: UIS</code>. The file is UTF-8.</li>
+<li><code>item: Action name</code> starts a line of the script and <code>end</code> finishes it. The lines run in the order they stand in the file.</li>
+<li>Each field is <code>Key=Value</code>. The value is everything after the first <code>=</code>, taken as it is. Nothing is quoted or escaped.</li>
+<li>A key that repeats holds the lines of a field with several lines, in order.</li>
+<li>A tick box holds <code>Yes</code> or <code>No</code>.</li>
+<li>A field that is absent has its default. Studio does not write fields that hold their default, so a file shows only what you changed.</li>
+<li>The <code>settings</code> block holds what is in <a href="@/learn/settings.html">Settings</a>. A script that sets nothing there has no block.</li>
+</ul>
+<p>The key of each field is given in the field tables of the <a href="@/actions/index.html">action pages</a>, as "In the file".</p>
+
+<h2 id="dialogs">Dialogs</h2>
+<p>A [[Custom Dialog]] holds its controls inside its item, each between <code>control: Type</code> and <code>end</code>:</p>
+~~~text
+item: Custom Dialog
+  Name=Destination
+  Title=%APPTITLE% Setup
+  control: Text Box
+    Left=24
+    Top=80
+    Width=358
+    Height=24
+    Variable=MAINDIR
+    Required=Yes
+  end
+end
+~~~
+
+<h2 id="by-hand">Editing by hand</h2>
+<p>You can edit a script in any text editor, generate one from a build script, or review a colleague's change as a diff. Studio is forgiving when it opens the result: an action or a key it does not know is kept when the file is saved, and reported by Compile, so a typing mistake is pointed out and not silently lost.</p>
+<p>Variable names are put in capitals when Studio opens a file, wherever they occur.</p>

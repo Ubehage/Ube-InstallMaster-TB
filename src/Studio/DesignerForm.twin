@@ -89,11 +89,11 @@ Class DesignerForm
         Unload Me
     End Function
 
-    ' F1 opens the manual's chapter on dialogs.
+    ' F1 opens the manual's page about the designer.
     Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
         If KeyCode = vbKeyF1 And Shift = 0 Then
             KeyCode = 0
-            ShowHelpPage "dialogs"
+            ShowHelpPage DesignerHelpPage
         End If
     End Sub
 

@@ -1,0 +1,17 @@
+title: Action reference
+tree: About the actions
+class: landing
+lede: An action is what one line of a script does. There are 65 of them, in seven groups, and each has a page of its own.
+keywords: actions reference list all groups
+see: actions/a-z, controls/index, learn/lines-and-blocks, about/using-this-manual
+---
+{{groups}}
+
+<h3>How to read an action's page</h3>
+<ul>
+<li><b>Overview</b> says what the action does and when you would use it, and shows how its line reads in the script listing.</li>
+<li><b>Details</b> explains every field of its dialog, what happens when the line cannot do its work, and what test runs and uninstall do with it.</li>
+<li><b>Example</b> shows a small piece of a real script, and says what happens when it runs.</li>
+</ul>
+<p>The badges under the title tell you three things at a glance: the action's group, whether it opens or closes a <a href="@/learn/lines-and-blocks.html">block</a>, and whether it changes the computer. Actions that change the computer are the ones a <a href="@/learn/testing.html">test run</a> sandboxes or skips.</p>
+<p>In Studio, <kbd>F1</kbd> opens the page of the selected action. Looking for one by name? Try the <a href="@/actions/a-z.html">A&ndash;Z index</a>, or type in the box above the topic tree.</p>

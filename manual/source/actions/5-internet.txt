@@ -1,0 +1,69 @@
+== Check HTTP Connection
+keywords: internet online web server reachable ping url http https
+overview:
+<p>Check HTTP Connection asks a web server for an address and stores the server's answer. It is how a script finds out whether the internet, or your own server, can be reached before it depends on it.</p>
+@URL: The address to ask for. It begins with <code>http://</code> or <code>https://</code>.
+@Variable: Receives the server's answer as a number: <code>200</code> when all is well, another number such as <code>404</code> when the server answered and refused, and <code>0</code> when no answer came at all.
+@Timeout: How many seconds to wait for the server.
+details:
+<p>The request goes through Windows itself, so the proxy Windows is set up to use is used, and redirections are followed. A server whose certificate is not valid counts as one that cannot be reached.</p>
+<p>The line never stops the script: no answer is an answer too, and it is in the variable.</p>
+example: The installer downloads an extra only when the server is there.
+> Check HTTP Connection https://example.com/ into ONLINE
+> If ONLINE Equals "200" then
+>    Download File https://example.com/files/samples.zip to %MAINDIR%\samples.zip
+> End
+result: With a working connection <code>ONLINE</code> is <code>200</code> and the file is downloaded. Offline it is <code>0</code>, the block is skipped, and the installation goes on without the samples.
+see: Download File, Post to HTTP Server, learn/internet
+
+== Post to HTTP Server
+keywords: internet send upload form register web api json http https
+overview:
+<p>Post to HTTP Server sends text to a web server and can keep what the server sends back. Use it to register an installation, to ask a licence server whether a key is good, or to call a small web API.</p>
+@URL: The address to send to. It begins with <code>http://</code> or <code>https://</code>.
+@Data: The text to send; several lines are allowed. For the default kind of text, write it as a form: <code>name=%USER%&amp;key=%KEY%</code>.
+@Content Type: What kind of text the data is, such as <code>application/json</code>. The default is the one web forms use.
+@Variable: Optional. Receives the server's answer as a number: <code>200</code> when all is well, <code>0</code> when the server could not be reached. Without it, anything but success stops the script.
+@Response Variable: Optional. Receives the text the server sent back, up to 1 MB.
+@Timeout: How many seconds to wait for the server.
+details:
+<p>The data is sent as UTF-8, and the reply is read as UTF-8. Values with spaces or special characters are sent as they are: if the server expects them encoded, encode them yourself.</p>
+<p>Leaving out the variable is a decision. It says "this installer cannot go on without the server". Give a variable when it can, and test it.</p>
+fails: With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.
+testrun: Simulate and Walk through send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.
+uninstall: Nothing is recorded: what was sent stays sent.
+example: The installer checks a licence key with the vendor's server and reads the reply.
+> Post to HTTP Server https://example.com/licence/check answer into SENT
+> If SENT Not Equal "200" then
+>    Display Message "The licence server could not be reached"
+>    Exit Installation with code 6
+> End
+result: The data field, <code>key=%KEY%</code>, is sent with the user's key filled in. On success the server's reply is in the response variable for the next lines to test. Without a connection <code>SENT</code> is <code>0</code>, the user is told, and the installer ends with exit code 6.
+see: Check HTTP Connection, Download File, learn/internet
+
+== Download File
+keywords: internet fetch get web prerequisite runtime http https
+overview:
+<p>Download File fetches a file from a web server and writes it where you say. Use it to keep the installer small: a runtime most users already have, or a large extra only some of them want, can be fetched when it is needed.</p>
+@URL: The address of the file. It begins with <code>http://</code> or <code>https://</code>.
+@Destination: The full path of the <em>file</em> to write, not a directory.
+@Variable: Optional. Receives the server's answer as a number: <code>200</code> when all is well, <code>0</code> when the server could not be reached. Without it, anything but success stops the script.
+@On Uninstall: What uninstall does with the file: <code>Remove</code> it, <code>Keep If Changed</code>, or <code>Keep</code>. As for [[Install File(s)]].
+@Progress Bar: <code>Off</code> leaves this line out of the progress bar. <code>Default</code> follows [[Set Progress Bar]].
+@Timeout: How many seconds to wait for the server to answer. The download itself may take as long as it takes.
+details:
+<p>The file is written beside its destination first and put in place when all of it has arrived. A download that fails therefore leaves a file that was already there untouched.</p>
+<p>The progress bar follows the download when the server says how long the file is.</p>
+<div class="callout trap"><strong>The file is not checked against a hash.</strong><p>Download over HTTPS, from a server you control.</p></div>
+fails: With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.
+testrun: Simulate downloads into the sandbox. Walk through downloads nothing.
+uninstall: The downloaded file is recorded like an installed file, and treated as <b>When uninstalling</b> says.
+example: A runtime is fetched and installed, and the installer copes when the download fails.
+> Download File https://example.com/runtime.exe to %TEMP%\runtime.exe answer into GOT
+> If GOT Equals "200" then
+>    Execute Program %TEMP%\runtime.exe /quiet
+> Else
+>    Display Message "The runtime could not be downloaded"
+> End
+result: Online, the file arrives with a progress bar and is run. Offline, <code>GOT</code> is <code>0</code>; the user sees the message and the script goes on.
+see: Check HTTP Connection, Execute Program, Get Temporary Filename, learn/internet

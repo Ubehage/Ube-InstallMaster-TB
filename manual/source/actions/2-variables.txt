@@ -1,0 +1,244 @@
+== Set Variable
+keywords: assign let increment decrement uppercase lowercase append expression calculate
+overview:
+<p>Set Variable gives a variable a value, or changes the one it has. It is the line you will use most: a script keeps everything it knows in variables, from the product's name to the directory the user chose.</p>
+<p>Besides plain assigning, its operations cover the small jobs scripts need all the time: counting up and down, changing capitals, cutting the file name off a path, adding to the end of a text, and working out an expression.</p>
+@Variable: The <em>name</em> of the variable to set, without percent signs. A variable that does not exist yet is created.
+@Value: The new value. Text, which may hold other variables as <code>%NAME%</code>. For <code>Increment</code> and <code>Decrement</code>, the amount, which is 1 when the field is empty. For <code>Evaluate Expression</code>, the <a href="@/learn/expressions.html">expression</a>.
+@Operation: What to do with the value before it is stored. <code>Uppercase</code> and <code>Lowercase</code> change its capitals. <code>Remove File Name</code> keeps the directory of a path. <code>Increment</code> and <code>Decrement</code> add to or subtract from what the variable holds now. <code>Evaluate Expression</code> works out the value as an expression.
+@Append: Adds the value to the end of what the variable already holds, instead of replacing it. Not for Increment, Decrement or Evaluate Expression.
+details:
+<p>The listing reads differently for each operation, so you can tell them apart without opening the line: <code>to COUNT + 1</code>, <code>to uppercase of</code>, <code>to the directory of</code>, <code>to the result of</code>, <code>followed by</code>.</p>
+<p>All variables are text. A number is simply text made of digits.</p>
+fails: An expression that cannot be worked out stops the script with a message that says what is wrong and at which position.
+example: Four lines show the common forms: a plain value, counting, an expression, and appending.
+> Set Variable MAINDIR to %PROGRAM_FILES%\My App
+> Set Variable COUNT to COUNT + 1
+> Set Variable DRIVE to the result of Left(MAINDIR, 2)
+> Set Variable LIST to LIST followed by ;%ITEM%
+result: On a usual computer <code>MAINDIR</code> becomes <code>C:\Program Files\My App</code> and <code>DRIVE</code> becomes <code>C:</code>. <code>COUNT</code> is one higher than before, and <code>LIST</code> has a semicolon and the value of <code>ITEM</code> added to its end.
+see: learn/variables, learn/expressions, Parse String, If Statement
+
+== Get Environment Variable
+keywords: env environ path username processor
+overview:
+<p>Get Environment Variable reads one of Windows' environment variables into a script variable. Use it for things the session already knows, such as <code>USERDOMAIN</code> or <code>NUMBER_OF_PROCESSORS</code>, and for settings an administrator has put in the environment for installers to pick up.</p>
+@Variable: The script variable that receives the value.
+@Name: The environment variable's name, without percent signs.
+@Default: The value to use when the environment variable is not there or is empty.
+details:
+<p>The installer reads the environment it was started with. An installer that asked for administrator rights has the <em>administrator's</em> environment, which matters when a standard user installs and someone else's password was typed at the consent prompt.</p>
+<p>For the usual folders you do not need this action. Setup already gives you <code>%TEMP%</code>, <code>%APPDATA%</code> and the others: see <a href="@/learn/variables.html">Variables</a>.</p>
+example: A company sets <code>MYAPP_SERVER</code> on its computers. The installer uses it when it is there, and a default (given in the Default value field) when it is not.
+> Get Environment Variable MYAPP_SERVER into SERVER
+> Edit INI File %MAINDIR%\app.ini [Connection] Server=%SERVER%
+result: On a company computer the INI file gets the server from the environment. Anywhere else <code>SERVER</code> holds the default, and that is what is written.
+see: Get System Information, Add Directory to Path, learn/variables
+
+== Get Registry Key Value
+keywords: read registry regedit hkey
+overview:
+<p>Get Registry Key Value reads one value from the registry into a variable. The usual reasons: find out whether an earlier version is installed and where, or read a setting another program left behind.</p>
+@Variable: The variable that receives the value.
+@Root: Which part of the registry the key is in.
+@Key: The key's path below the root, such as <code>Software\My App</code>.
+@Value Name: The name of the value. Leave it empty for the key's default value.
+@Default: Used when the key or the value is not there. Pick something no real value could be, such as <code>(none)</code>, when you need to tell "missing" from "empty".
+details:
+<p>Every type of value that [[Edit Registry]] writes can be read, and arrives as the same text that action takes: a number for DWORD and QWORD, hex such as <code>4D 5A 90</code> for Binary, one string per line for a Multi-String. In an expandable string the environment variables are filled in.</p>
+<p>Setup is a 64-bit program and sees the 64-bit registry. A 32-bit program's keys are below <code>Software\WOW6432Node</code>.</p>
+testrun: Works in every kind of run. In a simulation it also sees the values the script itself has written to the sandbox.
+example: The installer looks for an earlier installation and offers its directory as the default.
+> Get Registry Key Value Software\My App into OLDDIR
+> If OLDDIR Not Equal "" then
+>    Set Variable MAINDIR to %OLDDIR%
+> End
+result: When the value <code>InstallDir</code> (named in the Value name field) exists, <code>MAINDIR</code> points at the earlier installation. On a computer that never had the program, <code>OLDDIR</code> stays empty and <code>MAINDIR</code> keeps its value.
+see: Edit Registry, learn/registry, Read INI Value
+
+== Read INI Value
+keywords: ini settings configuration read
+overview:
+<p>Read INI Value reads one value from an INI file: the kind of settings file with <code>[Sections]</code> and <code>Key=Value</code> lines. Use it to carry a setting over from an earlier installation, or to read a small answer file that comes with the installer.</p>
+@Variable: The variable that receives the value.
+@File: The INI file, as a full path.
+@Section: The section's name, without the square brackets.
+@Key: The key whose value you want.
+@Default: Used when the file, the section or the key is not there.
+example: An earlier installation's port number is kept, with 8080 as the default.
+> Read INI Value [Server] Port into PORT
+result: If <code>%MAINDIR%\app.ini</code> (named in the INI file field) has <code>Port=9000</code> below <code>[Server]</code>, <code>PORT</code> is <code>9000</code>. If the file does not exist yet, <code>PORT</code> is the default from the line, 8080.
+see: Edit INI File, Get Registry Key Value, learn/other-file-work
+
+== Get Temporary Filename
+keywords: temp tmp unique scratch
+overview:
+<p>Get Temporary Filename gives you a file name that no file in the temporary directory has. Use it when the script needs a scratch file, a download to run once, a list to hand to a program, and must not collide with anything that is there.</p>
+@Variable: The variable that receives the name.
+details:
+<p>You get a <em>name</em>, without a path, and the file is not created. Use it as <code>%TEMP%\%TMPNAME%</code>.</p>
+example: A prerequisite is downloaded under a name that is sure to be free, run, and deleted.
+> Get Temporary Filename into TMPNAME
+> Download File https://example.com/runtime.exe to %TEMP%\%TMPNAME%.exe
+> Execute Program %TEMP%\%TMPNAME%.exe /quiet
+> Delete File(s) %TEMP%\%TMPNAME%.exe
+result: The download lands in the user's temporary directory under a name nothing else is using, and is gone again when the script has finished with it. Execute Program has Wait ticked here, so the file is not deleted while it runs.
+see: Download File, Execute Program, Delete File(s), learn/variables
+
+== Parse String
+keywords: split separate cut text before after
+overview:
+<p>Parse String splits a text in two at a pattern you give. The part before the pattern goes into one variable and the part after it into another; the pattern itself is dropped. It is how a script takes a path apart, or separates a name from a value.</p>
+@Source: The text to split. Usually a variable's value, written <code>%NAME%</code>.
+@Pattern: The text to split at, such as <code>\</code>, <code>=</code> or <code>, </code>. Capitals do not matter.
+@Variable1: Receives the part before the pattern. May be left empty when you only need the second part.
+@Variable2: Receives the part after the pattern. May be left empty when you only need the first part.
+@Split At: Whether to split at the first or the last place the pattern occurs. <code>Last</code> with <code>\</code> separates a file name from its path.
+@Trim: Takes the spaces off both ends of the two parts.
+details:
+<p>When the pattern is not found, the first variable receives the whole text and the second is empty.</p>
+<p>For anything more involved, the <a href="@/learn/expressions.html">expression functions</a> <code>Before</code>, <code>After</code>, <code>Mid</code> and <code>Instr</code> do the same kind of work inside a [[Set Variable]].</p>
+example: A full path is separated into its folder and its file name, with the pattern <code>\</code> and Split at set to Last.
+> Parse String "%FULLPATH%" into FOLDER and FILENAME
+result: With <code>FULLPATH</code> holding <code>C:\Data\Reports\june.txt</code>, <code>FOLDER</code> becomes <code>C:\Data\Reports</code> and <code>FILENAME</code> becomes <code>june.txt</code>.
+see: Set Variable, learn/expressions, Prompt for Filename
+
+== Check If File/Dir Exists
+keywords: exists file directory folder test present missing
+overview:
+<p>Check If File/Dir Exists tests whether a file or a directory is there, or is not there, and then acts on the answer. Use it to find an earlier installation, to make sure a prerequisite is present, or to avoid overwriting something.</p>
+<p>The line can do the acting itself: open a block like an [[If Statement|If]], show a message, or stop the installation with a message. That saves you a variable and an If for the commonest cases.</p>
+@Path: The file or directory to look for, as a full path.
+@Test: What you are asking. Choose a "does not exist" test when the missing file is the case you want to act on.
+@Variable: Optional. Receives <code>Yes</code> when the test holds and <code>No</code> when it does not, for use later in the script.
+@Action: What happens when the test holds. <code>Start Block</code> makes the line open a block that runs then, closed by an End. <code>Display Message</code> shows the message and goes on. <code>Abort Installation</code> shows the message, if there is one, and ends the installer with exit code 1.
+@Title: The title of the message, for Display Message and Abort Installation.
+@Text: The message itself, for Display Message and Abort Installation. Several lines are allowed.
+details:
+<p>When the test does not hold, nothing happens and the script goes on at the next line, or after the block.</p>
+testrun: Works in every kind of run. In a simulation it also finds the files and directories the script itself has installed into the sandbox.
+example: If the program is already installed, the user is asked before it is replaced.
+> Check If File Exists: %MAINDIR%\app.exe (start block)
+>    Display Message "An earlier version was found. Replace it?" (start block)
+>       Set Variable REPLACING to Yes
+>    Else
+>       Exit Installation with code 2
+>    End
+> End
+result: On a clean computer the whole block is skipped. Where <code>app.exe</code> exists, the question is shown; Yes sets <code>REPLACING</code>, and No ends the installer with exit code 2.
+see: Check In-use File, Search for File, If Statement, End Statement, learn/checking-the-computer
+
+== Get System Information
+keywords: windows version date time memory computer name user name file version size drive free space
+overview:
+<p>Get System Information fetches one fact into a variable: about the computer, about a file, or about a drive. Use it when the script needs to know something to decide or to show, such as the version of an installed file, the computer's name, or how a drive is connected.</p>
+@Variable: The variable that receives the answer.
+@Information: Which fact you want. <code>Windows Version</code> is written like <code>10.0.26100</code>. Dates are written <code>yyyy-mm-dd hh:nn:ss</code>, which sorts correctly as text. <code>File Size</code> is in bytes. <code>Drive Type</code> is <code>Fixed</code>, <code>Removable</code>, <code>Network</code>, <code>CD-ROM</code>, <code>RAM Disk</code> or <code>Unknown</code>.
+@Path: Needed by the kinds that begin with File, and by Drive Type, Free Disk Space, Volume Label and Volume Serial Number: the file, or any path on the drive you are asking about.
+details:
+<p>A file that does not exist gives an empty value, not an error, so the answer doubles as a test for the file.</p>
+<p>To <em>test</em> the Windows version, memory or screen size against a minimum, [[Check Configuration]] is easier, and [[Check Disk Space]] does the same for free space.</p>
+example: The script reads the version of the installed program and shows it.
+> Get System Information: File Version %MAINDIR%\app.exe into INSTALLED
+> If INSTALLED Not Equal "" then
+>    Display Message "Version %INSTALLED% is installed"
+> End
+result: With version 2.1.0.37 of <code>app.exe</code> on the computer, the message box is titled "Version 2.1.0.37 is installed". If the file is not there, <code>INSTALLED</code> is empty and nothing is shown.
+see: Check Configuration, Check Disk Space, Get Environment Variable, learn/checking-the-computer
+
+== Check Disk Space
+keywords: free space room drive full kilobytes
+overview:
+<p>Check Disk Space tests whether a drive has room for what you are about to install. Do it after the user has chosen the destination and before the first file is copied: running out of space half way is a poor way to find out.</p>
+<p>Like the other Check actions, the line can act on the answer itself: open a block, show a message, or stop the installation.</p>
+@Path: Any path on the drive you are asking about. Give it the destination directory; it need not exist yet.
+@Required: The space you need, in kilobytes. It may hold a variable.
+@Variable: Optional. Receives <code>Yes</code> when there is room and <code>No</code> when there is not.
+@Action: What happens when there is too little room. <code>Start Block</code> opens a block that runs then. <code>Display Message</code> shows the message and goes on. <code>Abort Installation</code> shows it and ends the installer with exit code 1. <code>Continue</code> does nothing more, for when you only want the variable.
+@Title: The title of the message, for Display Message and Abort Installation.
+@Text: The message itself, for Display Message and Abort Installation.
+details:
+<p>The number is yours to work out: Setup does not add up the files of the script for you. This differs from Wise, which worked from a list of components.</p>
+example: The installer needs about 250 MB and says so when the drive is too full.
+> Check Disk Space: 250000 KB on %MAINDIR% (start block)
+>    Display Message "Not enough room on that drive"
+>    Exit Installation with code 3
+> End
+result: With room to spare, the block is skipped. On a drive with less than 250,000 KB free, the user sees the message and the installer ends with exit code 3.
+see: Get System Information, Check Configuration, Browse for Directory, learn/checking-the-computer
+
+== Check Configuration
+keywords: requirement windows version server memory screen resolution administrator minimum
+overview:
+<p>Check Configuration tests the computer against one requirement: a Windows version, Windows Server, an amount of memory, a screen size, or administrator rights. Put these checks at the top of a script, so that a computer that cannot run your program finds out before anything is installed.</p>
+<p>By default the test holds when the requirement is <em>not</em> met, because that is the case an installer has to act on.</p>
+@Requirement: What the computer should have. The ones that say At Least need a value.
+@Value: For <code>Windows Version At Least</code>, a version such as <code>10.0.19041</code>. For memory, megabytes. For the screen, pixels. Windows 11 is version <code>10.0.22000</code> and later.
+@Test: When the test counts as holding: when the requirement is met, or when it is not.
+@Variable: Optional. Receives <code>Yes</code> when the test holds and <code>No</code> when it does not.
+@Action: What happens when the test holds. <code>Start Block</code> opens a block. <code>Display Message</code> shows the message and goes on. <code>Abort Installation</code> shows it and ends the installer with exit code 1. <code>Continue</code> only stores the result.
+@Title: The title of the message, for Display Message and Abort Installation.
+@Text: The message itself, for Display Message and Abort Installation.
+details:
+<p>This is the right way to compare Windows versions. An [[If Statement|If]] compares <code>10.0.9200</code> and <code>10.0.22000</code> as text and gets it wrong.</p>
+fails: Compile reports an At Least requirement without a value.
+example: The program needs Windows 10 version 2004 or later. The action is set to Abort Installation, with a message.
+> Check Configuration: Windows Version At Least 10.0.19041 Is Not Met
+result: On a new enough Windows nothing happens. On an older one the user sees your message, and the installer ends with exit code 1 before it has changed anything.
+see: Get System Information, Check Disk Space, Require Administrator, learn/checking-the-computer
+
+== Check In-use File
+keywords: locked open running program busy
+overview:
+<p>Check In-use File tells you whether a file can be replaced right now. A file is in use when another program has it open, or when it is a program that is running. Ask before you install over it, and you can give the user the chance to close the program instead of ending up with a restart.</p>
+@Path: The file to ask about, as a full path.
+@Variable: Receives <code>In Use</code>, <code>Available</code>, or <code>Missing</code> when there is no such file.
+details:
+<p>If you do nothing, the file actions still cope with a file in use: see <a href="@/learn/replacing-files.html">Replacing files and files in use</a>. This action is for doing better than that.</p>
+example: The user is asked to close the program before its file is replaced.
+> Check In-use File %MAINDIR%\app.exe into STATE
+> If STATE Equals "In Use" then
+>    Display Message "Please close My App"
+> End
+> Install File(s) app.exe to %MAINDIR%\app.exe
+result: When the program is running, the message box waits for the user. If they close it and click OK, the file is replaced at once and no restart is needed.
+see: Install File(s), While Statement, Check Service, learn/replacing-files
+
+== Search for File
+keywords: find locate look disk drives
+overview:
+<p>Search for File looks through directories, and everything below them, for a file, and stores the first one it finds. Use it when a program you depend on could be installed anywhere, and nothing in the registry says where.</p>
+@Variable: Receives the full path of the file that was found.
+@Name: The file name to look for. <code>*</code> and <code>?</code> are allowed.
+@Search In: The directories to search, with <code>;</code> between them. Empty searches every hard drive, which can take minutes: name the directories whenever you can.
+@Depth: How many levels of subdirectories to go down into. <code>0</code> means all of them.
+@Default: The value the variable gets when nothing is found.
+@Directory Only: Stores the directory the file is in, without the file name.
+details:
+<p>Links to other directories are not followed, so the search cannot run in circles.</p>
+<p>When you expect the file to be on the PATH, [[Find File in Path]] is much quicker.</p>
+testrun: Works in every kind of run, and always looks at the real disk: a simulation's sandbox is not searched.
+example: The installer looks for Java below the two Program Files folders, three levels deep.
+> Search for File java.exe into JAVA
+> If JAVA Equals "" then
+>    Display Message "Java was not found"
+> End
+result: <code>JAVA</code> holds the full path of the first <code>java.exe</code> found, such as <code>C:\Program Files\Java\jdk-21\bin\java.exe</code>, or stays empty, in which case the user sees the message.
+see: Find File in Path, Check If File/Dir Exists, Get Registry Key Value
+
+== Find File in Path
+keywords: path which where locate tool
+overview:
+<p>Find File in Path looks for a file in a list of directories, without going into their subdirectories. With no list, it uses the directories of the PATH environment variable. That makes it the quick way to find a tool the user is expected to have, such as <code>git.exe</code> or <code>python.exe</code>.</p>
+@Variable: Receives the full path of the file that was found.
+@Name: The file name to look for.
+@Directories: The directories to look in, with <code>;</code> between them. Empty for those of PATH.
+@Default: The value the variable gets when nothing is found.
+@Directory Only: Stores the directory the file is in, without the file name.
+example: The installer checks that Git is available before it offers an option that needs it.
+> Find File in Path git.exe into GIT
+> If GIT Equals "" then
+>    Set Variable WITH_GIT to No
+> End
+result: On a computer with Git on the PATH, <code>GIT</code> holds something like <code>C:\Program Files\Git\cmd\git.exe</code>. Without it, <code>GIT</code> is empty and the option is switched off.
+see: Search for File, Add Directory to Path, Get Environment Variable

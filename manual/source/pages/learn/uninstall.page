@@ -1,0 +1,43 @@
+title: Uninstall
+lede: You do not write an uninstaller. The installer keeps a log of what it creates, and uninstall is that log read backwards. The one thing to remember: what the log does not record, uninstall does not undo.
+keywords: uninstall remove install log installed apps add remove programs uninstaller record
+see: Open/Close Install.log, Register Uninstall, Add Text to Install.log, learn/restarts, learn/replacing-files, learn/first-installer
+---
+<h2 id="two-lines" data-nav="Two lines">Two lines make it work</h2>
+~~~script
+Install.log: Open Log %MAINDIR%\Install.log
+Install File(s) files\*.* to %MAINDIR%
+Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
+Register Uninstall "My App"
+~~~
+<ul>
+<li>[[Open/Close Install.log]] starts the log. Put it as soon as the destination is known, and before the first line whose work should be undone.</li>
+<li>[[Register Uninstall]] writes the uninstaller and lists your program under <b>Installed apps</b> in Windows, with its name, publisher and version. Put it after the files.</li>
+</ul>
+<p>Give Register Uninstall a <b>Registry name</b> that is unique and stays the same from version to version, or every version gets an entry of its own in Windows.</p>
+
+<h2 id="recorded">What is recorded</h2>
+<div class="table"><table>
+<thead><tr><th>While the log is open, this is recorded</th><th>and undone like this</th></tr></thead>
+<tbody>
+<tr><td>Each file written by [[Install File(s)]], [[Copy Local File(s)]] or [[Download File]]</td><td>Deleted, kept, or kept if changed, as the line's <a href="@/learn/replacing-files.html#on-uninstall">When uninstalling</a> says.</td></tr>
+<tr><td>A shortcut; the uninstaller itself</td><td>Deleted.</td></tr>
+<tr><td>Each directory that was created, asked for or needed</td><td>Removed when it is empty.</td></tr>
+<tr><td>A registry value that was set; a key that was created</td><td>The value is deleted; the key when no key is left below it.</td></tr>
+<tr><td>An INI value that was set</td><td>Deleted.</td></tr>
+<tr><td>A library or font that was registered; a service that was created</td><td>Unregistered; taken out of use; stopped and removed.</td></tr>
+<tr><td>A directory added to the PATH</td><td>Taken out again.</td></tr>
+</tbody></table></div>
+<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; lines put into text files and bytes written into binary files; and whatever a program started with [[Execute Program]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
+<p>To keep something on purpose, bracket its lines with the log's <code>Stop Writing</code> and <code>Resume Writing</code>.</p>
+
+<h2 id="the-user">What the user sees</h2>
+<p>The uninstaller asks "Do you want to remove <em>name</em>?", removes what the log records, and reports. Files it kept because they had been changed are listed. It can also be run from a command line, and <code>/S</code> skips the question and the report:</p>
+~~~text
+Uninstall.exe /U "C:\Program Files\My App\Install.log" /S
+~~~
+<p>Uninstall removes what it can and carries on. Something that is already gone, or cannot be removed, is passed over and not treated as a failure.</p>
+<div class="callout trap"><strong>Uninstall never empties a directory.</strong><p>A directory that still holds a file the log does not know (one your program wrote, or one the user saved) stays. That is the safe choice. It also means that a program which writes into its own installation directory leaves that directory behind, so have your program keep its data elsewhere.</p></div>
+
+<h2 id="updates" data-nav="Over an older version">Installing over an older version</h2>
+<p>Opening a log that already exists continues it. Installing a new version over an old one keeps the old records, and one uninstall removes both. The log is plain text, written line by line as things happen, so even an installation that stopped half way can be removed.</p>

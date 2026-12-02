@@ -1,0 +1,31 @@
+title: Restarts
+lede: Sometimes Windows has to restart before an installation is complete, usually because a file was in use. Setup handles the asking; one variable tells you, and lets you decide.
+keywords: restart reboot 3010 pending in use locked
+see: learn/replacing-files, learn/silent-installs, Set Variable, Check In-use File, Exit Installation
+---
+<h2 id="the-variable">The RESTART variable</h2>
+<p>The variable <code>RESTART</code> says whether Windows must be restarted to finish. It is <code>0</code> when a script starts.</p>
+<ul>
+<li>The file actions set it to <code>1</code> when they replace <a href="@/learn/replacing-files.html#in-use">a file that is in use</a>.</li>
+<li>Your script can set it too, with an ordinary [[Set Variable]]: to <code>1</code> to ask for a restart, or back to <code>0</code> to prevent one.</li>
+</ul>
+
+<h2 id="at-the-end">What happens at the end</h2>
+<p>When the script ends without an error and <code>RESTART</code> holds anything but <code>0</code> or nothing, Setup asks the user whether to restart now or later. "Later" is the default answer.</p>
+<p>The installer's exit code is then <code>3010</code>, provided the script itself ended with <code>0</code>. That is the number Windows Installer uses for the same thing, so deployment tools understand it.</p>
+<ul>
+<li>In a <a href="@/learn/silent-installs.html">silent installation</a> nothing is asked and nothing restarts. The exit code tells whoever started the installer.</li>
+<li>In a test run the need for a restart is noted in Messages, and nothing is asked.</li>
+<li>The uninstaller does the same: a file it cannot delete because it is in use is left for Windows to delete at the next start, and the user is asked.</li>
+</ul>
+
+<h2 id="your-own">Deciding yourself</h2>
+<p>Because it is an ordinary variable, you can test it and act on it:</p>
+~~~script
+Install File(s) files\*.* to %MAINDIR%
+If RESTART Equals "1" then
+   Display Message "Some files will be replaced when Windows restarts"
+End
+~~~
+<p>There is no action that restarts the computer at once. To ask for a restart in the middle of a script, set <code>RESTART</code> to <code>1</code> and end the script with [[Exit Installation]] and exit code 0.</p>
+<p>The best restart is the one that never happens: ask the user to close the program first, with [[Check In-use File]].</p>
