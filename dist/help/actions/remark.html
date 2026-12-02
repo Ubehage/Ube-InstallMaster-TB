@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/remark.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remark - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/remark.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Remark</p>
+<section id="overview">
+<h1>Remark</h1>
+<div class="metadata"><span class="badge group">Flow</span></div>
+<p class="lede">A Remark is a note to yourself, or to whoever opens the script after you. It does nothing when the installer runs. Use one wherever a line needs a reason: why a file is installed, what a variable is for, what the next ten lines are about.</p>
+<p>Studio shows remarks in green, so they double as headings that divide a long script into parts. A Remark with no text makes a blank line.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Rem  <var>Text</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Comment<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>Anything you like. Leave it empty for a blank line in the listing.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The first Remark of a script has one extra job. When you save the script in the <code>templates</code> folder beside Studio, that text is what <b>New</b> shows as the template's description. See <a href="../learn/templates.html">Templates</a>.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>Two remarks explain a step, with an empty one between the parts of the script.</p>
+<pre class="script"><code><span class="rem">Rem  Ask where to install, unless the command line said so.</span>
+If MAINDIR Equals &quot;&quot; then
+   Browse for Directory into MAINDIR
+End
+<span class="rem">Rem</span>
+<span class="rem">Rem  From here on, everything is recorded for uninstall.</span>
+Install.log: Open Log %MAINDIR%\Install.log</code></pre>
+<h3>Result</h3>
+<p>The user never sees any of the three remarks. Setup passes over them and carries out the other lines.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/lines-and-blocks.html">Lines and blocks</a><a href="../learn/templates.html">Templates</a><a href="../actions/label.html">Label</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a class="next" href="../actions/if-statement.html">If Statement &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

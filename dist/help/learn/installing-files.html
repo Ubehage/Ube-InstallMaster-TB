@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/installing-files.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing files - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#where-from">Where the files come from</a><a href="#one-or-many">One file, or many</a><a href="#good-to-know">Good to know</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/installing-files.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Files / Installing files</p>
+<section id="overview">
+<h1>Installing files</h1>
+<p class="lede">Two actions put files in place. Install File(s) installs what the installer carries. Copy Local File(s) copies what is already on the user's side. They work the same way otherwise.</p>
+
+</section>
+<section id="where-from">
+<h2>Where the files come from</h2>
+<ul>
+<li>The source of <a href="../actions/install-file-s.html">Install File(s)</a> is on <em>your</em> machine, relative to the script: <code>files\app.exe</code>. Compile packs the files into the installer.</li>
+<li>The source of <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a> is a full path on the <em>user's</em> machine, read when the line runs: <code>%INST%\data\*.*</code> for files shipped beside the installer, or a path on a network share.</li>
+</ul>
+
+</section>
+<section id="one-or-many">
+<h2>One file, or many</h2>
+<p>The file name in the source decides how the line is read.</p>
+<div class="table"><table>
+<thead><tr><th>Source</th><th>The destination is</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>One file: <code>app.exe</code></td><td>the installed <b>file</b></td><td><code>%MAINDIR%\app.exe</code>. You can rename the file as it is installed.</td></tr>
+<tr><td>A pattern: <code>files\*.*</code>, <code>docs\*.pdf</code>, <code>a?.dll</code></td><td>the <b>directory</b> that receives the files</td><td><code>%MAINDIR%</code></td></tr>
+</tbody></table></div>
+<p>With a pattern, tick <b>Include subdirectories</b> to take the matching files in every folder below as well. The folders are rebuilt below the destination, so a whole program folder goes across in one line:</p>
+<pre class="script"><code>Install File(s) files\*.* to %MAINDIR%</code></pre>
+<div class="callout trap"><strong>The most common mistake</strong><p>is one file with a directory as its destination. <code>app.exe</code> to <code>%MAINDIR%</code> installs a file <em>named</em> like the directory. Either name the file, <code>%MAINDIR%\app.exe</code>, or use a pattern.</p></div>
+
+</section>
+<section id="good-to-know">
+<h2>Good to know</h2>
+<ul>
+<li>Directories are created as needed. A folder with no matching file in it is not created.</li>
+<li>For Install File(s), a pattern that matches nothing is a compile error, so you find out at once. For Copy Local File(s) it simply copies nothing.</li>
+<li>An installed file keeps the date it had on your machine, and a copied file the date of its source.</li>
+<li>A file named by several lines is packed only once.</li>
+<li>One line can install thousands of files. Ten thousand small ones build in seconds and install in a few more.</li>
+<li>The source of Install File(s) cannot hold script variables, because it is read when you compile. It can hold <a href="../learn/compiler-variables.html">compiler variables</a>.</li>
+</ul>
+<p>What happens when a file is already there, or is in use, is the subject of <a href="../learn/replacing-files.html">the next page</a>.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a><a href="../learn/progress.html">The progress bar</a><a href="../learn/uninstall.html">Uninstall</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/progress.html">&larr; The progress bar</a><a class="next" href="../learn/replacing-files.html">Replacing files and files in use &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

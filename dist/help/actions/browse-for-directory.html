@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/browse-for-directory.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browse for Directory - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/browse-for-directory.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Browse for Directory</p>
+<section id="overview">
+<h1>Browse for Directory</h1>
+<div class="metadata"><span class="badge group">User Interface</span></div>
+<p class="lede">Browse for Directory shows the Windows folder chooser and stores the directory the user picks. Use it when choosing a folder is the only question, for example where to install or where the user's data is.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Browse for Directory into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Title<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The title of the chooser.</td></tr>
+<tr><td>Description<span class="key">In the file: <code>Description</code></span></td><td class="value">Text, several lines</td><td>Text that says what the folder is for. Several lines are allowed.</td></tr>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The variable that receives the directory, without a trailing backslash.</td></tr>
+<tr><td>Default directory<span class="key">In the file: <code>Default</code></span></td><td class="value">A path</td><td>The directory the chooser starts with.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Cancel ends the installation with exit code 1. In a wizard, a Text Box with a <a href="../controls/browse-button.html">Browse Button</a> beside it does the same job on a page of your own and lets the user go back.</p>
+<p>In a silent installation the answer is the default.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The user chooses where to install, starting from a sensible suggestion.</p>
+<pre class="script"><code>Browse for Directory into MAINDIR
+Install File(s) files\*.* to %MAINDIR%</code></pre>
+<h3>Result</h3>
+<p>The files go to the folder the user picked. With <code>/S</code> they go to the default named in the line.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/prompt-for-filename.html">Prompt for Filename</a><a href="../controls/browse-button.html">Browse Button (control)</a><a href="../actions/custom-dialog.html">Custom Dialog</a><a href="../learn/asking-the-user.html">Asking the user</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/prompt-for-text.html">&larr; Prompt for Text</a><a class="next" href="../actions/prompt-for-filename.html">Prompt for Filename &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

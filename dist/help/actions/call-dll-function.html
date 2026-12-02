@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/call-dll-function.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call DLL Function - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/call-dll-function.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Call DLL Function</p>
+<section id="overview">
+<h1>Call DLL Function</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Call DLL Function calls a function that a DLL exports. It is the way to anything Windows can do that no action covers. It is also the sharpest tool in the box: use it when you know the function's exact parameters, and not before.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Call DLL Function <var>Function</var> in <var>DLL</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>DLL file<span class="required">required</span><span class="key">In the file: <code>DLL</code></span></td><td class="value">A path</td><td>A full path, or a bare name such as <code>kernel32.dll</code> for a DLL that belongs to Windows. It must be a 64-bit DLL, because Setup is a 64-bit program.</td></tr>
+<tr><td>Function name<span class="required">required</span><span class="key">In the file: <code>Function</code></span></td><td class="value">Text</td><td>The exported name. Capitals matter. Windows functions that take text come in two forms; call the one that ends in <code>W</code> and pass Text parameters.</td></tr>
+<tr><td>Parameters<span class="key">In the file: <code>Parameter</code></span></td><td class="value">A list, edited in its own window</td><td>The parameters, in calling order. The <b>Edit</b> button opens an editor for the list.</td></tr>
+<tr><td>The function returns<span class="key">In the file: <code>Return Type</code></span></td><td class="value"><b>None</b>, Long, Long Long</td><td>What the function returns: nothing, a 32-bit number, or a 64-bit number. Needed when a variable receives the result.</td></tr>
+<tr><td>Variable for what it returns<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives what the function returns.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Each parameter has a type and a way of being passed.</p>
+<table>
+<thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Type</td><td><code>Long</code> is a 32-bit number. <code>Long Long</code> is a 64-bit number, and the one for handles and pointers. <code>Text</code> is Unicode text, <code>Text (ANSI)</code> text in the computer's code page.</td></tr>
+<tr><td>Pass: <code>Value</code></td><td>The number itself, or a pointer to the text. The value may hold variables.</td></tr>
+<tr><td>Pass: <code>Variable</code></td><td>A pointer to storage that starts with the variable's value and is copied back to the variable after the call. This is how a function hands something back.</td></tr>
+<tr><td>Pass: <code>Null</code></td><td>A null pointer.</td></tr>
+<tr><td>Length</td><td>For text passed as a Variable: the size of the buffer in characters, counting the closing null. 260 when left empty.</td></tr>
+</tbody>
+</table>
+<div class="callout trap"><strong>A wrong parameter list can end the installer without a message.</strong><p>Setup cannot check the call, any more than another program could. Test a line like this in a compiled installer, on a machine you can afford to break.</p></div>
+<dl class="facts"><dt>If it fails</dt><dd>A DLL that cannot be loaded, or a function it does not have, stops the script with a message. Compile checks the parameter list's form, and reports a variable for the result without a return type.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>What the function did is not recorded, and uninstall does not undo it.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The script asks Windows for the computer's name. The parameters are a Text passed as the variable <code>COMPUTER</code> with length 64, and a Long passed as the variable <code>SIZE</code>, which was set to 64 on the line before.</p>
+<pre class="script"><code>Set Variable SIZE to 64
+Call DLL Function GetComputerNameW in kernel32.dll result into OK</code></pre>
+<h3>Result</h3>
+<p><code>COMPUTER</code> holds the computer's name, <code>SIZE</code> the number of characters in it, and <code>OK</code> is not 0 when the call worked. (For this particular fact, <a href="../actions/get-system-information.html">Get System Information</a> is the easy way.)</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/running-programs.html">Running programs</a><a href="../actions/execute-program.html">Execute Program</a><a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a><a href="../actions/get-system-information.html">Get System Information</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/execute-program.html">&larr; Execute Program</a><a class="next" href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

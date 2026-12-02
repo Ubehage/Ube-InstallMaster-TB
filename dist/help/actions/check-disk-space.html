@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/check-disk-space.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Disk Space - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/check-disk-space.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Check Disk Space</p>
+<section id="overview">
+<h1>Check Disk Space</h1>
+<div class="metadata"><span class="badge group">Variables</span><span class="badge block">Can open a block</span></div>
+<p class="lede">Check Disk Space tests whether a drive has room for what you are about to install. Do it after the user has chosen the destination and before the first file is copied: running out of space half way is a poor way to find out.</p>
+<p>Like the other Check actions, the line can act on the answer itself: open a block, show a message, or stop the installation.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Check Disk Space: <var>Required</var> KB on <var>Path</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result. <code>(start block)</code> is added when the line opens a block.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Path on the drive<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>Any path on the drive you are asking about. Give it the destination directory; it need not exist yet.</td></tr>
+<tr><td>Space needed, in kilobytes<span class="required">required</span><span class="key">In the file: <code>Required</code></span></td><td class="value">Text</td><td>The space you need, in kilobytes. It may hold a variable.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when there is room and <code>No</code> when there is not.</td></tr>
+<tr><td>When there is too little<span class="key">In the file: <code>Action</code></span></td><td class="value"><b>Start Block</b>, Display Message, Abort Installation, Continue</td><td>What happens when there is too little room. <code>Start Block</code> opens a block that runs then. <code>Display Message</code> shows the message and goes on. <code>Abort Installation</code> shows it and ends the installer with exit code 1. <code>Continue</code> does nothing more, for when you only want the variable.</td></tr>
+<tr><td>Message title<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The title of the message, for Display Message and Abort Installation.</td></tr>
+<tr><td>Message text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The message itself, for Display Message and Abort Installation.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The number is yours to work out: Setup does not add up the files of the script for you. This differs from Wise, which worked from a list of components.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer needs about 250 MB and says so when the drive is too full.</p>
+<pre class="script"><code>Check Disk Space: 250000 KB on %MAINDIR% (start block)
+   Display Message &quot;Not enough room on that drive&quot;
+   Exit Installation with code 3
+End</code></pre>
+<h3>Result</h3>
+<p>With room to spare, the block is skipped. On a drive with less than 250,000 KB free, the user sees the message and the installer ends with exit code 3.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/get-system-information.html">Get System Information</a><a href="../actions/check-configuration.html">Check Configuration</a><a href="../actions/browse-for-directory.html">Browse for Directory</a><a href="../learn/checking-the-computer.html">Checking the computer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/get-system-information.html">&larr; Get System Information</a><a class="next" href="../actions/check-configuration.html">Check Configuration &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

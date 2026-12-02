@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/wizard-loop.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wizard Loop - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/wizard-loop.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Wizard Loop</p>
+<section id="overview">
+<h1>Wizard Loop</h1>
+<div class="metadata"><span class="badge group">User Interface</span><span class="badge block">Opens a block</span></div>
+<p class="lede">Wizard Loop turns a run of dialogs into a wizard: one window whose pages the user moves through with Next and Back. Every <a href="../actions/custom-dialog.html">Custom Dialog</a> between this line and its <a href="../actions/end-statement.html">End</a> is a page of that window.</p>
+<p>The buttons are your own. Next, Back and Cancel are Push Buttons you place on each page, and the wizard knows which is which by their <b>Wizard Role</b>.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Wizard Loop</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Exit code when the user cancels<span class="key">In the file: <code>Exit Code</code></span></td><td class="value">Text. <b>1</b> to begin with.</td><td>The installer's exit code when the user cancels the wizard.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Other lines may stand between the pages and run on the way: an If that skips a page, a check that sends the user back with a message. Because Back makes the script continue from the earlier page again, those lines can run more than once. Keep lines that change the computer out of the wizard, and do the installing after its End.</p>
+<p>Cancel asks "are you sure" first. On Yes the script ends with the exit code of this line. Going on from the last page leaves the loop.</p>
+<p>See <a href="../learn/wizards.html">Wizards</a> for how to lay out the pages so the window stays still.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run, so <kbd>F8</kbd> is a quick way to click through your pages.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A three-page wizard, with one page that only some users see.</p>
+<pre class="script"><code>Wizard Loop
+   Custom Dialog &quot;Welcome&quot;
+   Custom Dialog &quot;Destination&quot;
+   If SHOWTYPE Equals &quot;Yes&quot; then
+      Custom Dialog &quot;Installation type&quot;
+   End
+   Custom Dialog &quot;Ready to install&quot;
+End</code></pre>
+<h3>Result</h3>
+<p>One window shows the pages in turn. Back on "Ready to install" returns to whichever page was shown before it, "Installation type" or "Destination". After the last page the window closes and the script goes on.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/custom-dialog.html">Custom Dialog</a><a href="../controls/push-button.html">Push Button (control)</a><a href="../learn/wizards.html">Wizards</a><a href="../actions/end-statement.html">End Statement</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/display-message.html">&larr; Display Message</a><a class="next" href="../actions/set-progress-bar.html">Set Progress Bar &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

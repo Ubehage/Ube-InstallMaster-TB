@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/custom-dialog.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom Dialog - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/custom-dialog.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Custom Dialog</p>
+<section id="overview">
+<h1>Custom Dialog</h1>
+<div class="metadata"><span class="badge group">User Interface</span></div>
+<p class="lede">Custom Dialog shows a window you design yourself: text, boxes to fill in, boxes to tick, choices, and buttons. It is one line of the script that holds a whole window. Use it whenever a message box or a single prompt is not enough: a welcome page, a licence page, a choice of what to install.</p>
+<p>Inserting or editing this line opens <a href="../learn/designer.html">the designer</a> instead of the usual properties dialog. The fields below are the dialog's own properties there; the controls each have <a href="../controls/index.html">properties of their own</a>.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Custom Dialog &quot;<var>Name</var>&quot;</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Name<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>Your name for the dialog. The script listing shows it; the user never sees it.</td></tr>
+<tr><td>Window title<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The text in the window's title bar.</td></tr>
+<tr><td>Width<span class="key">In the file: <code>Width</code></span></td><td class="value">Text. <b>500</b> to begin with.</td><td>The width of the window's inside, in pixels at 100% display scaling. Setup scales it to the user's setting.</td></tr>
+<tr><td>Height<span class="key">In the file: <code>Height</code></span></td><td class="value">Text. <b>360</b> to begin with.</td><td>The height, measured the same way.</td></tr>
+<tr><td>Picture file (BMP, GIF, JPEG or PNG)<span class="key">In the file: <code>Picture</code></span></td><td class="value">A file on your own machine</td><td>A BMP, GIF, JPEG or PNG file, relative to the script. It is packed into the installer when you compile, and it may hold compiler variables.</td></tr>
+<tr><td>Picture layout<span class="key">In the file: <code>Picture Layout</code></span></td><td class="value"><b>Header Banner</b>, Left Side, Custom</td><td>Where the picture goes. <code>Header Banner</code> runs across the top, <code>Left Side</code> down the left edge; in both it keeps its proportions and is scaled to the window. <code>Custom</code> puts it where the four fields below say.</td></tr>
+<tr><td>Picture left (Custom layout)<span class="key">In the file: <code>Picture Left</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>For the Custom layout: the picture's distance from the left edge.</td></tr>
+<tr><td>Picture top (Custom layout)<span class="key">In the file: <code>Picture Top</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>For the Custom layout: its distance from the top.</td></tr>
+<tr><td>Picture width (Custom; 0 for its own)<span class="key">In the file: <code>Picture Width</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>For the Custom layout: its width. With only a width or only a height, the other follows from the picture's proportions; <code>0</code> for both shows it at its own size.</td></tr>
+<tr><td>Picture height (Custom; 0 for its own)<span class="key">In the file: <code>Picture Height</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>For the Custom layout: its height.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>A dialog has only the buttons you give it, and every Push Button does the same two things: it stores its value in its variable, and it closes the window. The lines after the dialog test that variable to see which button it was.</p>
+<p>Inside a <a href="../actions/wizard-loop.html">Wizard Loop</a> the dialog is a page of the wizard's window instead of a window of its own.</p>
+<p>In a silent installation the dialog is not shown: each input keeps its starting value and the default button is pressed.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Compile reports a dialog without a Push Button (it could only be closed by its close box), and a picture that does not exist or is not one of the four kinds.</dd><dt>In a test run</dt><dd>Shown in every kind of run. Showing a dialog changes nothing on the computer.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A dialog asks what to install. It has two Radio Buttons that share the variable <code>TYPE</code>, with the values <code>Full</code> and <code>Minimal</code>, and an OK button.</p>
+<pre class="script"><code>Custom Dialog &quot;Installation type&quot;
+If TYPE Equals &quot;Full&quot; then
+   Install File(s) samples\*.* to %MAINDIR%\samples
+End</code></pre>
+<h3>Result</h3>
+<p>The window stays until the user presses OK. <code>TYPE</code> then holds the value of the selected Radio Button, and the samples are installed only for <code>Full</code>.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/wizard-loop.html">Wizard Loop</a><a href="../learn/custom-dialogs.html">Custom dialogs</a><a href="../learn/designer.html">The dialog designer</a><a href="../learn/dialog-conditions.html">Dialogs that follow the user</a><a href="../controls/index.html">Dialog controls</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/set-progress-bar.html">&larr; Set Progress Bar</a><a class="next" href="../actions/prompt-for-text.html">Prompt for Text &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,5 +1,3 @@
-@C:\Users\Ubehage\.codex\RTK.md
-
 # Guide for AI agents and contributors
 
 ## Product direction

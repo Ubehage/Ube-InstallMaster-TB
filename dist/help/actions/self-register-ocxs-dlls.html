@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/self-register-ocxs-dlls.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-Register OCXs/DLLs - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/self-register-ocxs-dlls.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Self-Register OCXs/DLLs</p>
+<section id="overview">
+<h1>Self-Register OCXs/DLLs</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Self-Register OCXs/DLLs registers a COM library with Windows, the way <code>regsvr32</code> does, or takes its registration out again. Use it for ActiveX controls and COM DLLs that your program finds through the registry.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line"><var>Operation</var> <var>File</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>DLL or OCX file<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The DLL or OCX file. It must be on the computer already: install it first, then register it.</td></tr>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Register</b>, Unregister</td><td><code>Register</code> or <code>Unregister</code>.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when it worked and <code>No</code> when not. Without a variable, a file that will not register stops the script.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Windows' own <code>regsvr32</code> does the work, without its message boxes, and 32-bit and 64-bit files both work.</p>
+<p>Registering for all users needs administrator rights. Compile cannot know whether a library registers itself for the current user only, so with the administrator switch off it warns about every line of this kind.</p>
+<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable says <code>No</code> and the script goes on. Without one, the script stops with a message.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>A registration is recorded. Uninstall unregisters the file before it deletes it.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A grid control is installed, then registered.</p>
+<pre class="script"><code>Install File(s) grid.ocx to %MAINDIR%\grid.ocx
+Register %MAINDIR%\grid.ocx</code></pre>
+<h3>Result</h3>
+<p>Programs can create the control by its name. If registering fails, the installer stops and says so, because the line names no variable.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../learn/running-programs.html">Running programs</a><a href="../actions/register-font.html">Register Font</a><a href="../learn/uninstall.html">Uninstall</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/call-dll-function.html">&larr; Call DLL Function</a><a class="next" href="../actions/register-font.html">Register Font &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

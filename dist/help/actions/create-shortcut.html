@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/create-shortcut.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create Shortcut - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/create-shortcut.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Create Shortcut</p>
+<section id="overview">
+<h1>Create Shortcut</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Create Shortcut writes a shortcut: a <code>.lnk</code> file that points at your program. Where you put the file decides what it is. In <code>%PROGRAMS%</code> it is a Start menu entry for this user, in <code>%COMMON_PROGRAMS%</code> one for all users, and in <code>%DESKTOP%</code> or <code>%COMMON_DESKTOP%</code> a desktop icon.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Create Shortcut <var>Shortcut</var> to <var>Target</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Shortcut file (.lnk)<span class="required">required</span><span class="key">In the file: <code>Shortcut</code></span></td><td class="value">A path</td><td>The full path of the shortcut file. <code>.lnk</code> is added when it is missing. Put a folder name in the path to get a folder in the Start menu.</td></tr>
+<tr><td>Target<span class="required">required</span><span class="key">In the file: <code>Target</code></span></td><td class="value">A path</td><td>What the shortcut opens: usually your program's <code>.exe</code>, but a document or a folder works too.</td></tr>
+<tr><td>Arguments<span class="key">In the file: <code>Arguments</code></span></td><td class="value">Text</td><td>Command-line arguments passed to the target.</td></tr>
+<tr><td>Working directory<span class="key">In the file: <code>Working Directory</code></span></td><td class="value">A path</td><td>The directory the program starts in. Many programs expect their own.</td></tr>
+<tr><td>Description<span class="key">In the file: <code>Description</code></span></td><td class="value">Text</td><td>The text Windows shows when the mouse rests on the shortcut.</td></tr>
+<tr><td>Icon file<span class="key">In the file: <code>Icon</code></span></td><td class="value">A path</td><td>A file to take the icon from. Leave it empty for the target's own icon.</td></tr>
+<tr><td>Icon index<span class="key">In the file: <code>Icon Index</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>Which icon of that file, counted from 0.</td></tr>
+<tr><td>Window<span class="key">In the file: <code>Window</code></span></td><td class="value"><b>Normal</b>, Minimized, Maximized</td><td>How the program's window opens.</td></tr>
+<tr><td>Hotkey, such as Ctrl+Alt+E<span class="key">In the file: <code>Hotkey</code></span></td><td class="value">Text</td><td>A key combination that starts the program, written with <code>+</code> between the keys: <code>Ctrl+Alt+E</code>. Windows honours it for a shortcut on the Desktop or in the Start menu.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
+<p>Match the place to the rest of the installation. An installer that asks for administrator rights should use the <code>COMMON_</code> folders: see <a href="../learn/shortcuts.html">Shortcuts</a>.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A shortcut that cannot be written, for example in a <code>COMMON_</code> folder without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A Start menu entry for all users, in a folder of its own.</p>
+<pre class="script"><code>Create Shortcut %COMMON_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe</code></pre>
+<h3>Result</h3>
+<p>The Start menu of every user shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/shortcuts.html">Shortcuts</a><a href="../learn/variables.html">Variables</a><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/register-uninstall.html">Register Uninstall</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/edit-registry.html">&larr; Edit Registry</a><a class="next" href="../actions/execute-program.html">Execute Program &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

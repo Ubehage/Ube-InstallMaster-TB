@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/check-in-use-file.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check In-use File - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/check-in-use-file.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Check In-use File</p>
+<section id="overview">
+<h1>Check In-use File</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Check In-use File tells you whether a file can be replaced right now. A file is in use when another program has it open, or when it is a program that is running. Ask before you install over it, and you can give the user the chance to close the program instead of ending up with a restart.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Check In-use File <var>Path</var> into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>File<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>The file to ask about, as a full path.</td></tr>
+<tr><td>Variable for the result<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Receives <code>In Use</code>, <code>Available</code>, or <code>Missing</code> when there is no such file.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>If you do nothing, the file actions still cope with a file in use: see <a href="../learn/replacing-files.html">Replacing files and files in use</a>. This action is for doing better than that.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The user is asked to close the program before its file is replaced.</p>
+<pre class="script"><code>Check In-use File %MAINDIR%\app.exe into STATE
+If STATE Equals &quot;In Use&quot; then
+   Display Message &quot;Please close My App&quot;
+End
+Install File(s) app.exe to %MAINDIR%\app.exe</code></pre>
+<h3>Result</h3>
+<p>When the program is running, the message box waits for the user. If they close it and click OK, the file is replaced at once and no restart is needed.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/while-statement.html">While Statement</a><a href="../actions/check-service.html">Check Service</a><a href="../learn/replacing-files.html">Replacing files and files in use</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/check-configuration.html">&larr; Check Configuration</a><a class="next" href="../actions/search-for-file.html">Search for File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

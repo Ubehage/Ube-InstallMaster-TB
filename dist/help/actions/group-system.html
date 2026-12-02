@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/group-system.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System actions - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/group-system.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / System actions</p>
+<section id="overview">
+<h1>System actions</h1>
+<p class="lede">The System actions reach into Windows itself: the registry, shortcuts, programs, DLLs, services, fonts and the PATH. Many of them need administrator rights when they act for all users, and Compile warns you when a script does something the installer will not have the rights for.</p>
+<ul class="topic-list"><li><a href="../actions/edit-registry.html">Edit Registry</a><span>Writes or removes a registry key or value.</span></li><li><a href="../actions/create-shortcut.html">Create Shortcut</a><span>Creates a shortcut (.lnk) file.</span></li><li><a href="../actions/execute-program.html">Execute Program</a><span>Runs a program or opens a document.</span></li><li><a href="../actions/call-dll-function.html">Call DLL Function</a><span>Calls a function in a DLL file. Setup is a 64-bit program, so the DLL must be 64-bit. A parameter list that does not match the function can end Setup without a message.</span></li><li><a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a><span>Registers a DLL or OCX file that is on the computer, as regsvr32 does, or takes its registration out. The result is Yes or No. Uninstall takes a registration out again.</span></li><li><a href="../actions/register-font.html">Register Font</a><span>Makes a font file that is on the computer known to Windows, at once and for good. Without a name it is listed under its file&#39;s name. Uninstall takes it out again.</span></li><li><a href="../actions/create-service.html">Create Service</a><span>Creates a Windows service, or gives a service of that name these settings. The result is Created or Updated. Uninstall stops and removes a service it created.</span></li><li><a href="../actions/start-stop-service.html">Start/Stop Service</a><span>Starts or stops a Windows service and waits for it. The result is Yes when it got there in time, No when not; without a variable, not getting there stops the script.</span></li><li><a href="../actions/check-service.html">Check Service</a><span>Finds out about a Windows service: Running, Stopped, Starting, Stopping, Paused, or Missing when there is none of that name.</span></li><li><a href="../actions/add-directory-to-path.html">Add Directory to Path</a><span>Adds a directory to the PATH environment variable, unless it is there already. The result is Added or Already There. Uninstall takes out a directory this action added.</span></li><li><a href="../actions/require-administrator.html">Require Administrator</a><span>Stops the script with a message when it runs without administrator rights. An installer asks for the rights when it starts, unless Settings turns that off; this action is for a script with that turned off which must still refuse to go on without them.</span></li></ul>
+</section>
+<section class="see-also"><h2>Read more</h2><div class="related"><a href="../learn/registry.html">The registry</a><a href="../learn/shortcuts.html">Shortcuts</a><a href="../learn/running-programs.html">Running programs</a><a href="../learn/services.html">Services, fonts and the PATH</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

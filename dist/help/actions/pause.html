@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/pause.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pause - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/pause.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Pause</p>
+<section id="overview">
+<h1>Pause</h1>
+<div class="metadata"><span class="badge group">Flow</span></div>
+<p class="lede">Pause waits for a moment before the next line runs. It is useful right after starting a program that needs a second to get going, or to keep a status text on screen long enough to read.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Pause <var>Milliseconds</var> ms</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Milliseconds<span class="required">required</span><span class="key">In the file: <code>Milliseconds</code></span></td><td class="value">Text. <b>1000</b> to begin with.</td><td>How long to wait. 1000 milliseconds are one second.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>To wait until a program has <em>finished</em>, do not guess with a Pause: tick <b>Wait for the program to exit</b> on <a href="../actions/execute-program.html">Execute Program</a>.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A helper program is started without waiting, and gets two seconds before the script asks whether its service is up.</p>
+<pre class="script"><code>Execute Program %MAINDIR%\agent.exe --start
+Pause 2000 ms
+Check Service MyAgent into STATE</code></pre>
+<h3>Result</h3>
+<p>The script stands still for two seconds between the two lines.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/execute-program.html">Execute Program</a><a href="../actions/start-stop-service.html">Start/Stop Service</a><a href="../actions/display-progress-message.html">Display Progress Message</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/halt-compilation.html">&larr; Halt Compilation</a><a class="next" href="../actions/set-variable.html">Set Variable &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

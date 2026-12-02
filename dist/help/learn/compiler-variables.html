@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/compiler-variables.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiler variables - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#two-jobs">The two things they are for</a><a href="#defining">Defining them</a><a href="#rules">The rules</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/compiler-variables.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Building / Compiler variables</p>
+<section id="overview">
+<h1>Compiler variables</h1>
+<p class="lede">An ordinary variable gets its value when the installer runs. A compiler variable has its value earlier: when the installer is built. That lets it decide what goes into the installer in the first place.</p>
+<p>Many scripts never need one. Ordinary variables do everything else, and you can skip this page until you want to build two installers from one script.</p>
+
+</section>
+<section id="two-jobs">
+<h2>The two things they are for</h2>
+<p><b>Leaving lines out of the installer.</b> A <a href="../actions/compiler-variable-if.html">Compiler Variable If</a> block keeps its lines only when its comparison holds. Lines that are left out are not in the installer at all, and neither are the files they would have installed. An ordinary If ships both branches, and all their files, and chooses on the user's computer.</p>
+<pre class="script"><code>Compiler If EDITION Equals &quot;Pro&quot; then
+   Install File(s) pro\*.* to %MAINDIR%\pro
+Compiler Else
+   Install File(s) lite\readme.txt to %MAINDIR%\readme.txt
+Compiler End</code></pre>
+<p><b>Naming files that are read when you compile.</b> A source file, a picture, an included script, the icon and the installer file cannot use ordinary variables, because those do not exist yet. They can use compiler variables:</p>
+<pre class="script"><code>Install File(s) build\%CONFIG%\app.exe to %MAINDIR%\app.exe</code></pre>
+
+</section>
+<section id="defining">
+<h2>Defining them</h2>
+<p>Open <a href="../learn/settings.html">Settings</a> and add each one as a name and a value: <code>EDITION</code> = <code>Pro</code>. To build the other edition, change the value and compile again.</p>
+<p>While the script runs, a compiler variable is an ordinary variable that starts with its value. So <code>%EDITION%</code> also works in every text field, for example in a message. A variable of the same name given on the installer's command line still wins.</p>
+
+</section>
+<section id="rules">
+<h2>The rules</h2>
+<ul>
+<li>A compiler block compares exactly as an <a href="../actions/if-statement.html">If</a> does, expressions included, but it knows only compiler variables. Any other name is empty at that moment.</li>
+<li>Compiler blocks may be nested, and may hold whole If blocks. A compiler block and an ordinary block must not cross: close inside what you opened inside.</li>
+<li><a href="../actions/halt-compilation.html">Halt Compilation</a> inside a compiler block refuses a build that must not be made, with a message of your own.</li>
+<li>Compile's errors keep the line numbers of the script as you wrote it, however many lines were left out above.</li>
+<li>A test run in Studio settles the compiler lines first, just as Compile does.</li>
+</ul>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/compiler-variable-if.html">Compiler Variable If</a><a href="../actions/compiler-variable-else.html">Compiler Variable Else</a><a href="../actions/compiler-variable-end.html">Compiler Variable End</a><a href="../actions/halt-compilation.html">Halt Compilation</a><a href="../learn/settings.html">Settings</a><a href="../learn/included-scripts.html">Included scripts</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/settings.html">&larr; Settings</a><a class="next" href="../learn/included-scripts.html">Included scripts &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

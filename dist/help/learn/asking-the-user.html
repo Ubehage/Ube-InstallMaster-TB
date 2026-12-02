@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/asking-the-user.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asking the user - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#ready-made">The ready-made windows</a><a href="#answers">Using the answer</a><a href="#cancel">Cancel, and silence</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/asking-the-user.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Talking to the user / Asking the user</p>
+<section id="overview">
+<h1>Asking the user</h1>
+<p class="lede">Setup has no screens of its own. Everything the user sees is a line of your script, and for a single message or question there is a ready-made action that needs no designing.</p>
+
+</section>
+<section id="ready-made">
+<h2>The ready-made windows</h2>
+<div class="table"><table>
+<thead><tr><th>Action</th><th>What the user sees</th></tr></thead>
+<tbody>
+<tr><td><a href="../actions/display-message.html">Display Message</a></td><td>A message box with OK, Yes/No, OK/Cancel or Yes/No/Cancel.</td></tr>
+<tr><td><a href="../actions/prompt-for-text.html">Prompt for Text</a></td><td>A small window with one box to type in.</td></tr>
+<tr><td><a href="../actions/browse-for-directory.html">Browse for Directory</a></td><td>The Windows folder chooser.</td></tr>
+<tr><td><a href="../actions/prompt-for-filename.html">Prompt for Filename</a></td><td>The Windows file chooser, to open a file or to name one to save.</td></tr>
+<tr><td><a href="../actions/display-text-file.html">Display Text File</a></td><td>A text file in a window that scrolls, such as a ReadMe that was just installed.</td></tr>
+<tr><td><a href="../actions/display-progress-message.html">Display Progress Message</a></td><td>A line of status text while the installer works.</td></tr>
+</tbody></table></div>
+
+</section>
+<section id="answers">
+<h2>Using the answer</h2>
+<p>Each of them puts the answer into a variable you name. A message box can do one better and open a block that runs for Yes or OK, so a question and what follows from it read as one piece:</p>
+<pre class="script"><code>Display Message &quot;Install the sample files too?&quot; (start block)
+   Install File(s) samples\*.* to %MAINDIR%\samples
+End
+Prompt for Text into SERVER
+Edit INI File %MAINDIR%\app.ini [Connection] Server=%SERVER%</code></pre>
+<p>The message here has the buttons Yes/No and <b>Start a block</b> ticked. The samples are installed only for Yes. Then the user types a server name, and it is written to the program's settings.</p>
+
+</section>
+<section id="cancel">
+<h2>Cancel, and silence</h2>
+<ul>
+<li><b>Cancel in a prompt or a chooser ends the installation</b>, with exit code 1. When that is not what you want, build the question as a <a href="../learn/custom-dialogs.html">Custom Dialog</a> with a Cancel button of your own, and decide yourself what Cancel means.</li>
+<li><b>A <a href="../learn/silent-installs.html">silent installation</a> shows none of these.</b> A message box is answered with its first button (OK, or Yes), and a prompt or chooser keeps its default. So give every prompt a sensible default.</li>
+<li>All of them show in a <a href="../learn/testing.html">test run</a>, because showing a window changes nothing on the computer.</li>
+</ul>
+<p>When one window should ask several things, or you want pages with Back and Next, move on to <a href="../learn/custom-dialogs.html">Custom dialogs</a> and <a href="../learn/wizards.html">Wizards</a>.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/display-message.html">Display Message</a><a href="../actions/prompt-for-text.html">Prompt for Text</a><a href="../actions/browse-for-directory.html">Browse for Directory</a><a href="../learn/custom-dialogs.html">Custom dialogs</a><a href="../learn/wizards.html">Wizards</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/checking-the-computer.html">&larr; Checking the computer</a><a class="next" href="../learn/custom-dialogs.html">Custom dialogs &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/before-you-ship.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before you ship - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">While you are at it</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/before-you-ship.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Testing / Before you ship</p>
+<section id="overview">
+<h1>Before you ship</h1>
+<p class="lede">A simulation tells you a lot, but the installer your users get is the compiled file. Five quick tests on that file catch most of what goes wrong in the field.</p>
+<ol class="steps">
+<li><strong>Run the compiled installer, not only the script</strong>A run in Studio has Studio's rights and reads your files from disk. The installer has its own rights and its own copy of the files.</li>
+<li><strong>Run it on a computer that has never seen your product</strong>A virtual machine is ideal. Use a standard user account, which is what most of your users have. Things that "work on my machine" because a runtime or a registry key was already there show up here.</li>
+<li><strong>Run it twice in a row</strong>The second run meets every file the first one installed. This is where <a href="../learn/replacing-files.html">replace rules and files in use</a> prove themselves.</li>
+<li><strong>Uninstall, and look at what is left</strong>Check the installation directory, the Start menu, and the registry keys you wrote. Whatever stays was either not recorded or not empty: see <a href="../learn/uninstall.html">Uninstall</a>.</li>
+<li><strong>Run it with /S and check the exit code</strong>In a command prompt, start it as <code>start /wait MyApp-Setup.exe /S</code> and then type <code>echo %ERRORLEVEL%</code> to see the code. It should be <code>0</code>, or <code>3010</code> when a restart is needed.</li>
+</ol>
+
+</section>
+<section id="details">
+<h2>While you are at it</h2>
+<ul>
+<li>Open <a href="../learn/settings.html">Settings</a> and fill in the product name, company and version. Windows shows them in the file's properties.</li>
+<li>Give the installer file a name users will recognise, such as <code>MyApp-2.1-Setup.exe</code>. For an unsigned installer the consent prompt shows the file's name.</li>
+<li>If you have a signing certificate, sign the installer after compiling.</li>
+<li>Read the script's messages once more with a stranger's eyes. They are the only screens your users will see.</li>
+</ul>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/testing.html">Testing a script</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/settings.html">Settings</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/silent-installs.html">&larr; Silent installs and exit codes</a><a class="next" href="../learn/settings.html">Settings &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

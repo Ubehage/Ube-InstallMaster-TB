@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/if-statement.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>If Statement - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/if-statement.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / If Statement</p>
+<section id="overview">
+<h1>If Statement</h1>
+<div class="metadata"><span class="badge group">Flow</span><span class="badge block">Opens a block</span></div>
+<p class="lede">If lets a script decide. It compares a variable with a value, and when the comparison holds, the lines up to the matching <a href="../actions/else-statement.html">Else</a> or <a href="../actions/end-statement.html">End</a> run. When it does not hold, Setup skips them.</p>
+<p>Reach for it whenever something depends on the user's choice or on the computer: install the samples only if the box was ticked, set a default only if nothing was given, show a warning only on an old Windows.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">If <var>Variable</var> <var>Comparison</var> &quot;<var>Value</var>&quot; then</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The <em>name</em> of the variable on the left side, without percent signs: <code>MAINDIR</code>. Not used by <code>Expression True</code>.</td></tr>
+<tr><td>Comparison<span class="key">In the file: <code>Comparison</code></span></td><td class="value"><b>Equals</b>, Not Equal, Equals (Ignore Case), Not Equal (Ignore Case), Contains, Does Not Contain, Greater Than, Greater Than or Equal, Less Than, Less Than or Equal, Expression True</td><td>How the two sides are compared. <code>Equals</code> minds capitals; the two <code>(Ignore Case)</code> ones and <code>Contains</code> do not. The four ordering comparisons compare as numbers when both sides are numbers, and as text otherwise. <code>Expression True</code> ignores the variable and tests the expression in the value field.</td></tr>
+<tr><td>Value, or the expression<span class="key">In the file: <code>Value</code></span></td><td class="value">Text</td><td>The right side: text, which may hold <code>%VARIABLES%</code>. Leave it empty to test for "nothing". With <code>Expression True</code>, an <a href="../learn/expressions.html">expression</a> such as <code>Len(SERIAL) = 16</code>.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Every If needs its own End. Lines inside the block are indented in the listing, which makes a missing End easy to spot, and Compile names the line when blocks do not match.</p>
+<p>The ordering comparisons are not meant for version numbers: <code>10.0.22000</code> is not a number, so it is compared as text. Use <a href="../actions/check-configuration.html">Check Configuration</a> to test the Windows version.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>This gives the installation directory a default, but only when the command line has not set one already.</p>
+<pre class="script"><code>If MAINDIR Equals &quot;&quot; then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End</code></pre>
+<h3>Result</h3>
+<p>Started normally, the installer finds <code>MAINDIR</code> empty and sets it to the folder below Program Files. Started as <code>Setup.exe MAINDIR="D:\Apps\My App"</code>, the comparison does not hold, the block is skipped, and the directory from the command line stays.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/elseif-statement.html">ElseIf Statement</a><a href="../actions/else-statement.html">Else Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../actions/while-statement.html">While Statement</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/lines-and-blocks.html">Lines and blocks</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/remark.html">&larr; Remark</a><a class="next" href="../actions/elseif-statement.html">ElseIf Statement &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

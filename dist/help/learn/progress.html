@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/progress.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The progress bar - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#text">Saying what is happening</a><a href="#one-bar-per-line">One bar per line</a><a href="#off">Turning it off</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/progress.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Talking to the user / The progress bar</p>
+<section id="overview">
+<h1>The progress bar</h1>
+<p class="lede">You do not have to build a progress window. One appears by itself while files are installed, copied or downloaded, and you only decide what it says.</p>
+<p>The bar follows the bytes written. It moves steadily through one large file and through thousands of small ones alike. For a download it follows the file as it arrives, when the server says how long the file is.</p>
+
+</section>
+<section id="text">
+<h2>Saying what is happening</h2>
+<p><a href="../actions/display-progress-message.html">Display Progress Message</a> puts a line of status text in the progress window. The text stays until the next one, and an empty text hides the window.</p>
+<pre class="script"><code>Display Progress Message &quot;Installing %APPTITLE%...&quot;
+Install File(s) files\*.* to %MAINDIR%
+Display Progress Message &quot;Downloading the samples...&quot;
+Download File https://example.com/samples.zip to %MAINDIR%\samples.zip
+Display Progress Message &quot;&quot;
+Custom Dialog &quot;Finished&quot;</code></pre>
+<p>The last progress line hides the window before the closing dialog appears.</p>
+
+</section>
+<section id="one-bar-per-line">
+<h2>One bar per line</h2>
+<p>The bar covers the files of the line being carried out, not the whole script. One line with a pattern gives one smooth bar from empty to full; twenty lines with one file each give twenty short ones. That is a good reason to install a folder with a single <a href="../actions/install-file-s.html">Install File(s)</a> line and a pattern.</p>
+
+</section>
+<section id="off">
+<h2>Turning it off</h2>
+<ul>
+<li><a href="../actions/set-progress-bar.html">Set Progress Bar</a> switches the bar off, or on again, for the lines that follow. At the top of a script it switches it off for the whole installation.</li>
+<li><a href="../actions/install-file-s.html">Install File(s)</a>, <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a> and <a href="../actions/download-file.html">Download File</a> each have a <b>Progress bar</b> field to leave that one line out.</li>
+</ul>
+<p>A <a href="../learn/silent-installs.html">silent installation</a> shows no progress window at all.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/display-progress-message.html">Display Progress Message</a><a href="../actions/set-progress-bar.html">Set Progress Bar</a><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/download-file.html">Download File</a><a href="../learn/installing-files.html">Installing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/wizards.html">&larr; Wizards</a><a class="next" href="../learn/installing-files.html">Installing files &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-doc-path="controls/push-button.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push Button (control) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#controls/push-button.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Dialog controls / Push Button (control)</p>
+<section id="overview">
+<h1>Push Button</h1>
+<div class="metadata"><span class="badge group">Dialog control</span></div>
+<p class="lede">A Push Button is how a dialog ends. Every Push Button does the same two things: it stores its value in its variable, and it closes the window. The script lines after the dialog test the variable to see which button it was.</p>
+<p>A dialog has only the buttons you give it. OK, Cancel, Next, Back, Finish, Install, Skip: they are all Push Buttons with a caption of your choosing.</p>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Property</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Left<span class="key">In the file: <code>Left</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>The control's distance from the left edge of the dialog, in pixels at 100% display scaling. Dragging the control in the designer sets it.</td></tr>
+<tr><td>Top<span class="key">In the file: <code>Top</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>Its distance from the top of the dialog.</td></tr>
+<tr><td>Width<span class="key">In the file: <code>Width</code></span></td><td class="value">Text. <b>88</b> to begin with.</td><td>Its width in pixels.</td></tr>
+<tr><td>Height<span class="key">In the file: <code>Height</code></span></td><td class="value">Text. <b>28</b> to begin with.</td><td>Its height in pixels.</td></tr>
+<tr><td>Caption<span class="required">required</span><span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The caption on the button.</td></tr>
+<tr><td>Variable<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The variable that receives the button's value. Several buttons may share one. Without a variable the button only closes the window.</td></tr>
+<tr><td>Value stored (the caption when empty)<span class="key">In the file: <code>Value</code></span></td><td class="value">Text</td><td>What the variable receives. When empty, the caption is stored.</td></tr>
+<tr><td>In a wizard<span class="key">In the file: <code>Wizard Role</code></span></td><td class="value"><b>None</b>, Back, Cancel</td><td>What the button means. <code>None</code> accepts the dialog: the inputs are checked and stored, and in a wizard the script goes on after the page. <code>Back</code> returns to the previous page of a wizard. <code>Cancel</code> gives up: in a wizard it asks whether to cancel the installation.</td></tr>
+<tr><td>Pressed by the Enter key<span class="key">In the file: <code>Default Button</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The <kbd>Enter</kbd> key presses this button. It is also the button a silent installation presses.</td></tr>
+<tr><td>Has the cursor when the dialog opens<span class="key">In the file: <code>Initial Focus</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The control has the cursor when the dialog opens. Without one, the first control in the order has it.</td></tr>
+<tr><td>Enable when (an expression; empty for always)<span class="key">In the file: <code>Enable When</code></span></td><td class="value">Text</td><td>An <a href="../learn/expressions.html">expression</a>. The control is greyed out while it is false. Empty means always enabled.</td></tr>
+<tr><td>Show when (an expression; empty for always)<span class="key">In the file: <code>Show When</code></span></td><td class="value">Text</td><td>An expression. The control is shown only while it is true. Empty means always shown.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Before a button with the role None closes the window, what the user entered is stored in the variables of the inputs, and a Required Text Box that is empty is asked for. Back and Cancel store nothing but their own value.</p>
+<p><kbd>Esc</kbd> presses the Cancel button, and the window's close box counts as Cancel. A Back button is greyed out on a wizard's first page and outside a wizard.</p>
+<p>Compile refuses a dialog without a Push Button.</p>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The three buttons at the bottom of a wizard page, as the Standard installer template has them. This is how the control is kept in the script file; in the designer you fill in the same properties in the panel on the right.</p>
+<pre class="plain"><code>control: Push Button
+  Text=&lt; Back
+  Value=Back
+  Wizard Role=Back
+control: Push Button
+  Text=Next &gt;
+  Default Button=Yes
+  Value=Next
+control: Push Button
+  Text=Cancel
+  Value=Cancel
+  Wizard Role=Cancel</code></pre>
+<h3>Result</h3>
+<p>Enter and a click on Next accept the page and move on. Back shows the previous page with what the user entered there. Cancel and Esc ask whether to cancel the installation.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/wizard-loop.html">Wizard Loop</a><a href="../controls/browse-button.html">Browse Button (control)</a><a href="../learn/custom-dialogs.html">Custom dialogs</a><a href="../learn/wizards.html">Wizards</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../controls/drop-down-list.html">&larr; Drop-down List</a><a class="next" href="../controls/browse-button.html">Browse Button &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

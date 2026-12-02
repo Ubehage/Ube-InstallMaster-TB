@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/dialog-conditions.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialogs that follow the user - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#examples">Three things you can build</a><a href="#rules">How it works</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/dialog-conditions.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Talking to the user / Dialogs that follow the user</p>
+<section id="overview">
+<h1>Dialogs that follow the user</h1>
+<p class="lede">A dialog can change while it is open: a button that wakes up when a box is ticked, extra fields that appear for one choice, a text that repeats what was typed. You say when, and the window keeps itself up to date.</p>
+<p>A dialog has no script of its own. Three properties of its controls do the work.</p>
+<div class="table"><table>
+<thead><tr><th>Property</th><th>On</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>Show when</b></td><td>every control</td><td>An <a href="../learn/expressions.html">expression</a>. The control is shown while it is true.</td></tr>
+<tr><td><b>Enable when</b></td><td>every control but a Group Box</td><td>An expression. The control is greyed out while it is false.</td></tr>
+<tr><td><b>Has the cursor when the dialog opens</b></td><td>the controls a user can work</td><td>Where typing starts. Without one, the first control in the order has the cursor.</td></tr>
+</tbody></table></div>
+
+</section>
+<section id="examples">
+<h2>Three things you can build</h2>
+<p><b>A licence page.</b> A Check Box with the variable <code>ACCEPT</code>, and a Next button whose Enable when is:</p>
+<pre class="plain"><code>ACCEPT = &quot;Yes&quot;</code></pre>
+<p>Next stays grey until the box is ticked.</p>
+<p><b>Options for one choice only.</b> Two Radio Buttons share the variable <code>TYPE</code>, with the values <code>Typical</code> and <code>Custom</code>. A Text Box for the custom folder has the Show when:</p>
+<pre class="plain"><code>TYPE = &quot;Custom&quot;</code></pre>
+<p>It appears the moment the user clicks Custom, and disappears again for Typical.</p>
+<p><b>A text that follows the typing.</b> A Label with the text <code>Install to %MAINDIR%</code>, on a dialog with a Text Box for <code>MAINDIR</code>, changes as the user types.</p>
+
+</section>
+<section id="rules">
+<h2>How it works</h2>
+<p>The expressions, and every <code>%NAME%</code> in a Label or a caption, see the variables <em>as the dialog has them at the moment</em>: the script's variables, with what each input of this dialog currently holds laid over them. They are worked out again whenever the user changes an input.</p>
+<ul>
+<li>Nothing is stored until a button is pressed. Until then, only this dialog looks ahead; the script's variables are as they were.</li>
+<li>A control that is hidden when the dialog is accepted stores nothing.</li>
+<li>A required Text Box that is hidden or greyed out is not asked for.</li>
+<li>A greyed-out input still stores what it shows.</li>
+<li>An expression that cannot be worked out when the dialog opens stops the script and says what is wrong with it.</li>
+</ul>
+<div class="callout trap"><strong>A silent installation accepts every dialog.</strong><p>With <code>/S</code> no dialog is shown: each input keeps its starting value and the default button is pressed, even one that Enable when has greyed out. A licence page does not stop a silent installation. If it must, test the variable after the dialog and exit.</p></div>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/custom-dialogs.html">Custom dialogs</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../controls/check-box.html">Check Box (control)</a><a href="../controls/push-button.html">Push Button (control)</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/designer.html">&larr; The dialog designer</a><a class="next" href="../learn/wizards.html">Wizards &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/settings.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#version">Version</a><a href="#consent">Consent prompt</a><a href="#one-script-several">Several installers</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/settings.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Building / Settings</p>
+<section id="overview">
+<h1>Settings</h1>
+<p class="lede">Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whether it asks for administrator rights. They are in Settings, behind the gear at the end of the toolbar.</p>
+<p>Settings are saved in the script file, and changing them can be undone like any other edit.</p>
+
+</section>
+<section id="details">
+<h2>The installer's details</h2>
+<div class="table"><table>
+<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>Product name</b>, <b>Company</b>, <b>Description</b>, <b>Version</b>, <b>Copyright</b></td><td>Written into the installer as its version information, which Windows shows in the file's properties. Without a description, the product name is used. The uninstaller carries the same details.</td></tr>
+<tr><td><b>Installer file</b></td><td>The file Compile writes: a name, or a path relative to the script, such as <code>out\MyApp-Setup</code>. <code>.exe</code> is added when it is missing. Without this setting, the installer is named after the script.</td></tr>
+<tr><td><b>Icon</b></td><td>An <code>.ico</code> file beside the script. It becomes the icon of the installer, of its windows, and of its uninstaller.</td></tr>
+<tr><td><b>Ask for administrator rights when the installer starts</b></td><td>On unless you turn it off. See <a href="../learn/administrator-rights.html">Administrator rights</a> before you do.</td></tr>
+<tr><td><b>Compiler variables</b></td><td>Names and values that exist when the installer is built. See <a href="../learn/compiler-variables.html">Compiler variables</a>.</td></tr>
+</tbody></table></div>
+
+</section>
+<section id="version">
+<h2>Writing a version</h2>
+<p>A version is one to four numbers from 0 to 65535, with full stops between them: <code>2</code>, <code>2.1</code>, <code>2.1.0.37</code>.</p>
+<p>An installer whose script gives none of the five details keeps the details of the Setup program itself, so fill in at least the product name.</p>
+
+</section>
+<section id="consent">
+<h2>What the consent prompt shows</h2>
+<div class="callout"><strong>The product name appears in the consent prompt only for a signed installer.</strong><p>For an unsigned one, Windows shows the file's name and "Unknown publisher", whatever the details say. So give the installer file a name your users will recognise.</p></div>
+
+</section>
+<section id="one-script-several">
+<h2>One script, several installers</h2>
+<p>The installer file and the icon may be named with a compiler variable: <code>out\MyApp-%EDITION%-Setup</code>. Together with <a href="../actions/compiler-variable-if.html">Compiler Variable If</a>, that lets one script build a Pro and a Lite installer, each with its own name and its own files.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../about/studio-and-setup.html">Studio and Setup</a><a href="../learn/script-file.html">The script file</a><a href="../learn/before-you-ship.html">Before you ship</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/before-you-ship.html">&larr; Before you ship</a><a class="next" href="../learn/compiler-variables.html">Compiler variables &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

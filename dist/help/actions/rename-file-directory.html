@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/rename-file-directory.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rename File/Directory - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/rename-file-directory.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Rename File/Directory</p>
+<section id="overview">
+<h1>Rename File/Directory</h1>
+<div class="metadata"><span class="badge group">Files</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Rename File/Directory gives a file or a directory a new name, in the place where it is. A typical use is keeping the user's old settings file as a backup before a new one is installed.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Rename <var>Path</var> to <var>New Name</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Existing path<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>The file or directory as it is now, as a full path.</td></tr>
+<tr><td>New name<span class="required">required</span><span class="key">In the file: <code>New Name</code></span></td><td class="value">Text</td><td>The new name only, not a path: <code>settings.old</code>.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>It renames; it does not move. To move something to another directory, copy it with <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a> and delete the original.</p>
+<dl class="facts"><dt>If it fails</dt><dd>The script stops when Windows cannot rename the file or directory, and when the path is not a full one.</dd><dt>In a test run</dt><dd>Simulate does not rename a real file: it is left under its old name. Walk through skips the line.</dd><dt>On uninstall</dt><dd>Renames are not recorded. Uninstall does not change the name back.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The old settings are kept under another name before the new file is installed.</p>
+<pre class="script"><code>Check If File Exists: %MAINDIR%\settings.ini (start block)
+   Rename %MAINDIR%\settings.ini to settings.old
+End
+Install File(s) settings.ini to %MAINDIR%\settings.ini</code></pre>
+<h3>Result</h3>
+<p>After an update, the directory holds the new <code>settings.ini</code> and the user's earlier one as <code>settings.old</code>.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../actions/delete-file-s.html">Delete File(s)</a><a href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/delete-directory.html">&larr; Delete Directory</a><a class="next" href="../actions/edit-ini-file.html">Edit INI File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

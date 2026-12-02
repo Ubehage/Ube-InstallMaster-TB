@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/read-write-binary-file.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read/Write Binary File - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/read-write-binary-file.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Read/Write Binary File</p>
+<section id="overview">
+<h1>Read/Write Binary File</h1>
+<div class="metadata"><span class="badge group">Files</span></div>
+<p class="lede">Read/Write Binary File reads the bytes at a place in a file into a variable, or writes bytes over the ones that are there. Most installers never need it. It is there for the odd job: checking a file's signature bytes, reading a version field from a data file, patching a flag at a known position.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line"><var>Operation</var> Binary File <var>File</var> at <var>Offset</var> <span class="optional">into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>File<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The file, as a full path.</td></tr>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Read</b>, Write</td><td><code>Read</code> fetches bytes into the variable. <code>Write</code> puts the data over the bytes at the offset.</td></tr>
+<tr><td>Offset in bytes from the start<span class="key">In the file: <code>Offset</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>Where to start, in bytes from the beginning of the file. <code>0</code> is the first byte.</td></tr>
+<tr><td>The bytes are<span class="key">In the file: <code>Format</code></span></td><td class="value"><b>Hex</b>, Text (ANSI), Text (UTF-8), Text (UTF-16)</td><td>How the script names the bytes. <code>Hex</code> is two digits a byte, such as <code>4D 5A</code>; spaces and commas between bytes are optional when you write, and reading gives capitals with a space between bytes. The three text formats read and write text in that encoding.</td></tr>
+<tr><td>Read: most bytes to read (0 for all)<span class="key">In the file: <code>Length</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>For reading: the most bytes to read. <code>0</code> reads to the end of the file. At most 16 MB can be read into a variable.</td></tr>
+<tr><td>Read: variable for the bytes<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>For reading: the variable that receives the bytes. Required then.</td></tr>
+<tr><td>Write: the bytes to write<span class="key">In the file: <code>Data</code></span></td><td class="value">Text</td><td>For writing: the bytes to write, in the chosen format.</td></tr>
+<tr><td>Text ends at a null byte<span class="key">In the file: <code>Null Terminated</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>For the text formats: text that is read ends at the first null byte, and text that is written is followed by one.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Writing replaces as many bytes as it writes and never moves the rest of the file. It makes the file longer when it must, fills a gap before the offset with nulls, and creates a file that is not there.</p>
+<p>Reading past the end of the file gives fewer bytes, or none.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Reading a file that does not exist stops the script. Compile reports a Read without a variable.</dd><dt>In a test run</dt><dd>Reading happens in every kind of run. Simulate writes to the sandbox, and Walk through skips the writing.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not restore the bytes that were overwritten.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The first line reads the first two bytes of a file, with Length set to 2. The second writes four bytes, <code>01 00 00 00</code>, at position 128 of a data file.</p>
+<pre class="script"><code>Read Binary File %MAINDIR%\app.exe at 0 into MAGIC
+Write Binary File %MAINDIR%\data.bin at 128</code></pre>
+<h3>Result</h3>
+<p>For any Windows program <code>MAGIC</code> holds <code>4D 5A</code>. In <code>data.bin</code> the four bytes from position 128 are replaced and the rest of the file is untouched.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a><a href="../actions/get-system-information.html">Get System Information</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/read-update-text-file.html">&larr; Read/Update Text File</a><a class="next" href="../actions/edit-registry.html">Edit Registry &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/results-and-errors.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results and errors - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#results">Results</a><a href="#errors">Failures</a><a href="#full-paths">Full paths</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/results-and-errors.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Getting started / Results and errors</p>
+<section id="overview">
+<h1>Results and errors</h1>
+<p class="lede">Some lines can end in more than one way. Each of them can tell your script which way it went, and that is how a script copes with a missing file or a server that does not answer.</p>
+
+</section>
+<section id="results">
+<h2>A result goes into a variable</h2>
+<p>An action that can end in more than one way has a field for a variable that receives the outcome: the button pressed on a message, <code>Yes</code> or <code>No</code> from a test, the exit code of a program, the answer of a web server. The next lines test that variable.</p>
+<pre class="script"><code>Start Service MyService result into STARTED
+If STARTED Equals &quot;No&quot; then
+   Display Message &quot;The service did not start&quot;
+End</code></pre>
+<p>The field is usually optional, and the listing shows <code>result into ...</code> only when you fill it in. Each action's page lists the values its variable can receive.</p>
+<div class="callout trap"><strong>For four actions, leaving the variable out changes what failure means.</strong><p><a href="../actions/start-stop-service.html">Start/Stop Service</a>, <a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a>, <a href="../actions/post-to-http-server.html">Post to HTTP Server</a> and <a href="../actions/download-file.html">Download File</a> stop the script when they fail <em>unless</em> you give them a variable. The thinking is that a script which does not look at the result cannot go on without it. Give a variable when your installer can carry on, and test it.</p></div>
+
+</section>
+<section id="errors">
+<h2>When a line fails</h2>
+<p>A line that cannot do its work stops the script. Setup shows a message with the reason and the script line, and ends with exit code 1. In a silent installation there is no message, only the exit code.</p>
+<p>There is no "on error resume next". Instead, look before you leap: test for the condition first (does the file exist, is the service there, is the server reachable), or use the action's result variable where it has one.</p>
+<p>What was installed before the failing line stays, and so does the install log, so a half-finished installation can still be uninstalled.</p>
+
+</section>
+<section id="full-paths">
+<h2>Paths must be complete</h2>
+<div class="callout trap"><strong>A path that is not a full path stops the script.</strong><p>Every file action insists on a complete path such as <code>C:\Program Files\My App\app.exe</code>. This is deliberate. A variable that was never set is left in the text as written, so <code>Delete File(s) %MAINDIR%\*.*</code> with <code>MAINDIR</code> unset is not a full path, and the line is refused instead of deleting in whatever directory the installer was started from.</p></div>
+<p>If you meet this error, the usual cause is a variable name that is misspelled or set too late. <a href="../learn/stepping.html">Step through the script</a> and watch the Variables panel.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/lines-and-blocks.html">Lines and blocks</a><a href="../learn/variables.html">Variables</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/stepping.html">Stepping and what Compile checks</a><a href="../actions/exit-installation.html">Exit Installation</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/lines-and-blocks.html">&larr; Lines and blocks</a><a class="next" href="../learn/variables.html">Variables &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

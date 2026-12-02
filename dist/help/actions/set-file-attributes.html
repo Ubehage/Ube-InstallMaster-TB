@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/set-file-attributes.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set File Attributes - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/set-file-attributes.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Set File Attributes</p>
+<section id="overview">
+<h1>Set File Attributes</h1>
+<div class="metadata"><span class="badge group">Files</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Set File Attributes makes files read-only, hidden, system or archive, or takes those marks off. Use it to protect a file the user should not edit, or to clear the read-only mark from files copied from a CD.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Set File Attributes of <var>Path</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>File or pattern<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>A file, or a pattern with <code>*</code> and <code>?</code>, as a full path.</td></tr>
+<tr><td>Read-only<span class="key">In the file: <code>Read Only</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The file cannot be changed or deleted by accident.</td></tr>
+<tr><td>Hidden<span class="key">In the file: <code>Hidden</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The file is not shown in ordinary folder views.</td></tr>
+<tr><td>System<span class="key">In the file: <code>System</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Marks the file as belonging to the operating system.</td></tr>
+<tr><td>Archive<span class="key">In the file: <code>Archive</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The mark backup programs use for "changed since the last backup".</td></tr>
+<tr><td>Include subdirectories (patterns only)<span class="key">In the file: <code>Include Subdirectories</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>With a pattern, also changes the matching files in every folder below.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<div class="callout trap"><strong>Every file gets exactly what is ticked.</strong><p>The attributes you do not tick are <em>cleared</em>. To make a file read-only and nothing else, tick only Read-only. To clear all four, tick nothing.</p></div>
+<dl class="facts"><dt>If it fails</dt><dd>A path that is not full stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not change the attributes back.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The licence text is made read-only after it has been installed. Only Read-only is ticked.</p>
+<pre class="script"><code>Install File(s) licence.txt to %MAINDIR%\licence.txt
+Set File Attributes of %MAINDIR%\licence.txt</code></pre>
+<h3>Result</h3>
+<p><code>licence.txt</code> is read-only, and not hidden, system or archive.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/delete-file-s.html">Delete File(s)</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/edit-ini-file.html">&larr; Edit INI File</a><a class="next" href="../actions/insert-line-into-text-file.html">Insert Line Into Text File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

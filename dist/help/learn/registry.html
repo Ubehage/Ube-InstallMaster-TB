@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/registry.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The registry - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#writing">Writing</a><a href="#types">Data types</a><a href="#reading">Reading</a><a href="#which-part">Which root</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/registry.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Windows / The registry</p>
+<section id="overview">
+<h1>The registry</h1>
+<p class="lede">Two actions deal with the registry. Edit Registry changes it, one thing per line. Get Registry Key Value reads from it.</p>
+
+</section>
+<section id="writing">
+<h2>Writing</h2>
+<p><a href="../actions/edit-registry.html">Edit Registry</a> does one of four things: set a value, create a key, delete a value, or delete a key with everything below it. A typical installer records where it put the program, so that the next version can find it:</p>
+<pre class="script"><code>Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App InstallDir
+Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App Version</code></pre>
+<p>The data of each line (here <code>%MAINDIR%</code> and <code>%VERSION%</code>) is in its Data field, which the listing does not show.</p>
+<ul>
+<li>An empty <b>Value name</b> means the key's default value.</li>
+<li>Keys that do not exist yet are created on the way.</li>
+<li>Deleting a value or a key that is not there is not an error.</li>
+<li>Data that does not fit its type stops the script before anything is written.</li>
+</ul>
+
+</section>
+<section id="types">
+<h2>Writing each type of data</h2>
+<div class="table"><table>
+<thead><tr><th>Data type</th><th>How to write the data</th></tr></thead>
+<tbody>
+<tr><td><code>String</code></td><td>The text.</td></tr>
+<tr><td><code>Expandable String</code></td><td>Text in which Windows fills in <code>%NAME%</code> parts later. Write those as <code>%%NAME%%</code>, since one percent sign on each side names a script variable.</td></tr>
+<tr><td><code>Multi-String</code></td><td>One string per line: <code>first%CRLF%second</code>.</td></tr>
+<tr><td><code>DWORD</code>, <code>QWORD</code></td><td>A whole number without a sign, of 32 or 64 bits. A DWORD goes up to 4294967295.</td></tr>
+<tr><td><code>Binary</code></td><td>Hex, two digits a byte: <code>01 00 FF</code>. Spaces and commas are optional.</td></tr>
+</tbody></table></div>
+
+</section>
+<section id="reading">
+<h2>Reading</h2>
+<p><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a> reads a value of any of those types and hands it over as the same text you would write. Give it a default that no real value could be when you need to tell "not there" from "empty".</p>
+<pre class="script"><code>Get Registry Key Value Software\My App into OLDDIR
+If OLDDIR Not Equal &quot;&quot; then
+   Set Variable MAINDIR to %OLDDIR%
+End</code></pre>
+
+</section>
+<section id="which-part">
+<h2>Which part of the registry</h2>
+<p><code>HKEY_CURRENT_USER</code> belongs to the user and needs no special rights. <code>HKEY_LOCAL_MACHINE</code> and <code>HKEY_CLASSES_ROOT</code> are shared by all users and need <a href="../learn/administrator-rights.html">administrator rights</a>. Match the root to the rest of the installation: an installer that puts files in Program Files should write its settings to <code>HKEY_LOCAL_MACHINE</code>.</p>
+<div class="callout trap"><strong>Setup is a 64-bit program.</strong><p>It sees the 64-bit registry and the real <code>System32</code>. If your program is 32-bit and looks for its keys in the 32-bit view, name that key yourself: <code>Software\WOW6432Node\My App</code>.</p></div>
+<p>With an <a href="../learn/uninstall.html">install log</a> open, a value that is set and a key that is created are recorded. Uninstall deletes the value, and the key when nothing is left below it.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/edit-registry.html">Edit Registry</a><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/variables.html">Variables</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/other-file-work.html">&larr; Directories, deleting and editing files</a><a class="next" href="../learn/shortcuts.html">Shortcuts &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

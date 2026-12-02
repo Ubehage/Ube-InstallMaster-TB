@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/group-flow.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow actions - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/group-flow.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Flow actions</p>
+<section id="overview">
+<h1>Flow actions</h1>
+<p class="lede">The Flow actions decide which lines run, and in what order. They change nothing on the computer themselves: they are the ifs, loops and jumps that hold the rest of the script together, plus the lines that are settled when the installer is built.</p>
+<ul class="topic-list"><li><a href="../actions/remark.html">Remark</a><span>A comment for the script author. It does nothing when the script runs.</span></li><li><a href="../actions/if-statement.html">If Statement</a><span>Runs the lines up to the matching Else or End when the comparison holds.</span></li><li><a href="../actions/elseif-statement.html">ElseIf Statement</a><span>Inside an If block: runs the following lines when no earlier branch ran and this comparison holds.</span></li><li><a href="../actions/else-statement.html">Else Statement</a><span>Inside an If block: runs the following lines when no earlier branch ran.</span></li><li><a href="../actions/end-statement.html">End Statement</a><span>Closes the innermost If or While block.</span></li><li><a href="../actions/while-statement.html">While Statement</a><span>Repeats the lines up to the matching End while the comparison holds.</span></li><li><a href="../actions/label.html">Label</a><span>Marks a place in the script that Jump To can go to.</span></li><li><a href="../actions/jump-to.html">Jump To</a><span>Continues the script at a label, wherever it is. The label may be above or below this line.</span></li><li><a href="../actions/exit-installation.html">Exit Installation</a><span>Stops the script and ends Setup.</span></li><li><a href="../actions/include-script.html">Include Script</a><span>Runs the lines of another script file at this place. The file is read when the script is compiled or test-run. Files that its lines install are looked for beside it.</span></li><li><a href="../actions/compiler-variable-if.html">Compiler Variable If</a><span>Keeps the lines up to the matching Compiler Variable Else or End in the installer only when the comparison holds for a compiler variable. Compiler variables are set in Settings.</span></li><li><a href="../actions/compiler-variable-else.html">Compiler Variable Else</a><span>Inside a Compiler Variable If block: the following lines are kept when the comparison does not hold.</span></li><li><a href="../actions/compiler-variable-end.html">Compiler Variable End</a><span>Closes a Compiler Variable If block.</span></li><li><a href="../actions/halt-compilation.html">Halt Compilation</a><span>Stops Compile with a message. Put it in a Compiler Variable If block to refuse a build that must not be made.</span></li><li><a href="../actions/pause.html">Pause</a><span>Waits before running the next line.</span></li></ul>
+</section>
+<section class="see-also"><h2>Read more</h2><div class="related"><a href="../learn/lines-and-blocks.html">Lines and blocks</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../learn/included-scripts.html">Included scripts</a></div></section>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/jump-to.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump To - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/jump-to.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Jump To</p>
+<section id="overview">
+<h1>Jump To</h1>
+<div class="metadata"><span class="badge group">Flow</span></div>
+<p class="lede">Jump To continues the script at the line after a <a href="../actions/label.html">Label</a>. The label may be above the jump, to do something again, or below it, to skip ahead.</p>
+<p>Most of the time a block says the same thing more clearly. A jump earns its place in two situations: an "ask again" loop around a prompt, and one shared way out at the bottom of a script.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Jump To <var>Label</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Label to jump to<span class="required">required</span><span class="key">In the file: <code>Label</code></span></td><td class="value">The name of a variable</td><td>The name of the label, exactly as its Label line has it apart from capitals.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>A jump may go into or out of any block. Blocks are found by their position in the script, not remembered as they are entered. So if you jump into the middle of an If block, the rest of that branch runs and the script carries on after its End. Jumping out of a While simply leaves the loop.</p>
+<p>One loop should be left only through its End: <a href="../actions/read-update-text-file.html">Read/Update Text File</a> with Update Lines saves the file there.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Compile reports a jump to a label that does not exist, so a script with one is never built.</dd><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>Several checks share one way out at the bottom of the script.</p>
+<pre class="script"><code>Check HTTP Connection https://example.com/ into ONLINE
+If ONLINE Not Equal &quot;200&quot; then
+   Jump To NO_INTERNET
+End
+Download File https://example.com/data.zip to %MAINDIR%\data.zip
+Exit Installation with code 0
+Label NO_INTERNET:
+Display Message &quot;No internet connection&quot;
+Exit Installation with code 4</code></pre>
+<h3>Result</h3>
+<p>Without a connection the script continues at the line after the label: the message is shown and the installer ends with exit code 4. With a connection, the download runs and the script ends before it reaches the label.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/label.html">Label</a><a href="../actions/while-statement.html">While Statement</a><a href="../actions/exit-installation.html">Exit Installation</a><a href="../learn/lines-and-blocks.html">Lines and blocks</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/label.html">&larr; Label</a><a class="next" href="../actions/exit-installation.html">Exit Installation &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

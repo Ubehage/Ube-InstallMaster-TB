@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/read-ini-value.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read INI Value - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/read-ini-value.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Read INI Value</p>
+<section id="overview">
+<h1>Read INI Value</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Read INI Value reads one value from an INI file: the kind of settings file with <code>[Sections]</code> and <code>Key=Value</code> lines. Use it to carry a setting over from an earlier installation, or to read a small answer file that comes with the installer.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Read INI Value [<var>Section</var>] <var>Key</var> into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The variable that receives the value.</td></tr>
+<tr><td>INI file<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The INI file, as a full path.</td></tr>
+<tr><td>Section<span class="required">required</span><span class="key">In the file: <code>Section</code></span></td><td class="value">Text</td><td>The section's name, without the square brackets.</td></tr>
+<tr><td>Key<span class="required">required</span><span class="key">In the file: <code>Key</code></span></td><td class="value">Text</td><td>The key whose value you want.</td></tr>
+<tr><td>Default value<span class="key">In the file: <code>Default</code></span></td><td class="value">Text</td><td>Used when the file, the section or the key is not there.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>An earlier installation's port number is kept, with 8080 as the default.</p>
+<pre class="script"><code>Read INI Value [Server] Port into PORT</code></pre>
+<h3>Result</h3>
+<p>If <code>%MAINDIR%\app.ini</code> (named in the INI file field) has <code>Port=9000</code> below <code>[Server]</code>, <code>PORT</code> is <code>9000</code>. If the file does not exist yet, <code>PORT</code> is the default from the line, 8080.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/edit-ini-file.html">Edit INI File</a><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/get-registry-key-value.html">&larr; Get Registry Key Value</a><a class="next" href="../actions/get-temporary-filename.html">Get Temporary Filename &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/find-file-in-path.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find File in Path - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/find-file-in-path.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Find File in Path</p>
+<section id="overview">
+<h1>Find File in Path</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Find File in Path looks for a file in a list of directories, without going into their subdirectories. With no list, it uses the directories of the PATH environment variable. That makes it the quick way to find a tool the user is expected to have, such as <code>git.exe</code> or <code>python.exe</code>.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Find File in Path <var>Name</var> into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Receives the full path of the file that was found.</td></tr>
+<tr><td>File name<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The file name to look for.</td></tr>
+<tr><td>Directories (separate with ;)<span class="key">In the file: <code>Directories</code></span></td><td class="value">Text</td><td>The directories to look in, with <code>;</code> between them. Empty for those of PATH.</td></tr>
+<tr><td>Value when nothing is found<span class="key">In the file: <code>Default</code></span></td><td class="value">Text</td><td>The value the variable gets when nothing is found.</td></tr>
+<tr><td>Store only the directory<span class="key">In the file: <code>Directory Only</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Stores the directory the file is in, without the file name.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer checks that Git is available before it offers an option that needs it.</p>
+<pre class="script"><code>Find File in Path git.exe into GIT
+If GIT Equals &quot;&quot; then
+   Set Variable WITH_GIT to No
+End</code></pre>
+<h3>Result</h3>
+<p>On a computer with Git on the PATH, <code>GIT</code> holds something like <code>C:\Program Files\Git\cmd\git.exe</code>. Without it, <code>GIT</code> is empty and the option is switched off.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/search-for-file.html">Search for File</a><a href="../actions/add-directory-to-path.html">Add Directory to Path</a><a href="../actions/get-environment-variable.html">Get Environment Variable</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/search-for-file.html">&larr; Search for File</a><a class="next" href="../actions/install-file-s.html">Install File(s) &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

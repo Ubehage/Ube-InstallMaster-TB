@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-doc-path="controls/label.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label (control) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#controls/label.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Dialog controls / Label (control)</p>
+<section id="overview">
+<h1>Label</h1>
+<div class="metadata"><span class="badge group">Dialog control</span></div>
+<p class="lede">A Label is text on the dialog: a heading, an explanation, the name of a box beside it. The user cannot change it, and it stores nothing.</p>
+<p>Labels do more than sit there. Any <code>%VARIABLE%</code> in the text is filled in, and keeps being filled in while the dialog is open. A Label reading <code>Install to %MAINDIR%</code> follows the Text Box for <code>MAINDIR</code> as the user types.</p>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Property</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Left<span class="key">In the file: <code>Left</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>The control's distance from the left edge of the dialog, in pixels at 100% display scaling. Dragging the control in the designer sets it.</td></tr>
+<tr><td>Top<span class="key">In the file: <code>Top</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>Its distance from the top of the dialog.</td></tr>
+<tr><td>Width<span class="key">In the file: <code>Width</code></span></td><td class="value">Text. <b>200</b> to begin with.</td><td>Its width in pixels.</td></tr>
+<tr><td>Height<span class="key">In the file: <code>Height</code></span></td><td class="value">Text. <b>18</b> to begin with.</td><td>Its height in pixels.</td></tr>
+<tr><td>Text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The text to show. Several lines are allowed, and variables are filled in.</td></tr>
+<tr><td>Enable when (an expression; empty for always)<span class="key">In the file: <code>Enable When</code></span></td><td class="value">Text</td><td>An <a href="../learn/expressions.html">expression</a>. The control is greyed out while it is false. Empty means always enabled.</td></tr>
+<tr><td>Show when (an expression; empty for always)<span class="key">In the file: <code>Show When</code></span></td><td class="value">Text</td><td>An expression. The control is shown only while it is true. Empty means always shown.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Give the label room. It shows what fits inside its width and height, so a label with three lines of text needs the height for three lines.</p>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A welcome text that names the product, as the Standard installer template has it. This is how the control is kept in the script file; in the designer you fill in the same properties in the panel on the right.</p>
+<pre class="plain"><code>control: Label
+  Left=24
+  Top=64
+  Width=452
+  Height=60
+  Text=This will install %APPTITLE% %VERSION% on your computer.
+  Text=
+  Text=Click Next to continue, or Cancel to leave Setup.</code></pre>
+<h3>Result</h3>
+<p>With <code>APPTITLE</code> set to <code>My Application</code> and <code>VERSION</code> to <code>1.0</code>, the dialog reads "This will install My Application 1.0 on your computer.", an empty line, and the sentence about Next and Cancel.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../controls/long-text.html">Long Text (control)</a><a href="../controls/group-box.html">Group Box (control)</a><a href="../learn/custom-dialogs.html">Custom dialogs</a><a href="../learn/dialog-conditions.html">Dialogs that follow the user</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a class="next" href="../controls/text-box.html">Text Box &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

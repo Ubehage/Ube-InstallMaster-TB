@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/group-files.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files actions - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/group-files.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Files actions</p>
+<section id="overview">
+<h1>Files actions</h1>
+<p class="lede">The Files actions install, copy, delete and edit files and directories. These are the lines that do an installer's main work. Every one of them insists on a full path, so a variable that was never set stops the line instead of sending it somewhere unexpected.</p>
+<ul class="topic-list"><li><a href="../actions/install-file-s.html">Install File(s)</a><span>Installs files packed into Setup.exe at compile time. The destination names the installed file, or with * or ? in the source name, the directory that receives the files.</span></li><li><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><span>Copies files that are already on the target machine. The destination names the new file, or with * or ? in the source name, the directory that receives the files.</span></li><li><a href="../actions/create-directory.html">Create Directory</a><span>Creates a directory and any missing parent directories.</span></li><li><a href="../actions/delete-file-s.html">Delete File(s)</a><span>Deletes a file, or every file matching a wildcard.</span></li><li><a href="../actions/delete-directory.html">Delete Directory</a><span>Deletes a directory with everything in it, or only when it is empty. The result is Deleted, Not Empty or Missing. A drive&#39;s root is refused.</span></li><li><a href="../actions/rename-file-directory.html">Rename File/Directory</a><span>Renames a file or directory in place.</span></li><li><a href="../actions/edit-ini-file.html">Edit INI File</a><span>Writes one value to an INI file, or deletes a key or a whole section.</span></li><li><a href="../actions/set-file-attributes.html">Set File Attributes</a><span>Gives files exactly the attributes ticked here; the ones not ticked are cleared. The file name may contain * and ?.</span></li><li><a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a><span>Puts a line into a text file: before, after or in place of the first line that matches the search text, or else at a line number. The result is Yes when a line matched.</span></li><li><a href="../actions/read-update-text-file.html">Read/Update Text File</a><span>Repeats the lines up to the matching End once for each line of a text file, with the line in the variable. With Update Lines, what the variable holds at the End is written back as the line.</span></li><li><a href="../actions/read-write-binary-file.html">Read/Write Binary File</a><span>Reads bytes of a file into a variable, or writes bytes over the ones at that place. The bytes are given as hex, such as 4D 5A, or as text in one of three encodings.</span></li></ul>
+</section>
+<section class="see-also"><h2>Read more</h2><div class="related"><a href="../learn/installing-files.html">Installing files</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a><a href="../learn/uninstall.html">Uninstall</a></div></section>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

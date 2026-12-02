@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/services.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Services, fonts and the PATH - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#services">Services</a><a href="#fonts">Fonts</a><a href="#path">The PATH</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/services.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Windows / Services, fonts and the PATH</p>
+<section id="overview">
+<h1>Services, fonts and the PATH</h1>
+<p class="lede">Three things that belong to Windows as a whole and that an installer may need to set up: a background service, a font, and a directory on the PATH.</p>
+
+</section>
+<section id="services">
+<h2>Services</h2>
+<p>A service is a program Windows runs in the background, usually from startup and without anyone logged in. Three actions handle them:</p>
+<ul>
+<li><a href="../actions/create-service.html">Create Service</a> creates a service, or gives an existing one of that name new settings. It does not start it.</li>
+<li><a href="../actions/start-stop-service.html">Start/Stop Service</a> starts or stops a service and waits for it to get there.</li>
+<li><a href="../actions/check-service.html">Check Service</a> tells you whether a service exists and what it is doing. It needs no special rights; the other two need administrator rights.</li>
+</ul>
+<p>The pattern for installing, and for updating, a service is the same: stop it, install the files, create it, start it.</p>
+<pre class="script"><code>Check Service MyService into STATE
+If STATE Not Equal &quot;Missing&quot; then
+   Stop Service MyService
+End
+Install File(s) service\*.* to %MAINDIR%
+Create Service MyService: &quot;%MAINDIR%\service.exe&quot; --run
+Start Service MyService</code></pre>
+<p>On a first installation there is nothing to stop. On an update the service is stopped first, so none of its files is in use while they are replaced. A service that is already in the state you ask for counts as success.</p>
+<p>Uninstall stops and removes a service the installer <em>created</em>, and leaves one it only updated.</p>
+
+</section>
+<section id="fonts">
+<h2>Fonts</h2>
+<p><a href="../actions/register-font.html">Register Font</a> makes a font file usable by every program, at once and after a restart. It does not copy the file: install it first, wherever you like, and then register it.</p>
+<pre class="script"><code>Install File(s) fonts\ExampleSans.ttf to %MAINDIR%\fonts\ExampleSans.ttf
+Register Font %MAINDIR%\fonts\ExampleSans.ttf</code></pre>
+<p>Registering for all users needs administrator rights; for the current user it does not. Uninstall takes the font out of use again.</p>
+
+</section>
+<section id="path">
+<h2>The PATH</h2>
+<p><a href="../actions/add-directory-to-path.html">Add Directory to Path</a> adds a directory to the PATH environment variable, of the user or of all users, so that command-line tools in it can be started by name. A directory that is already there is not added twice.</p>
+<pre class="script"><code>Add Directory to Path: %MAINDIR%\bin</code></pre>
+<p>Programs started afterwards see the change. A command prompt that is already open does not, so tell your users to open a new one. Uninstall takes the directory out again when this line added it, and leaves a PATH that already held it alone.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/create-service.html">Create Service</a><a href="../actions/start-stop-service.html">Start/Stop Service</a><a href="../actions/check-service.html">Check Service</a><a href="../actions/register-font.html">Register Font</a><a href="../actions/add-directory-to-path.html">Add Directory to Path</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/running-programs.html">&larr; Running programs</a><a class="next" href="../learn/internet.html">The internet &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/add-text-to-install-log.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add Text to Install.log - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/add-text-to-install-log.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Uninstall / Add Text to Install.log</p>
+<section id="overview">
+<h1>Add Text to Install.log</h1>
+<div class="metadata"><span class="badge group">Uninstall</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Add Text to Install.log writes a line of your own into the install log. It is for people: whoever opens the log later to see what an installation did, or to work out which build was installed. It has no effect on uninstall.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Add Text to Install.log &quot;<var>Text</var>&quot;</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The line to write. Variables are filled in.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The line is written only while a log is open and writing.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>Nothing to undo. The line goes when the log does.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The log notes who installed the program and from where.</p>
+<pre class="script"><code>Install.log: Open Log %MAINDIR%\Install.log
+Add Text to Install.log &quot;Version %VERSION% installed from %INST%&quot;</code></pre>
+<h3>Result</h3>
+<p>The log holds a readable line such as "Version 2.1 installed from D:\Downloads" among its records.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/open-close-install-log.html">Open/Close Install.log</a><a href="../learn/uninstall.html">Uninstall</a><a href="../actions/remark.html">Remark</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/open-close-install-log.html">&larr; Open/Close Install.log</a><a class="next" href="../actions/register-uninstall.html">Register Uninstall &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

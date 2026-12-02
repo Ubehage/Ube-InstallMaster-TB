@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-doc-path="controls/check-box.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Box (control) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#controls/check-box.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Dialog controls / Check Box (control)</p>
+<section id="overview">
+<h1>Check Box</h1>
+<div class="metadata"><span class="badge group">Dialog control</span></div>
+<p class="lede">A Check Box is a box to tick, for a question with two answers: create a desktop shortcut or not, accept the terms or not. Its variable receives <code>Yes</code> when it is ticked and <code>No</code> when it is not.</p>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Property</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Left<span class="key">In the file: <code>Left</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>The control's distance from the left edge of the dialog, in pixels at 100% display scaling. Dragging the control in the designer sets it.</td></tr>
+<tr><td>Top<span class="key">In the file: <code>Top</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>Its distance from the top of the dialog.</td></tr>
+<tr><td>Width<span class="key">In the file: <code>Width</code></span></td><td class="value">Text. <b>240</b> to begin with.</td><td>Its width in pixels.</td></tr>
+<tr><td>Height<span class="key">In the file: <code>Height</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>Its height in pixels.</td></tr>
+<tr><td>Caption<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The caption beside the box.</td></tr>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The variable that receives <code>Yes</code> or <code>No</code>. If it already has a value when the dialog opens, the box starts that way.</td></tr>
+<tr><td>Ticked at first<span class="key">In the file: <code>Default</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Whether the box is ticked to begin with, when its variable has not been set.</td></tr>
+<tr><td>Has the cursor when the dialog opens<span class="key">In the file: <code>Initial Focus</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The control has the cursor when the dialog opens. Without one, the first control in the order has it.</td></tr>
+<tr><td>Enable when (an expression; empty for always)<span class="key">In the file: <code>Enable When</code></span></td><td class="value">Text</td><td>An <a href="../learn/expressions.html">expression</a>. The control is greyed out while it is false. Empty means always enabled.</td></tr>
+<tr><td>Show when (an expression; empty for always)<span class="key">In the file: <code>Show When</code></span></td><td class="value">Text</td><td>An expression. The control is shown only while it is true. Empty means always shown.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Other controls can follow it while the dialog is open: <code>ACCEPT = "Yes"</code> as the <b>Enable when</b> of a button, or as the <b>Show when</b> of a group of extra options.</p>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The Start menu option of the Standard installer template, and the lines after the wizard that act on it. This is how the control is kept in the script file; in the designer you fill in the same properties in the panel on the right.</p>
+<pre class="plain"><code>control: Check Box
+  Left=24
+  Top=128
+  Width=452
+  Height=20
+  Text=Create a shortcut in the Start menu
+  Variable=STARTMENU_SHORTCUT
+  Default=Yes</code></pre>
+<h3>Result</h3>
+<p>The box starts ticked. Later in the script, <code>If STARTMENU_SHORTCUT Equals "Yes" then</code> decides whether the Create Shortcut line runs.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../controls/radio-button.html">Radio Button (control)</a><a href="../controls/push-button.html">Push Button (control)</a><a href="../actions/if-statement.html">If Statement</a><a href="../learn/dialog-conditions.html">Dialogs that follow the user</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../controls/long-text.html">&larr; Long Text</a><a class="next" href="../controls/radio-button.html">Radio Button &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

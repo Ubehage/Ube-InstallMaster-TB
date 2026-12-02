@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-doc-path="about/index.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What InstallMaster is - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#what-you-get">What you get</a><a href="#who-it-is-for">Who it is for</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#about/index.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / About InstallMaster / What InstallMaster is</p>
+<section id="overview">
+<h1>What InstallMaster is</h1>
+<p class="lede">Ube InstallMaster builds Windows installers. An installer is a script, and you write the script, one plain line at a time.</p>
+<p>You do not write code. You pick actions from a list, such as <a href="../actions/install-file-s.html">Install File(s)</a>, <a href="../actions/create-shortcut.html">Create Shortcut</a> or <a href="../actions/display-message.html">Display Message</a>, and fill in a few fields for each. Every action becomes one line of the script, and the script reads like a list of instructions:</p>
+<pre class="script"><code>Set Variable MAINDIR to %PROGRAM_FILES%\My App
+Install.log: Open Log %MAINDIR%\Install.log
+Install File(s) files\*.* to %MAINDIR%
+Create Shortcut %COMMON_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
+Register Uninstall &quot;My App&quot;</code></pre>
+<p>Those five lines are a working installer: they install a folder of files, add a Start menu entry, and make the program removable from Windows.</p>
+
+</section>
+<section id="what-you-get">
+<h2>What you get</h2>
+<ul>
+<li><b>Real scripting.</b> Variables, <a href="../learn/lines-and-blocks.html">If and While blocks</a>, <a href="../learn/expressions.html">expressions</a>. An installer can decide, repeat and calculate.</li>
+<li><b>Your own screens.</b> The installer shows only what your script asks for. Design <a href="../learn/custom-dialogs.html">dialogs</a> in a visual designer and string them into a <a href="../learn/wizards.html">wizard</a>, or show nothing at all.</li>
+<li><b>Uninstall without a second script.</b> The installer keeps a log of what it creates, and <a href="../learn/uninstall.html">uninstall</a> is that log read backwards.</li>
+<li><b>Safe test runs.</b> <a href="../learn/testing.html">Simulate</a> a whole installation in a sandbox, or step through it line by line and watch the variables.</li>
+<li><b>One file to ship.</b> Compile gives you a single <code>.exe</code> with nothing to install beside it.</li>
+</ul>
+
+</section>
+<section id="who-it-is-for">
+<h2>Who it is for</h2>
+<p>You should know your way around Windows: what Program Files is, roughly what the registry does. You do not need to have built an installer before. The <a href="../learn/first-installer.html">first guide</a> takes you from an empty window to a finished installer, and every action has a page that explains each of its fields.</p>
+<p>If you used the Script Editor of Wise Installation System, you will feel at home. Most actions carry the same names, and the script listing reads the same way.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../about/studio-and-setup.html">Studio and Setup</a><a href="../learn/first-installer.html">Your first installer</a><a href="../learn/index.html">Learn InstallMaster</a><a href="../actions/index.html">Action reference</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a class="next" href="../about/studio-and-setup.html">Studio and Setup &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

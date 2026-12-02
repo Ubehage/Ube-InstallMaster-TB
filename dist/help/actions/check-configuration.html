@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/check-configuration.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Configuration - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/check-configuration.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Check Configuration</p>
+<section id="overview">
+<h1>Check Configuration</h1>
+<div class="metadata"><span class="badge group">Variables</span><span class="badge block">Can open a block</span></div>
+<p class="lede">Check Configuration tests the computer against one requirement: a Windows version, Windows Server, an amount of memory, a screen size, or administrator rights. Put these checks at the top of a script, so that a computer that cannot run your program finds out before anything is installed.</p>
+<p>By default the test holds when the requirement is <em>not</em> met, because that is the case an installer has to act on.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Check Configuration: <var>Requirement</var> <var>Value</var> <var>Test</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result. <code>(start block)</code> is added when the line opens a block.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Requirement<span class="key">In the file: <code>Requirement</code></span></td><td class="value"><b>Administrator Rights</b>, Windows Version At Least, Windows Server, Physical Memory At Least (MB), Screen Width At Least, Screen Height At Least</td><td>What the computer should have. The ones that say At Least need a value.</td></tr>
+<tr><td>Version, megabytes or pixels<span class="key">In the file: <code>Value</code></span></td><td class="value">Text</td><td>For <code>Windows Version At Least</code>, a version such as <code>10.0.19041</code>. For memory, megabytes. For the screen, pixels. Windows 11 is version <code>10.0.22000</code> and later.</td></tr>
+<tr><td>The test holds when it<span class="key">In the file: <code>Test</code></span></td><td class="value">Is Met, <b>Is Not Met</b></td><td>When the test counts as holding: when the requirement is met, or when it is not.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when the test holds and <code>No</code> when it does not.</td></tr>
+<tr><td>When the test holds<span class="key">In the file: <code>Action</code></span></td><td class="value"><b>Start Block</b>, Display Message, Abort Installation, Continue</td><td>What happens when the test holds. <code>Start Block</code> opens a block. <code>Display Message</code> shows the message and goes on. <code>Abort Installation</code> shows it and ends the installer with exit code 1. <code>Continue</code> only stores the result.</td></tr>
+<tr><td>Message title<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The title of the message, for Display Message and Abort Installation.</td></tr>
+<tr><td>Message text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The message itself, for Display Message and Abort Installation.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>This is the right way to compare Windows versions. An <a href="../actions/if-statement.html">If</a> compares <code>10.0.9200</code> and <code>10.0.22000</code> as text and gets it wrong.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Compile reports an At Least requirement without a value.</dd><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The program needs Windows 10 version 2004 or later. The action is set to Abort Installation, with a message.</p>
+<pre class="script"><code>Check Configuration: Windows Version At Least 10.0.19041 Is Not Met</code></pre>
+<h3>Result</h3>
+<p>On a new enough Windows nothing happens. On an older one the user sees your message, and the installer ends with exit code 1 before it has changed anything.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/get-system-information.html">Get System Information</a><a href="../actions/check-disk-space.html">Check Disk Space</a><a href="../actions/require-administrator.html">Require Administrator</a><a href="../learn/checking-the-computer.html">Checking the computer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/check-disk-space.html">&larr; Check Disk Space</a><a class="next" href="../actions/check-in-use-file.html">Check In-use File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

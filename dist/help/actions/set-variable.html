@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/set-variable.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set Variable - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/set-variable.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Set Variable</p>
+<section id="overview">
+<h1>Set Variable</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Set Variable gives a variable a value, or changes the one it has. It is the line you will use most: a script keeps everything it knows in variables, from the product's name to the directory the user chose.</p>
+<p>Besides plain assigning, its operations cover the small jobs scripts need all the time: counting up and down, changing capitals, cutting the file name off a path, adding to the end of a text, and working out an expression.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Set Variable <var>Variable</var> to <var>Value</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The <em>name</em> of the variable to set, without percent signs. A variable that does not exist yet is created.</td></tr>
+<tr><td>New value<span class="key">In the file: <code>Value</code></span></td><td class="value">Text</td><td>The new value. Text, which may hold other variables as <code>%NAME%</code>. For <code>Increment</code> and <code>Decrement</code>, the amount, which is 1 when the field is empty. For <code>Evaluate Expression</code>, the <a href="../learn/expressions.html">expression</a>.</td></tr>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>None</b>, Increment, Decrement, Uppercase, Lowercase, Remove File Name, Evaluate Expression</td><td>What to do with the value before it is stored. <code>Uppercase</code> and <code>Lowercase</code> change its capitals. <code>Remove File Name</code> keeps the directory of a path. <code>Increment</code> and <code>Decrement</code> add to or subtract from what the variable holds now. <code>Evaluate Expression</code> works out the value as an expression.</td></tr>
+<tr><td>Append to the existing value<span class="key">In the file: <code>Append</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Adds the value to the end of what the variable already holds, instead of replacing it. Not for Increment, Decrement or Evaluate Expression.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The listing reads differently for each operation, so you can tell them apart without opening the line: <code>to COUNT + 1</code>, <code>to uppercase of</code>, <code>to the directory of</code>, <code>to the result of</code>, <code>followed by</code>.</p>
+<p>All variables are text. A number is simply text made of digits.</p>
+<dl class="facts"><dt>If it fails</dt><dd>An expression that cannot be worked out stops the script with a message that says what is wrong and at which position.</dd><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>Four lines show the common forms: a plain value, counting, an expression, and appending.</p>
+<pre class="script"><code>Set Variable MAINDIR to %PROGRAM_FILES%\My App
+Set Variable COUNT to COUNT + 1
+Set Variable DRIVE to the result of Left(MAINDIR, 2)
+Set Variable LIST to LIST followed by ;%ITEM%</code></pre>
+<h3>Result</h3>
+<p>On a usual computer <code>MAINDIR</code> becomes <code>C:\Program Files\My App</code> and <code>DRIVE</code> becomes <code>C:</code>. <code>COUNT</code> is one higher than before, and <code>LIST</code> has a semicolon and the value of <code>ITEM</code> added to its end.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/variables.html">Variables</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../actions/parse-string.html">Parse String</a><a href="../actions/if-statement.html">If Statement</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/pause.html">&larr; Pause</a><a class="next" href="../actions/get-environment-variable.html">Get Environment Variable &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

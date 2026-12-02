@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/lines-and-blocks.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lines and blocks - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#blocks">Blocks</a><a href="#shortcut-blocks">Without an If</a><a href="#jumps">Labels and jumps</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/lines-and-blocks.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Getting started / Lines and blocks</p>
+<section id="overview">
+<h1>Lines and blocks</h1>
+<p class="lede">A script is a list of lines. Setup runs them from the top, one at a time, and stops at the end. Blocks are how some lines get skipped or repeated on the way.</p>
+<p>That really is the whole model. There are no events, no functions and no hidden steps: if you can read the listing from top to bottom, you know what the installer does.</p>
+
+</section>
+<section id="blocks">
+<h2>Blocks</h2>
+<p>Some lines open a <b>block</b>, and an <a href="../actions/end-statement.html">End</a> closes it. Whether the lines in between run depends on the line that opened the block.</p>
+<pre class="script"><code>If MAINDIR Equals &quot;&quot; then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+ElseIf MAINDIR Contains &quot;Temp&quot; then
+   Display Message &quot;Please choose another folder&quot;
+   Exit Installation with code 1
+Else
+<span class="rem">   Rem  The directory came from the command line.</span>
+End</code></pre>
+<p>Setup tests the <a href="../actions/if-statement.html">If</a>. If it holds, the first branch runs and the rest is skipped. If not, the <a href="../actions/elseif-statement.html">ElseIf</a> is tested, and the <a href="../actions/else-statement.html">Else</a> branch runs when nothing above it did. Blocks can sit inside blocks, as deep as you like; the listing indents them so you can see where you are.</p>
+<p>These lines open a block:</p>
+<ul>
+<li><a href="../actions/if-statement.html">If Statement</a> runs its block when a comparison holds.</li>
+<li><a href="../actions/while-statement.html">While Statement</a> repeats its block while a comparison holds.</li>
+<li><a href="../actions/wizard-loop.html">Wizard Loop</a> shows the dialogs in its block as pages of one window.</li>
+<li><a href="../actions/read-update-text-file.html">Read/Update Text File</a> runs its block once for each line of a file.</li>
+<li><a href="../actions/compiler-variable-if.html">Compiler Variable If</a> keeps or drops its block when the installer is built.</li>
+</ul>
+
+</section>
+<section id="shortcut-blocks">
+<h2>Blocks without an If</h2>
+<p>Four more actions can open a block when you ask them to, and then behave just like an If on their own result: <a href="../actions/display-message.html">Display Message</a> (the block runs for Yes or OK), <a href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists</a>, <a href="../actions/check-disk-space.html">Check Disk Space</a> and <a href="../actions/check-configuration.html">Check Configuration</a>. The listing marks such a line with <code>(start block)</code>. It saves you a variable and an If:</p>
+<pre class="script"><code>Check If File Exists: %MAINDIR%\app.exe (start block)
+   Display Message &quot;Replace the existing copy?&quot; (start block)
+      Delete File(s) %MAINDIR%\app.exe
+   End
+End</code></pre>
+<p>You never have to count Ends. Compile refuses a script whose blocks do not match, and tells you which line is the problem.</p>
+
+</section>
+<section id="jumps">
+<h2>Labels and jumps</h2>
+<p>A <a href="../actions/label.html">Label</a> marks a place, and <a href="../actions/jump-to.html">Jump To</a> continues at the line after it, above or below. A jump may go into or out of any block: jump into the middle of an If block and the rest of that branch runs, then the script carries on after its End. Jumping out of a While simply leaves the loop.</p>
+<p>Prefer blocks; they are easier to read. A jump earns its place for an "ask again" loop around a prompt, and for one shared exit at the bottom of a script.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/if-statement.html">If Statement</a><a href="../actions/while-statement.html">While Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../actions/label.html">Label</a><a href="../actions/jump-to.html">Jump To</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/results-and-errors.html">Results and errors</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/studio-window.html">&larr; The Studio window</a><a class="next" href="../learn/results-and-errors.html">Results and errors &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

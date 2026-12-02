@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/silent-installs.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silent installs and exit codes - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#silent">What /S does</a><a href="#variables">Steering it from outside</a><a href="#exit-codes">Exit codes</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/silent-installs.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Testing / Silent installs and exit codes</p>
+<section id="overview">
+<h1>Silent installs and exit codes</h1>
+<p class="lede">Administrators roll software out without anyone sitting at the computer. Your installer supports that out of the box: /S runs it silently, variables can be set on the command line, and the exit code says how it went.</p>
+<pre class="plain"><code>MyApp-Setup.exe                           as the user sees it
+MyApp-Setup.exe /S                        silently
+MyApp-Setup.exe /S MAINDIR=&quot;D:\My App&quot;    silently, with a variable set</code></pre>
+
+</section>
+<section id="silent">
+<h2>What /S does</h2>
+<p>With <code>/S</code> the installer shows nothing at all, and every question is answered for it:</p>
+<ul>
+<li>A message box is answered with its first button: OK, or Yes.</li>
+<li>A prompt or a chooser keeps its default.</li>
+<li>A <a href="../actions/custom-dialog.html">Custom Dialog</a> is passed over: each input keeps its starting value, and the default button is pressed. In a wizard, every page is accepted in turn.</li>
+<li>An error ends the installation without a message. The exit code is all there is.</li>
+<li>Nothing restarts, even when a restart is needed.</li>
+</ul>
+<p>So a script works silently when its defaults are right. Look at each message box and ask: is the first button the answer an unattended installation should give?</p>
+
+</section>
+<section id="variables">
+<h2>Steering it from outside</h2>
+<p>Each argument written <code>NAME=value</code> sets a variable before the first line runs. Because a dialog's input starts with its variable's value, a variable from the command line both pre-fills the wizard for a person and decides the matter for a silent run.</p>
+<p>The script only has to avoid overwriting it:</p>
+<pre class="script"><code>If MAINDIR Equals &quot;&quot; then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End</code></pre>
+<p>Quotes group words and are taken off. The variables also reach an installer that goes through the consent prompt.</p>
+
+</section>
+<section id="exit-codes">
+<h2>Exit codes</h2>
+<div class="table"><table>
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>The script ran to its end.</td></tr>
+<tr><td>a code of yours</td><td><a href="../actions/exit-installation.html">Exit Installation</a> ended the script with it. Give each way out a number of its own, and the caller can tell them apart.</td></tr>
+<tr><td><code>1</code></td><td>A line failed; or the user cancelled a prompt, or a wizard that keeps the default exit code.</td></tr>
+<tr><td><code>3010</code></td><td>Done, and a <a href="../learn/restarts.html">restart</a> is needed to finish.</td></tr>
+</tbody></table></div>
+<p>An installer that asks for administrator rights and is refused at the consent prompt never starts. The caller then gets Windows' own error, not an exit code from your script.</p>
+<p>The uninstaller has a silent mode too: see <a href="../learn/uninstall.html#the-user">Uninstall</a>.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/variables.html">Variables</a><a href="../learn/restarts.html">Restarts</a><a href="../actions/exit-installation.html">Exit Installation</a><a href="../learn/dialog-conditions.html">Dialogs that follow the user</a><a href="../learn/before-you-ship.html">Before you ship</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/stepping.html">&larr; Stepping and what Compile checks</a><a class="next" href="../learn/before-you-ship.html">Before you ship &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

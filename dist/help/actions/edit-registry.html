@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/edit-registry.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit Registry - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/edit-registry.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Edit Registry</p>
+<section id="overview">
+<h1>Edit Registry</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Edit Registry makes one change to the registry: it sets a value, creates a key, deletes a value, or deletes a key with everything below it. Use it to record where the program was installed, to store settings, or to register a file type.</p>
+<p>Each line does one edit. An installer that writes five values has five of these lines, and reads all the better for it.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Edit Registry: <var>Operation</var> <var>Root</var>\<var>Key</var> <var>Value Name</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Set Value</b>, Create Key, Delete Value, Delete Key</td><td>What to do. <code>Delete Key</code> deletes the key together with every key and value below it.</td></tr>
+<tr><td>Root<span class="key">In the file: <code>Root</code></span></td><td class="value"><b>HKEY_CURRENT_USER</b>, HKEY_LOCAL_MACHINE, HKEY_CLASSES_ROOT, HKEY_USERS</td><td>Which part of the registry. <code>HKEY_CURRENT_USER</code> is the user's own and needs no special rights. <code>HKEY_LOCAL_MACHINE</code> and <code>HKEY_CLASSES_ROOT</code> are for all users and need administrator rights.</td></tr>
+<tr><td>Key<span class="required">required</span><span class="key">In the file: <code>Key</code></span></td><td class="value">Text</td><td>The key's path below the root, such as <code>Software\My App</code>. Keys that are missing on the way are created.</td></tr>
+<tr><td>Value name<span class="key">In the file: <code>Value Name</code></span></td><td class="value">Text</td><td>The name of the value. Leave it empty for the key's default value.</td></tr>
+<tr><td>Data<span class="key">In the file: <code>Data</code></span></td><td class="value">Text</td><td>What to store, for Set Value. How it is written depends on the type: see below.</td></tr>
+<tr><td>Data type<span class="key">In the file: <code>Type</code></span></td><td class="value"><b>String</b>, Expandable String, Multi-String, DWORD, QWORD, Binary</td><td>The kind of data, for Set Value.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<table>
+<thead><tr><th>Type</th><th>How to write the data</th></tr></thead>
+<tbody>
+<tr><td><code>String</code></td><td>The text.</td></tr>
+<tr><td><code>Expandable String</code></td><td>Text in which Windows fills in <code>%NAME%</code> parts later. Write those as <code>%%NAME%%</code>, because one percent sign on each side names a script variable.</td></tr>
+<tr><td><code>Multi-String</code></td><td>One string per line: <code>first%CRLF%second</code>.</td></tr>
+<tr><td><code>DWORD</code>, <code>QWORD</code></td><td>A whole number without a sign, 32 or 64 bits. A DWORD goes up to 4294967295.</td></tr>
+<tr><td><code>Binary</code></td><td>Hex, two digits a byte: <code>01 00 FF</code>. Spaces and commas are optional.</td></tr>
+</tbody>
+</table>
+<p>Setup is a 64-bit program and writes to the 64-bit registry. To write where a 32-bit program looks, name the key yourself: <code>Software\WOW6432Node\...</code>.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>A value that was set is recorded and deleted again. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer records where the program was installed, for the next version to find.</p>
+<pre class="script"><code>Edit Registry: Set Value HKEY_LOCAL_MACHINE\Software\My App InstallDir</code></pre>
+<h3>Result</h3>
+<p>The value <code>InstallDir</code> below <code>HKEY_LOCAL_MACHINE\Software\My App</code> holds the Data field, here <code>%MAINDIR%</code> with the variable's value filled in. The key is created on the way if it was not there.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a><a href="../learn/registry.html">The registry</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../actions/edit-ini-file.html">Edit INI File</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/read-write-binary-file.html">&larr; Read/Write Binary File</a><a class="next" href="../actions/create-shortcut.html">Create Shortcut &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

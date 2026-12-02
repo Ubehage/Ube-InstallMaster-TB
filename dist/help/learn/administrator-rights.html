@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/administrator-rights.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administrator rights - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#the-switch">The switch</a><a href="#warnings">Compile warnings</a><a href="#in-studio">In Studio</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/administrator-rights.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Windows / Administrator rights</p>
+<section id="overview">
+<h1>Administrator rights</h1>
+<p class="lede">Some places on a computer are protected: Program Files, the shared part of the registry, services. An installer that writes there needs administrator rights, and it has to ask for them before its first line runs.</p>
+<p>A program cannot gain administrator rights while it is running. So the question is settled when you compile: either the installer asks for the rights when it starts, through the Windows consent prompt, or it runs with the rights of whoever started it.</p>
+
+</section>
+<section id="the-switch">
+<h2>One switch</h2>
+<p>The switch is <b>Ask for administrator rights when the installer starts</b>, in <a href="../learn/settings.html">Settings</a>. It is on unless you turn it off.</p>
+<div class="table"><table>
+<thead><tr><th></th><th>What happens</th><th>Install to</th></tr></thead>
+<tbody>
+<tr><td><b>On</b></td><td>Windows asks before the installer starts. A user who declines never sees it.</td><td>Places for all users: <code>%PROGRAM_FILES%</code>, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</td></tr>
+<tr><td><b>Off</b></td><td>The installer starts without a prompt and can do what the user can do.</td><td>The user's own places: <code>%LOCALAPPDATA%</code>, <code>%APPDATA%</code>, <code>%PROGRAMS%</code>, <code>HKEY_CURRENT_USER</code>.</td></tr>
+</tbody></table></div>
+<p>Pick one and stay consistent. The mix to avoid is an installer <em>with</em> the rights writing to the user's own places: it runs as the administrator, so <code>%APPDATA%</code> and <code>HKEY_CURRENT_USER</code> may belong to a different person than the one who will use the program.</p>
+
+</section>
+<section id="warnings">
+<h2>Compile watches for you</h2>
+<p>With the switch off, Compile gives a warning for each line that will not work without the rights, and builds the installer anyway. It finds a line that:</p>
+<ul>
+<li>writes, deletes or renames below Program Files, Common Files, the Windows directories, or a <code>COMMON_</code> folder;</li>
+<li>edits <code>HKEY_LOCAL_MACHINE</code> or <code>HKEY_CLASSES_ROOT</code>;</li>
+<li>registers something for all users: <a href="../actions/register-uninstall.html">Register Uninstall</a>, <a href="../actions/add-directory-to-path.html">Add Directory to Path</a>, <a href="../actions/register-font.html">Register Font</a>;</li>
+<li>registers a library, or creates, starts or stops a service.</li>
+</ul>
+<p>Variables are followed. After <code>Set Variable MAINDIR to %PROGRAM_FILES%\My App</code>, a line that writes to <code>%MAINDIR%</code> counts, and so does a <a href="../actions/browse-for-directory.html">Browse for Directory</a> whose default is such a place.</p>
+<p>What Compile cannot foresee is a folder the user picks when the default was harmless. <a href="../actions/require-administrator.html">Require Administrator</a> is for that case: it stops the script with a message when the rights are missing.</p>
+
+</section>
+<section id="in-studio">
+<h2>When you test in Studio</h2>
+<p>A script run from Studio has <em>Studio's</em> rights, not the installer's. Studio warns you before a real run (<kbd>F5</kbd>) of a script with lines that need rights it does not have. Simulate and Walk through need none, which is one more reason to test with them first, and to try the real thing with the compiled installer.</p>
+<p>The uninstaller follows the installer: when the installer asked for the rights, the install log says so, and the uninstaller asks too.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/require-administrator.html">Require Administrator</a><a href="../learn/settings.html">Settings</a><a href="../learn/variables.html">Variables</a><a href="../learn/shortcuts.html">Shortcuts</a><a href="../learn/registry.html">The registry</a><a href="../learn/testing.html">Testing a script</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/internet.html">&larr; The internet</a><a class="next" href="../learn/uninstall.html">Uninstall &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

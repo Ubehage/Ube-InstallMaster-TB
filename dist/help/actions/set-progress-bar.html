@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/set-progress-bar.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set Progress Bar - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/set-progress-bar.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Set Progress Bar</p>
+<section id="overview">
+<h1>Set Progress Bar</h1>
+<div class="metadata"><span class="badge group">User Interface</span></div>
+<p class="lede">Set Progress Bar switches the progress bar of the file actions off or on for the lines that follow. The bar appears by itself while files are installed, copied or downloaded, so you only need this line to turn that off: for a quick step that would make the window flicker, or for a whole installer that should stay quiet.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Set Progress Bar <var>State</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Progress bar<span class="key">In the file: <code>State</code></span></td><td class="value"><b>On</b>, Off</td><td><code>Off</code> hides the bar from here on. <code>On</code> brings it back.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>It is on when a script starts. Put the line at the top of the script to switch the bar off for the whole installation. To leave out a single line instead, use that line's own <b>Progress bar</b> field.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A few small files are installed without a bar; the large ones get it back.</p>
+<pre class="script"><code>Set Progress Bar Off
+Install File(s) licence.txt to %MAINDIR%\licence.txt
+Install File(s) readme.txt to %MAINDIR%\readme.txt
+Set Progress Bar On
+Install File(s) files\*.* to %MAINDIR%</code></pre>
+<h3>Result</h3>
+<p>Nothing is shown during the first two lines. The progress window appears for the third.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/display-progress-message.html">Display Progress Message</a><a href="../actions/install-file-s.html">Install File(s)</a><a href="../learn/progress.html">The progress bar</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/wizard-loop.html">&larr; Wizard Loop</a><a class="next" href="../actions/custom-dialog.html">Custom Dialog &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/execute-program.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Execute Program - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/execute-program.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Execute Program</p>
+<section id="overview">
+<h1>Execute Program</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Execute Program starts a program, or opens a document with whatever program opens it. Use it to run the installer of a prerequisite, to run a tool that finishes the installation, or to open the ReadMe at the end.</p>
+<p>You choose whether the script waits. With waiting, the script goes on when the program has ended and can look at its exit code. Without, the script goes on at once.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Execute Program <var>Path</var> <var>Command Line</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Program or document<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>The program or document, as a full path.</td></tr>
+<tr><td>Command line<span class="key">In the file: <code>Command Line</code></span></td><td class="value">Text</td><td>The arguments only. The program itself is in the field above.</td></tr>
+<tr><td>Working directory<span class="key">In the file: <code>Working Directory</code></span></td><td class="value">A path</td><td>The directory the program starts in.</td></tr>
+<tr><td>Window<span class="key">In the file: <code>Window</code></span></td><td class="value"><b>Normal</b>, Minimized, Maximized, Hidden</td><td>How the program's window opens. <code>Hidden</code> shows none at all, which suits command-line tools.</td></tr>
+<tr><td>Wait for the program to exit<span class="key">In the file: <code>Wait</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The script stands still until the program has ended.</td></tr>
+<tr><td>Variable for the exit code<span class="key">In the file: <code>Exit Code Variable</code></span></td><td class="value">The name of a variable</td><td>Receives the program's exit code. It is set only when waiting.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<div class="callout trap"><strong>The program gets the installer's rights.</strong><p>A program started by an installer that runs as administrator runs as administrator too. Do not launch your installed application this way at the end of such an installer, or it will run elevated.</p></div>
+<p>By convention an exit code of <code>0</code> means success, but each program has its own codes: look them up for the one you run.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A program that cannot be started stops the script. A program that starts and then reports failure does not: test its exit code.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>What the program did is not recorded, and uninstall does not undo it.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer runs a runtime's own installer, waits for it, and checks how it ended. Wait is ticked.</p>
+<pre class="script"><code>Execute Program %TEMP%\vc_redist.exe /quiet /norestart
+If RUNTIME_RESULT Not Equal &quot;0&quot; then
+   Display Message &quot;The runtime could not be installed&quot;
+   Exit Installation with code 5
+End</code></pre>
+<h3>Result</h3>
+<p>The script waits while the runtime installs. Its exit code arrives in <code>RUNTIME_RESULT</code>, the variable named in the line's exit code field; anything but 0 shows the message and ends the installer.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/running-programs.html">Running programs</a><a href="../actions/call-dll-function.html">Call DLL Function</a><a href="../actions/pause.html">Pause</a><a href="../actions/download-file.html">Download File</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/create-shortcut.html">&larr; Create Shortcut</a><a class="next" href="../actions/call-dll-function.html">Call DLL Function &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

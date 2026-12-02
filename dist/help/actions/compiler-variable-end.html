@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/compiler-variable-end.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiler Variable End - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/compiler-variable-end.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Compiler Variable End</p>
+<section id="overview">
+<h1>Compiler Variable End</h1>
+<div class="metadata"><span class="badge group">Flow</span><span class="badge block">Closes a block</span></div>
+<p class="lede">Compiler Variable End closes a <a href="../actions/compiler-variable-if.html">Compiler Variable If</a> block. Every Compiler Variable If needs one.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Compiler End</p><p class="listing-note">The line always reads the same: it has no fields.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<p>This action has no fields. Double-clicking it inserts the line at once.</p>
+<p>It closes only compiler blocks, and <a href="../actions/end-statement.html">End</a> closes only ordinary ones. The two kinds must not cross: an If that opens inside a compiler block must end inside it.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The compiler block closes before the ordinary lines go on.</p>
+<pre class="script"><code>Compiler If WITH_SAMPLES Equals &quot;Yes&quot; then
+   Install File(s) samples\*.* to %MAINDIR%\samples
+Compiler End
+Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe</code></pre>
+<h3>Result</h3>
+<p>The shortcut is created by every build. The samples are in the installer only when <code>WITH_SAMPLES</code> is <code>Yes</code>.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/compiler-variable-if.html">Compiler Variable If</a><a href="../actions/compiler-variable-else.html">Compiler Variable Else</a><a href="../actions/end-statement.html">End Statement</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/compiler-variable-else.html">&larr; Compiler Variable Else</a><a class="next" href="../actions/halt-compilation.html">Halt Compilation &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

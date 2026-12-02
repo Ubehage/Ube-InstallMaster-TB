@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-doc-path="controls/long-text.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Text (control) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#controls/long-text.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Dialog controls / Long Text (control)</p>
+<section id="overview">
+<h1>Long Text</h1>
+<div class="metadata"><span class="badge group">Dialog control</span></div>
+<p class="lede">A Long Text shows text to read, in a box that scrolls. It is made for a licence agreement or release notes: more text than fits on a dialog. The user cannot change it, and it stores nothing.</p>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Property</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Left<span class="key">In the file: <code>Left</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>The control's distance from the left edge of the dialog, in pixels at 100% display scaling. Dragging the control in the designer sets it.</td></tr>
+<tr><td>Top<span class="key">In the file: <code>Top</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>Its distance from the top of the dialog.</td></tr>
+<tr><td>Width<span class="key">In the file: <code>Width</code></span></td><td class="value">Text. <b>440</b> to begin with.</td><td>Its width in pixels.</td></tr>
+<tr><td>Height<span class="key">In the file: <code>Height</code></span></td><td class="value">Text. <b>160</b> to begin with.</td><td>Its height in pixels.</td></tr>
+<tr><td>Text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The text to show. Several lines are allowed.</td></tr>
+<tr><td>Enable when (an expression; empty for always)<span class="key">In the file: <code>Enable When</code></span></td><td class="value">Text</td><td>An <a href="../learn/expressions.html">expression</a>. The control is greyed out while it is false. Empty means always enabled.</td></tr>
+<tr><td>Show when (an expression; empty for always)<span class="key">In the file: <code>Show When</code></span></td><td class="value">Text</td><td>An expression. The control is shown only while it is true. Empty means always shown.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The text is part of the script: you type or paste it into the Text property, and it travels inside the installer. To show a file that is on the user's computer instead, use <a href="../actions/display-text-file.html">Display Text File</a>.</p>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A licence page: the text, a box to tick, and a Next button that wakes up when the box is ticked. This is how the control is kept in the script file; in the designer you fill in the same properties in the panel on the right.</p>
+<pre class="plain"><code>control: Long Text
+  Left=24
+  Top=24
+  Width=452
+  Height=200
+  Text=LICENCE AGREEMENT
+  Text=
+  Text=1. You may install this program on ...
+control: Check Box
+  Text=I accept the terms
+  Variable=ACCEPT
+control: Push Button
+  Text=Next &gt;
+  Enable When=ACCEPT = &quot;Yes&quot;</code></pre>
+<h3>Result</h3>
+<p>The user can scroll through the whole text. Next stays grey until "I accept the terms" is ticked.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../controls/check-box.html">Check Box (control)</a><a href="../controls/push-button.html">Push Button (control)</a><a href="../actions/display-text-file.html">Display Text File</a><a href="../learn/dialog-conditions.html">Dialogs that follow the user</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../controls/text-box.html">&larr; Text Box</a><a class="next" href="../controls/check-box.html">Check Box &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="controls/group-box.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Box (control) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#controls/group-box.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Dialog controls / Group Box (control)</p>
+<section id="overview">
+<h1>Group Box</h1>
+<div class="metadata"><span class="badge group">Dialog control</span></div>
+<p class="lede">A Group Box is a frame with a caption, drawn around controls that belong together. It tidies a busy dialog, and it has one real job: Radio Buttons inside the same Group Box form one choice.</p>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Property</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Left<span class="key">In the file: <code>Left</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>The control's distance from the left edge of the dialog, in pixels at 100% display scaling. Dragging the control in the designer sets it.</td></tr>
+<tr><td>Top<span class="key">In the file: <code>Top</code></span></td><td class="value">Text. <b>20</b> to begin with.</td><td>Its distance from the top of the dialog.</td></tr>
+<tr><td>Width<span class="key">In the file: <code>Width</code></span></td><td class="value">Text. <b>300</b> to begin with.</td><td>Its width in pixels.</td></tr>
+<tr><td>Height<span class="key">In the file: <code>Height</code></span></td><td class="value">Text. <b>120</b> to begin with.</td><td>Its height in pixels.</td></tr>
+<tr><td>Caption<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The caption in the frame's top edge.</td></tr>
+<tr><td>Show when (an expression; empty for always)<span class="key">In the file: <code>Show When</code></span></td><td class="value">Text</td><td>An expression. The control is shown only while it is true. Empty means always shown.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>A control belongs to a Group Box when it lies inside the frame. In the designer, select a Group Box by its frame or caption, so that the controls inside it can still be clicked.</p>
+<p>A Group Box has <b>Show when</b> but no <b>Enable when</b>.</p>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A frame around the two Radio Buttons of an installation type. This is how the control is kept in the script file; in the designer you fill in the same properties in the panel on the right.</p>
+<pre class="plain"><code>control: Group Box
+  Left=20
+  Top=60
+  Width=460
+  Height=90
+  Text=Installation type</code></pre>
+<h3>Result</h3>
+<p>The dialog shows a framed area titled "Installation type" with the two choices inside it. Radio Buttons elsewhere on the dialog are a separate choice.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../controls/radio-button.html">Radio Button (control)</a><a href="../controls/label.html">Label (control)</a><a href="../learn/designer.html">The dialog designer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../controls/browse-button.html">&larr; Browse Button</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

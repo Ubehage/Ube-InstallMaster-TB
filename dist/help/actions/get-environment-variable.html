@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/get-environment-variable.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get Environment Variable - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/get-environment-variable.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Get Environment Variable</p>
+<section id="overview">
+<h1>Get Environment Variable</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Get Environment Variable reads one of Windows' environment variables into a script variable. Use it for things the session already knows, such as <code>USERDOMAIN</code> or <code>NUMBER_OF_PROCESSORS</code>, and for settings an administrator has put in the environment for installers to pick up.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Get Environment Variable <var>Name</var> into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The script variable that receives the value.</td></tr>
+<tr><td>Environment variable<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The environment variable's name, without percent signs.</td></tr>
+<tr><td>Default value<span class="key">In the file: <code>Default</code></span></td><td class="value">Text</td><td>The value to use when the environment variable is not there or is empty.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The installer reads the environment it was started with. An installer that asked for administrator rights has the <em>administrator's</em> environment, which matters when a standard user installs and someone else's password was typed at the consent prompt.</p>
+<p>For the usual folders you do not need this action. Setup already gives you <code>%TEMP%</code>, <code>%APPDATA%</code> and the others: see <a href="../learn/variables.html">Variables</a>.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A company sets <code>MYAPP_SERVER</code> on its computers. The installer uses it when it is there, and a default (given in the Default value field) when it is not.</p>
+<pre class="script"><code>Get Environment Variable MYAPP_SERVER into SERVER
+Edit INI File %MAINDIR%\app.ini [Connection] Server=%SERVER%</code></pre>
+<h3>Result</h3>
+<p>On a company computer the INI file gets the server from the environment. Anywhere else <code>SERVER</code> holds the default, and that is what is written.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/get-system-information.html">Get System Information</a><a href="../actions/add-directory-to-path.html">Add Directory to Path</a><a href="../learn/variables.html">Variables</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/set-variable.html">&larr; Set Variable</a><a class="next" href="../actions/get-registry-key-value.html">Get Registry Key Value &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

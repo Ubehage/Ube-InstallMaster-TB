@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/start-stop-service.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start/Stop Service - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/start-stop-service.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Start/Stop Service</p>
+<section id="overview">
+<h1>Start/Stop Service</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Start/Stop Service starts or stops a Windows service and waits until it has got there. Stop a service before you replace its files, and start it again afterwards.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line"><var>Operation</var> Service <var>Name</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Service name<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The service's internal name, as given in <a href="../actions/create-service.html">Create Service</a>.</td></tr>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Start</b>, Stop</td><td><code>Start</code> or <code>Stop</code>.</td></tr>
+<tr><td>Seconds to wait for it<span class="key">In the file: <code>Wait</code></span></td><td class="value">Text. <b>30</b> to begin with.</td><td>How many seconds to wait for the service to reach the state you asked for.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when the service got there in time and <code>No</code> when not. Without a variable, not getting there stops the script.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>A service that is already in the state you ask for counts as success, so you need not test first.</p>
+<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable says <code>No</code> and the script goes on. Without one, a service that does not get there in time stops the script. Starting and stopping services needs administrator rights.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall stops a service only when it also removes it.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A running service is stopped, updated and started again.</p>
+<pre class="script"><code>Stop Service MyService
+Install File(s) service\*.* to %MAINDIR%
+Start Service MyService result into STARTED
+If STARTED Equals &quot;No&quot; then
+   Display Message &quot;The service did not start&quot;
+End</code></pre>
+<h3>Result</h3>
+<p>The files are replaced while the service is down, so none of them is in use. If the service is not running within the waiting time afterwards, the user is told, and the installation still finishes.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/create-service.html">Create Service</a><a href="../actions/check-service.html">Check Service</a><a href="../learn/services.html">Services, fonts and the PATH</a><a href="../actions/check-in-use-file.html">Check In-use File</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/create-service.html">&larr; Create Service</a><a class="next" href="../actions/check-service.html">Check Service &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

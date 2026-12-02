@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/require-administrator.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Require Administrator - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/require-administrator.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Require Administrator</p>
+<section id="overview">
+<h1>Require Administrator</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Require Administrator stops the script with a message when it runs without administrator rights. It has no fields.</p>
+<p>You need it less often than you might think. An installer normally asks for the rights when it starts, and then this line never stops anything. It is for an installer with that switch turned off which must still refuse to go on in some situation: for example when the user picks a protected directory after all.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Require Administrator</p><p class="listing-note">The line always reads the same: it has no fields.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<p>This action has no fields. Double-clicking it inserts the line at once.</p>
+<p>The rights cannot be gained half way: a program has them from the start or not at all. This line can only refuse; it cannot ask for them. See <a href="../learn/administrator-rights.html">Administrator rights</a>.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Without administrator rights, the script stops with a message and Setup ends with exit code 1. That is its whole purpose.</dd><dt>In a test run</dt><dd>Simulate and Walk through pass over it. In a real run from Studio it tests the rights Studio was started with.</dd><dt>On uninstall</dt><dd>Nothing to undo.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>An installer without the administrator switch lets the user choose a directory, and insists on the rights only when the choice is below Program Files.</p>
+<pre class="script"><code>Browse for Directory into MAINDIR
+If MAINDIR Contains &quot;%PROGRAM_FILES%&quot; then
+   Require Administrator
+End</code></pre>
+<h3>Result</h3>
+<p>A user who keeps the suggested folder in their own profile installs without a prompt. One who picks Program Files, in an installer that was not started as administrator, gets the message and the installer ends.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../actions/check-configuration.html">Check Configuration</a><a href="../learn/settings.html">Settings</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/add-directory-to-path.html">&larr; Add Directory to Path</a><a class="next" href="../actions/check-http-connection.html">Check HTTP Connection &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-doc-path="about/studio-and-setup.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio and Setup - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#the-installer">What the installer is like</a><a href="#good-to-know">Good to know</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#about/studio-and-setup.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / About InstallMaster / Studio and Setup</p>
+<section id="overview">
+<h1>Studio and Setup</h1>
+<p class="lede">InstallMaster is two programs. Studio is where you write and test the script. Setup is the program that runs it on someone else's computer.</p>
+<p><b>Studio</b> (<code>UbeStudio.exe</code>) is the editor. It has the list of actions, the script, and the commands to test and build.</p>
+<p><b>Setup</b> (<code>UbeSetup.exe</code>) is the engine. On its own it does nothing. When you press <b>Compile</b> (<kbd>F7</kbd>), Studio makes a copy of Setup and adds your script and your files to the copy. That copy is your installer: one file, with nothing to install beside it. On the user's computer it reads the script out of itself and carries it out, line by line.</p>
+<p>The same engine runs your script inside Studio when you test, so what you see in a test run is what the installer will do.</p>
+
+</section>
+<section id="the-installer">
+<h2>What the installer is like</h2>
+<ul>
+<li>It is named after your script, and written beside it: <code>MyApp.uis</code> gives <code>MyApp.exe</code>. <a href="../learn/settings.html">Settings</a> can give it another name, an icon, and the details Windows shows for the file.</li>
+<li>Your files are packed inside it, compressed. Building and installing take about 50 MB of memory, whatever the size of the files.</li>
+<li>Source files and pictures are read when you compile. Their paths are relative to the script, so a script and its files can be moved or shared as one folder.</li>
+<li>It is a 64-bit program, as is the uninstaller it writes.</li>
+</ul>
+
+</section>
+<section id="good-to-know">
+<h2>Good to know</h2>
+<ul>
+<li>Studio needs <code>UbeSetup.exe</code> beside it to compile.</li>
+<li>Windows does not start a program of 4 GB or more, so Compile refuses to build one. Ship the largest files beside the installer and bring them in with <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a> and <code>%INST%</code>.</li>
+<li>The installer is not signed. If you have a certificate, sign the file after compiling. Without a signature, the Windows consent prompt shows the file's name and "Unknown publisher", whatever the installer's details say, so give the file a name users will recognise.</li>
+</ul>
+<div class="callout"><strong>The twinBASIC notice</strong><p>InstallMaster is built with the twinBASIC Community Edition, whose programs show a twinBASIC notice for about five seconds when they start. That includes Studio and every installer it compiles. A twinBASIC licence, and a build of Setup made with it, removes the notice.</p></div>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/first-installer.html">Your first installer</a><a href="../learn/settings.html">Settings</a><a href="../learn/testing.html">Testing a script</a><a href="../learn/before-you-ship.html">Before you ship</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../about/index.html">&larr; What InstallMaster is</a><a class="next" href="../about/using-this-manual.html">Using this manual &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

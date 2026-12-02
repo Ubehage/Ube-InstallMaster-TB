@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/other-file-work.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directories, deleting and editing files - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#directories">Directories</a><a href="#editing">Editing files</a><a href="#uninstall">Uninstall</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/other-file-work.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Files / Directories, deleting and editing files</p>
+<section id="overview">
+<h1>Directories, deleting and editing files</h1>
+<p class="lede">Besides installing files, a script can create and remove directories, delete and rename, and change what is inside a text or INI file that is already there.</p>
+
+</section>
+<section id="directories">
+<h2>Directories, deleting, renaming</h2>
+<div class="table"><table>
+<tbody>
+<tr><td><a href="../actions/create-directory.html">Create Directory</a></td><td>Rarely needed, since every action that writes a file creates its directory. Use it for a directory that starts empty.</td></tr>
+<tr><td><a href="../actions/delete-file-s.html">Delete File(s)</a></td><td>Deletes a file, or the files matching a pattern in one directory. Something that is not there is not an error.</td></tr>
+<tr><td><a href="../actions/delete-directory.html">Delete Directory</a></td><td>Deletes a directory with everything in it, or only when it is empty. It refuses the root of a drive.</td></tr>
+<tr><td><a href="../actions/rename-file-directory.html">Rename File/Directory</a></td><td>Renames in place. The new name is a name, not a path.</td></tr>
+<tr><td><a href="../actions/set-file-attributes.html">Set File Attributes</a></td><td>Gives files <em>exactly</em> the attributes you tick, and clears the others.</td></tr>
+</tbody></table></div>
+<div class="callout trap"><strong>Delete Directory deletes what the user put there too.</strong><p>Uninstall never does that: it removes only what the log recorded, and leaves a directory that still holds something. Use Delete Directory to clear a cache or a temporary folder of your own, not to tidy up after an installation.</p></div>
+
+</section>
+<section id="editing">
+<h2>Changing a file that is there</h2>
+<div class="table"><table>
+<tbody>
+<tr><td><a href="../actions/edit-ini-file.html">Edit INI File</a>, <a href="../actions/read-ini-value.html">Read INI Value</a></td><td>One value in an INI file: set it, read it, or delete a key or a whole section.</td></tr>
+<tr><td><a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a></td><td>One line into a text file: before, after or in place of the first line that matches a search text, or at a line number.</td></tr>
+<tr><td><a href="../actions/read-update-text-file.html">Read/Update Text File</a></td><td>A block that runs once for each line of a file, with the line in a variable. With Update Lines, what the variable holds at the End is written back.</td></tr>
+<tr><td><a href="../actions/read-write-binary-file.html">Read/Write Binary File</a></td><td>Bytes at a position in a file, as hex or as text in a given encoding.</td></tr>
+</tbody></table></div>
+<p>This loop rewrites one setting in a configuration file and leaves every other line alone:</p>
+<pre class="script"><code>Update Lines of %MAINDIR%\server.cfg into LINE loop
+   If Left(LINE, 5) = &quot;port=&quot; then
+      Set Variable LINE to port=%PORT%
+   End
+End</code></pre>
+<p>The two text actions keep a file's encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page.</p>
+
+</section>
+<section id="uninstall">
+<h2>What uninstall makes of it</h2>
+<p>Of everything on this page, uninstall undoes only two things: a directory that was created (removed when empty) and an INI value that was set (deleted). Deletions and renames cannot be undone, and edits to text and binary files are not recorded.</p>
+<p>If a line you add to a text file must go again on uninstall, install the whole file from a copy of your own instead, and let uninstall remove the file.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/create-directory.html">Create Directory</a><a href="../actions/delete-file-s.html">Delete File(s)</a><a href="../actions/delete-directory.html">Delete Directory</a><a href="../actions/edit-ini-file.html">Edit INI File</a><a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a><a href="../actions/read-update-text-file.html">Read/Update Text File</a><a href="../learn/installing-files.html">Installing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/replacing-files.html">&larr; Replacing files and files in use</a><a class="next" href="../learn/registry.html">The registry &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

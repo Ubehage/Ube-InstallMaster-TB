@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/read-update-text-file.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read/Update Text File - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/read-update-text-file.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Read/Update Text File</p>
+<section id="overview">
+<h1>Read/Update Text File</h1>
+<div class="metadata"><span class="badge group">Files</span><span class="badge block">Opens a block that repeats</span></div>
+<p class="lede">Read/Update Text File opens a loop that runs once for each line of a text file, with the line in a variable. With <b>Read Lines</b> you look at the lines: find a setting, count entries, build a list. With <b>Update Lines</b> you may also change them: whatever the variable holds when the block reaches its <a href="../actions/end-statement.html">End</a> is written back as that line.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line"><var>Operation</var> of <var>File</var> into <var>Variable</var> loop</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Text file<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The text file, as a full path.</td></tr>
+<tr><td>Variable for the line<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The variable that holds the current line inside the block.</td></tr>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Read Lines</b>, Update Lines</td><td><code>Read Lines</code> only reads. <code>Update Lines</code> writes each line back as the variable holds it at the End, and saves the file after the last one.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The file is read once, when the loop starts, so lines the block adds to it are not visited. A file that is missing or empty has no lines, and the block is passed over.</p>
+<p>The file keeps its encoding and line ends, as described for <a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a>.</p>
+<div class="callout trap"><strong>Leave the loop through its End.</strong><p>A loop left with <a href="../actions/jump-to.html">Jump To</a> is not saved.</p></div>
+<dl class="facts"><dt>If it fails</dt><dd>With Update Lines, a file that cannot be saved stops the script.</dd><dt>In a test run</dt><dd>The lines are read in every kind of run. Simulate saves the updated file to the sandbox, and Walk through skips the saving.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not put the old lines back.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>Every line of a configuration file that sets the port is rewritten; all other lines are left as they are.</p>
+<pre class="script"><code>Update Lines of %MAINDIR%\server.cfg into LINE loop
+   If Left(LINE, 5) = &quot;port=&quot; then
+      Set Variable LINE to port=%PORT%
+   End
+End</code></pre>
+<h3>Result</h3>
+<p>The block runs once per line. Lines that begin with <code>port=</code> are replaced, the others are written back unchanged, and the file is saved when the last line has been handled.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a><a href="../actions/while-statement.html">While Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/insert-line-into-text-file.html">&larr; Insert Line Into Text File</a><a class="next" href="../actions/read-write-binary-file.html">Read/Write Binary File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

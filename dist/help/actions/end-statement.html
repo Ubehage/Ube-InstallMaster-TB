@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/end-statement.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>End Statement - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/end-statement.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / End Statement</p>
+<section id="overview">
+<h1>End Statement</h1>
+<div class="metadata"><span class="badge group">Flow</span><span class="badge block">Closes a block</span></div>
+<p class="lede">End closes a block. Whatever opened it (an <a href="../actions/if-statement.html">If</a>, a <a href="../actions/while-statement.html">While</a>, a <a href="../actions/wizard-loop.html">Wizard Loop</a>, a <a href="../actions/read-update-text-file.html">Read/Update Text File</a> loop, or a <a href="../actions/display-message.html">Display Message</a> or Check action that was asked to start a block), one End finishes it.</p>
+<p>An End always closes the innermost block that is still open, so blocks nest the way brackets do.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">End</p><p class="listing-note">The line always reads the same: it has no fields.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<p>This action has no fields. Double-clicking it inserts the line at once.</p>
+<p>You do not need to count them yourself. Compile reports an End without a block and a block without an End, and names the line. In the listing, every line inside a block is indented, so a script with a missing End looks wrong at a glance.</p>
+<p>For a loop, End is also where Setup goes back to the top to test the condition again.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>Two blocks, one inside the other. The first End closes the message's block, the second closes the check's.</p>
+<pre class="script"><code>Check If File Exists: %MAINDIR%\app.exe (start block)
+   Display Message &quot;Replace the existing copy?&quot; (start block)
+      Delete File(s) %MAINDIR%\app.exe
+   End
+End</code></pre>
+<h3>Result</h3>
+<p>The file is deleted only when it exists and the user answers Yes. In every other case the script carries on after the last End.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/if-statement.html">If Statement</a><a href="../actions/while-statement.html">While Statement</a><a href="../actions/wizard-loop.html">Wizard Loop</a><a href="../learn/lines-and-blocks.html">Lines and blocks</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/else-statement.html">&larr; Else Statement</a><a class="next" href="../actions/while-statement.html">While Statement &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

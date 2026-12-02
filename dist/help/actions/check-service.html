@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/check-service.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Service - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/check-service.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Check Service</p>
+<section id="overview">
+<h1>Check Service</h1>
+<div class="metadata"><span class="badge group">System</span></div>
+<p class="lede">Check Service tells you about a Windows service: whether it exists, and what it is doing. Use it to decide whether to stop a service before installing over its files, or to find out whether something you depend on is there.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Check Service <var>Name</var> into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Service name<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The service's internal name.</td></tr>
+<tr><td>Variable for the state<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Receives <code>Running</code>, <code>Stopped</code>, <code>Starting</code>, <code>Stopping</code>, <code>Paused</code>, or <code>Missing</code> when there is no service of that name.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Asking needs no administrator rights, unlike the other two service actions.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The script only stops the service when it is there.</p>
+<pre class="script"><code>Check Service MyService into STATE
+If STATE Not Equal &quot;Missing&quot; then
+   Stop Service MyService
+End</code></pre>
+<h3>Result</h3>
+<p>On a first installation <code>STATE</code> is <code>Missing</code> and nothing is stopped. On an update the running service is stopped before the files are replaced.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/start-stop-service.html">Start/Stop Service</a><a href="../actions/create-service.html">Create Service</a><a href="../learn/services.html">Services, fonts and the PATH</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/start-stop-service.html">&larr; Start/Stop Service</a><a class="next" href="../actions/add-directory-to-path.html">Add Directory to Path &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

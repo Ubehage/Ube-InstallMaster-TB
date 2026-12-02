@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/custom-dialogs.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom dialogs - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#controls">The controls</a><a href="#buttons">Buttons are yours</a><a href="#sizes">Sizes</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/custom-dialogs.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Talking to the user / Custom dialogs</p>
+<section id="overview">
+<h1>Custom dialogs</h1>
+<p class="lede">A Custom Dialog is a window you design yourself. It is one line of the script, and it can ask as many things as you like in one go.</p>
+<p>Insert a <a href="../actions/custom-dialog.html">Custom Dialog</a> line and <a href="../learn/designer.html">the designer</a> opens. You place controls on the dialog, and each control that takes an answer names the variable the answer goes into. When the user closes the dialog with one of your buttons, those variables are set and the script goes on.</p>
+
+</section>
+<section id="controls">
+<h2>The controls</h2>
+<div class="table"><table>
+<thead><tr><th>Control</th><th>What it is</th><th>What it stores</th></tr></thead>
+<tbody>
+<tr><td><a href="../controls/label.html">Label</a></td><td>Text that explains or names something.</td><td>Nothing.</td></tr>
+<tr><td><a href="../controls/text-box.html">Text Box</a></td><td>A box to type one line in.</td><td>What was typed.</td></tr>
+<tr><td><a href="../controls/long-text.html">Long Text</a></td><td>Text to read, in a box that scrolls: a licence.</td><td>Nothing.</td></tr>
+<tr><td><a href="../controls/check-box.html">Check Box</a></td><td>A box to tick.</td><td><code>Yes</code> or <code>No</code>.</td></tr>
+<tr><td><a href="../controls/radio-button.html">Radio Button</a></td><td>One of several choices.</td><td>The value of the selected button.</td></tr>
+<tr><td><a href="../controls/drop-down-list.html">Drop-down List</a></td><td>A list to choose one option from.</td><td>The chosen option.</td></tr>
+<tr><td><a href="../controls/push-button.html">Push Button</a></td><td>A button that closes the dialog.</td><td>Its value, or its caption.</td></tr>
+<tr><td><a href="../controls/browse-button.html">Browse Button</a></td><td>Opens the folder or file chooser.</td><td>Nothing itself: it fills a Text Box.</td></tr>
+<tr><td><a href="../controls/group-box.html">Group Box</a></td><td>A frame around related controls.</td><td>Nothing.</td></tr>
+</tbody></table></div>
+<p>An input starts with its variable's value when the variable has been set, and otherwise with its own default. That one rule does a lot: it lets a wizard's Back button show what the user entered before, and it lets a variable from the command line fill in a dialog in advance.</p>
+<p>Any text on a dialog may use <code>%VARIABLES%</code>.</p>
+
+</section>
+<section id="buttons">
+<h2>Buttons are yours</h2>
+<p>A dialog has only the buttons you give it. Every Push Button does the same two things: it stores its value in its variable, and it closes the window. Afterwards the script tests the variable to see which button it was.</p>
+<pre class="script"><code>Custom Dialog &quot;Old version found&quot;
+If CHOICE Equals &quot;Remove&quot; then
+   Delete Directory %OLDDIR%
+ElseIf CHOICE Equals &quot;Cancel&quot; then
+   Exit Installation with code 2
+End</code></pre>
+<p>This dialog has three buttons that share the variable <code>CHOICE</code>, with the values <code>Remove</code>, <code>Keep</code> and <code>Cancel</code>.</p>
+<p>Before a button closes the window, what the user entered is stored, and a Text Box marked <b>May not be left empty</b> is asked for. Give the Cancel button the wizard role <code>Cancel</code> and it skips both: it stores only its own value, <kbd>Esc</kbd> presses it, and the window's close box counts as it.</p>
+<p>Compile refuses a dialog without any Push Button, since nothing but the close box could close it.</p>
+
+</section>
+<section id="sizes">
+<h2>Sizes</h2>
+<p>Positions and sizes are in pixels at 100% display scaling. Setup scales the whole dialog to the user's setting, so you design once.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/custom-dialog.html">Custom Dialog</a><a href="../controls/index.html">Dialog controls</a><a href="../learn/designer.html">The dialog designer</a><a href="../learn/dialog-conditions.html">Dialogs that follow the user</a><a href="../learn/wizards.html">Wizards</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/asking-the-user.html">&larr; Asking the user</a><a class="next" href="../learn/designer.html">The dialog designer &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

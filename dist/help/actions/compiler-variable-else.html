@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/compiler-variable-else.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiler Variable Else - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/compiler-variable-else.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Compiler Variable Else</p>
+<section id="overview">
+<h1>Compiler Variable Else</h1>
+<div class="metadata"><span class="badge group">Flow</span><span class="badge block">Divides a block</span></div>
+<p class="lede">Compiler Variable Else divides a <a href="../actions/compiler-variable-if.html">Compiler Variable If</a> block. The lines after it are kept in the installer when the comparison of the Compiler Variable If does <em>not</em> hold.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Compiler Else</p><p class="listing-note">The line always reads the same: it has no fields.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<p>This action has no fields. Double-clicking it inserts the line at once.</p>
+<p>A compiler block has at most one Compiler Variable Else. There is no compiler ElseIf: put a second Compiler Variable If inside the Else part when you need three cases.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A debug build gets a log folder; every other build gets a remark in the install log.</p>
+<pre class="script"><code>Compiler If CONFIG Equals &quot;Debug&quot; then
+   Create Directory %MAINDIR%\debug-logs
+Compiler Else
+   Add Text to Install.log &quot;Release build&quot;
+Compiler End</code></pre>
+<h3>Result</h3>
+<p>An installer compiled with <code>CONFIG</code> set to anything but <code>Debug</code> holds only the Add Text line.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/compiler-variable-if.html">Compiler Variable If</a><a href="../actions/compiler-variable-end.html">Compiler Variable End</a><a href="../learn/compiler-variables.html">Compiler variables</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/compiler-variable-if.html">&larr; Compiler Variable If</a><a class="next" href="../actions/compiler-variable-end.html">Compiler Variable End &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

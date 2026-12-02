@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/register-font.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register Font - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/register-font.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Register Font</p>
+<section id="overview">
+<h1>Register Font</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Register Font makes a font file known to Windows, so that every program can use the font. It takes effect at once and is still there after a restart.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Register Font <var>File</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Font file<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The font file. This action does not copy it: install the file first, wherever you like, and then register it.</td></tr>
+<tr><td>Name in Windows<span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The name as Windows lists it, such as <code>Example Sans (TrueType)</code>. When empty, the name is taken from the file's name.</td></tr>
+<tr><td>For<span class="key">In the file: <code>Scope</code></span></td><td class="value"><b>All Users</b>, Current User</td><td><code>All Users</code> needs administrator rights. <code>Current User</code> does not.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+
+<dl class="facts"><dt>If it fails</dt><dd>A font file that is not there, or that Windows will not accept, stops the script.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>The font is recorded. Uninstall takes it out of use again before the file is removed.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A font the program needs is installed into the program's own folder and registered for everyone.</p>
+<pre class="script"><code>Install File(s) fonts\ExampleSans.ttf to %MAINDIR%\fonts\ExampleSans.ttf
+Register Font %MAINDIR%\fonts\ExampleSans.ttf</code></pre>
+<h3>Result</h3>
+<p>The font appears in the font lists of programs started from now on, for every user of the computer.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a><a href="../learn/services.html">Services, fonts and the PATH</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/self-register-ocxs-dlls.html">&larr; Self-Register OCXs/DLLs</a><a class="next" href="../actions/create-service.html">Create Service &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

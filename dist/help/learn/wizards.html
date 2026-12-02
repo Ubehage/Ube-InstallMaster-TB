@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/wizards.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wizards - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#buttons">Back, Next and Cancel</a><a href="#between">Lines between the pages</a><a href="#layout">A window that stays still</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/wizards.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Talking to the user / Wizards</p>
+<section id="overview">
+<h1>Wizards</h1>
+<p class="lede">A wizard is a run of dialogs shown as pages of one window, with Back and Next between them. In the script it is a block: Wizard Loop, your dialogs, End.</p>
+<pre class="script"><code>Wizard Loop
+   Custom Dialog &quot;Welcome&quot;
+   Custom Dialog &quot;Destination&quot;
+   If SHOWTYPE Equals &quot;Yes&quot; then
+      Custom Dialog &quot;Installation type&quot;
+   End
+   Custom Dialog &quot;Ready to install&quot;
+End</code></pre>
+<p><a href="../actions/wizard-loop.html">Wizard Loop</a> opens one window and its End closes it. Every <a href="../actions/custom-dialog.html">Custom Dialog</a> in between is a page of that window. Other lines may stand between the pages and run on the way, like the If above, which shows a page only to some users.</p>
+
+</section>
+<section id="buttons">
+<h2>Back, Next and Cancel</h2>
+<p>The buttons are Push Buttons that you place on each page. What makes one a Back or a Cancel button is its <b>In a wizard</b> property, not its caption.</p>
+<div class="table"><table>
+<thead><tr><th>In a wizard</th><th>What the button does</th></tr></thead>
+<tbody>
+<tr><td><code>None</code></td><td>Accepts the page: the inputs are checked and stored, and the script goes on after the page. This is your Next, Install and Finish.</td></tr>
+<tr><td><code>Back</code></td><td>Returns to the page shown before this one, whatever lines lie between the two. Greyed out on the first page.</td></tr>
+<tr><td><code>Cancel</code></td><td>Asks whether to cancel the installation. On Yes the script ends, with the exit code set on the Wizard Loop line. <kbd>Esc</kbd> and the window's close box do the same.</td></tr>
+</tbody></table></div>
+<p>Going on from the last page leaves the loop, and the script continues after the End. Back shows each page as the user left it, because an input starts with its variable's value.</p>
+
+</section>
+<section id="between">
+<h2>Lines between the pages</h2>
+<p>After Back, the script continues from the earlier page again, so the lines between two pages can run more than once. That is fine for lines that only decide or look: an If that chooses whether a page is shown, a <a href="../actions/set-variable.html">Set Variable</a>, a check of the folder the user just typed.</p>
+<div class="callout trap"><strong>Keep lines that change the computer out of the wizard.</strong><p>A file installed between two pages would be installed again each time the user goes back and forth. Ask everything first, and do the installing after the wizard's End.</p></div>
+
+</section>
+<section id="layout">
+<h2>A window that stays still</h2>
+<p>Give every page the same width and height and put its buttons in the same place. The window then stays where it is while its contents change, which is what users expect from a wizard. The pages of the <b>Standard installer</b> template are a good pattern to copy.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/wizard-loop.html">Wizard Loop</a><a href="../actions/custom-dialog.html">Custom Dialog</a><a href="../controls/push-button.html">Push Button (control)</a><a href="../learn/custom-dialogs.html">Custom dialogs</a><a href="../learn/designer.html">The dialog designer</a><a href="../learn/first-installer.html">Your first installer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/dialog-conditions.html">&larr; Dialogs that follow the user</a><a class="next" href="../learn/progress.html">The progress bar &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

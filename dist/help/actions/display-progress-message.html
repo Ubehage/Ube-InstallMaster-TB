@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/display-progress-message.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Display Progress Message - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/display-progress-message.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Display Progress Message</p>
+<section id="overview">
+<h1>Display Progress Message</h1>
+<div class="metadata"><span class="badge group">User Interface</span></div>
+<p class="lede">Display Progress Message puts a line of status text in the progress window, such as "Installing My App...". The text stays until the next Display Progress Message. Use it to tell the user which part of a long installation is under way.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Display Progress Message &quot;<var>Text</var>&quot;</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The status text. Leave it empty to hide the progress window.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The window with the text appears at once, and the bar joins it while a file action works. A line with empty text at the end of the installing part takes the window away again before your closing dialog.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>Each part of the installation says what it is doing, and the window is hidden at the end.</p>
+<pre class="script"><code>Display Progress Message &quot;Installing %APPTITLE%...&quot;
+Install File(s) files\*.* to %MAINDIR%
+Display Progress Message &quot;Fetching the samples...&quot;
+Download File https://example.com/samples.zip to %MAINDIR%\samples.zip
+Display Progress Message &quot;&quot;</code></pre>
+<h3>Result</h3>
+<p>The user sees the first text with a bar that fills as the files are written, then the second with a bar for the download, and then the window disappears.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/set-progress-bar.html">Set Progress Bar</a><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/pause.html">Pause</a><a href="../learn/progress.html">The progress bar</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/display-text-file.html">&larr; Display Text File</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

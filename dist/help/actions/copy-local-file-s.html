@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/copy-local-file-s.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy Local File(s) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/copy-local-file-s.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Copy Local File(s)</p>
+<section id="overview">
+<h1>Copy Local File(s)</h1>
+<div class="metadata"><span class="badge group">Files</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Copy Local File(s) copies files that are already on the user's side: from the folder the installer was started in, from a network share, from an earlier installation. Nothing is packed into the installer.</p>
+<p>Use it for files that are too big to pack, such as videos or data sets shipped beside the installer, and to carry files over from an old version. Every option works as in <a href="../actions/install-file-s.html">Install File(s)</a>.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Copy Local File(s) <var>Source</var> to <var>Destination</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Source file or pattern<span class="required">required</span><span class="key">In the file: <code>Source</code></span></td><td class="value">A path</td><td>A full path on the user's computer, with script variables, such as <code>%INST%\data\*.*</code>. With <code>*</code> or <code>?</code> in the file name it is a pattern.</td></tr>
+<tr><td>Destination<span class="required">required</span><span class="key">In the file: <code>Destination</code></span></td><td class="value">A path</td><td>For one file: the full path of the new <em>file</em>. For a pattern: the <em>directory</em> that receives the files.</td></tr>
+<tr><td>Include subdirectories (patterns only)<span class="key">In the file: <code>Include Subdirectories</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>With a pattern, also takes the matching files in every folder below the pattern's folder, and rebuilds that tree below the destination.</td></tr>
+<tr><td>Replace an existing file<span class="key">In the file: <code>Replace</code></span></td><td class="value"><b>Always</b>, Never, If Existing Is Older, If Existing Is Newer, If Version Differs, If Existing Date Is Older, If Existing Date Is Newer, If Date Differs, If Existing Is Smaller Than, If Existing Is Larger Than, If Existing Size Equals</td><td>What to do when a file of that name is already there. The rules compare version numbers, dates or sizes: see <a href="../learn/replacing-files.html">Replacing files</a>. A file that is not there yet is always installed.</td></tr>
+<tr><td>Size in bytes (for the size rules)<span class="key">In the file: <code>Size</code></span></td><td class="value">Text</td><td>A number of bytes, needed only by the three size rules of Replace. It may hold a variable.</td></tr>
+<tr><td>Force the overwrite of a file that is in use<span class="key">In the file: <code>Force Locked Files</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>When the existing file is in use: rename it out of the way and write the new one at once. The running program keeps using the old file until it closes.</td></tr>
+<tr><td>Install at the next restart when a file is in use<span class="key">In the file: <code>Replace At Restart</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>When the existing file is in use: write the new file beside it and let Windows swap them at the next start. On unless you turn it off. Windows takes that request only from an administrator.</td></tr>
+<tr><td>When uninstalling<span class="key">In the file: <code>On Uninstall</code></span></td><td class="value"><b>Remove</b>, Keep If Changed, Keep</td><td>What uninstall does with the file. <code>Remove</code> deletes it whatever has happened to it. <code>Keep If Changed</code> keeps it, and says so, when its size or date is no longer what was installed. <code>Keep</code> leaves it.</td></tr>
+<tr><td>Progress bar<span class="key">In the file: <code>Progress Bar</code></span></td><td class="value"><b>Default</b>, Off</td><td><code>Off</code> leaves this one line out of the progress bar. <code>Default</code> follows <a href="../actions/set-progress-bar.html">Set Progress Bar</a>.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p><code>%INST%</code> is the folder the installer was started from, which makes it the way to reach files shipped beside it. Windows does not start a program of 4 GB or more, so this is also how very large products are installed.</p>
+<p>A copied file keeps the date of its source.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A single source file that is not there stops the script. A pattern that matches nothing copies nothing and is not an error. A path that is not full stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>Each file written is recorded, and treated as <b>When uninstalling</b> says. The source files are never touched.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer was shipped with a <code>data</code> folder beside it. Include subdirectories is ticked.</p>
+<pre class="script"><code>Copy Local File(s) %INST%\data\*.* to %MAINDIR%\data</code></pre>
+<h3>Result</h3>
+<p>Everything below the <code>data</code> folder next to the installer is copied to the program's directory, with a progress bar.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/variables.html">Variables</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/install-file-s.html">&larr; Install File(s)</a><a class="next" href="../actions/create-directory.html">Create Directory &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

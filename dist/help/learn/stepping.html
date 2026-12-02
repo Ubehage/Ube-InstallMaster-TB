@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/stepping.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stepping and what Compile checks - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#stepping">Stepping</a><a href="#compile">Compile checks</a><a href="#not-checked">Only a run shows</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/stepping.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Testing / Stepping and what Compile checks</p>
+<section id="overview">
+<h1>Stepping and what Compile checks</h1>
+<p class="lede">When a script does not do what you meant, there are two helpers. Stepping lets you watch it line by line. Compile checks everything that can be checked before the script runs.</p>
+
+</section>
+<section id="stepping">
+<h2>Stepping through a run</h2>
+<p>Turn on <b>Pause</b> (<kbd>F9</kbd>) and start any of the three runs. The run stops before the first line.</p>
+<ul>
+<li>The line that is about to run is marked in the script.</li>
+<li>A <b>Variables</b> panel lists the script's variables with their values, newest first, followed by the ones every script starts with.</li>
+<li><kbd>F10</kbd> runs the marked line and stops at the next one.</li>
+<li><kbd>F5</kbd> carries on without stopping.</li>
+<li><kbd>Esc</kbd> ends the run, with exit code 1.</li>
+</ul>
+<p>Stepping through a <b>simulation</b> (<kbd>F9</kbd>, then <kbd>F6</kbd>) is the safe way to watch an installer work. Every line really runs, the panel shows what each one found, and nothing on your computer changes.</p>
+<p>What to look for: a variable that is empty when you expected a value (often a misspelled name), an If that takes the other branch, a path that is not what you thought.</p>
+<div class="callout"><strong>Included scripts</strong><p>The lines of an <a href="../learn/included-scripts.html">included script</a> run while the marker stays on the Include Script line. An error inside them is reported at that line, with the file and the line where it is written.</p></div>
+
+</section>
+<section id="compile">
+<h2>What Compile checks</h2>
+<p>Compile (<kbd>F7</kbd>) checks every line before it builds anything, and the test runs make the same checks before they start:</p>
+<ul>
+<li>required fields are filled in, and fixed choices hold one of their choices;</li>
+<li>variable names are names, not <code>%NAME%</code>;</li>
+<li>blocks match: every If has its End, no Else stands alone;</li>
+<li>labels exist and are not used twice;</li>
+<li>source files and pictures are there;</li>
+<li>a dialog has at least one button, and the parameters of a DLL call are well formed.</li>
+</ul>
+<p>An <b>error</b> stops the build. It appears in Messages with its line; select the message to go there. A <b>warning</b> does not stop the build. Warnings are given for lines that need <a href="../learn/administrator-rights.html">administrator rights</a> in an installer that does not ask for them.</p>
+
+</section>
+<section id="not-checked">
+<h2>What only a run can show</h2>
+<p>Compile cannot know what is only known when the script runs: whether a path with a variable in it will be a full path, whether the variables in an expression hold numbers, whether a file will be there on the user's computer. Those show up in a simulation, which is why <kbd>F6</kbd> is worth pressing before every build.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/testing.html">Testing a script</a><a href="../learn/results-and-errors.html">Results and errors</a><a href="../learn/studio-window.html">The Studio window</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/included-scripts.html">Included scripts</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/testing.html">&larr; Testing a script</a><a class="next" href="../learn/silent-installs.html">Silent installs and exit codes &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

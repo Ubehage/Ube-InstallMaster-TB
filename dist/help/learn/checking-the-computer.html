@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/checking-the-computer.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checking the computer - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#requirements">Requirements</a><a href="#whats-there">What is there</a><a href="#facts">Facts</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/checking-the-computer.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Variables / Checking the computer</p>
+<section id="overview">
+<h1>Checking the computer</h1>
+<p class="lede">A good installer looks before it leaps. These actions find out what the computer is like, so your script can refuse politely instead of failing half way.</p>
+
+</section>
+<section id="requirements">
+<h2>Is the computer good enough?</h2>
+<p><a href="../actions/check-configuration.html">Check Configuration</a> tests one requirement: a Windows version, Windows Server, an amount of memory, a screen size, or administrator rights. <a href="../actions/check-disk-space.html">Check Disk Space</a> tests whether a drive has room. Both can act on the answer themselves: open a block, show a message, or end the installation with a message.</p>
+<pre class="script"><code>Check Configuration: Windows Version At Least 10.0.19041 Is Not Met
+Check Disk Space: 250000 KB on %MAINDIR% (start block)
+   Display Message &quot;Not enough room on that drive&quot;
+   Exit Installation with code 3
+End</code></pre>
+<p>The first line is set to <code>Abort Installation</code>, so it needs no block: on an older Windows the user sees its message and the installer ends. Put checks like this at the top of the script, before anything is changed. The disk check belongs after the user has chosen where to install.</p>
+<p>Windows 11 is version <code>10.0.22000</code> and later.</p>
+
+</section>
+<section id="whats-there">
+<h2>What is already there?</h2>
+<div class="table"><table>
+<tbody>
+<tr><td><a href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists</a></td><td>Is this file or directory there? The quick test for an earlier installation or a prerequisite.</td></tr>
+<tr><td><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a></td><td>What did an earlier version, or another program, write to the registry?</td></tr>
+<tr><td><a href="../actions/check-in-use-file.html">Check In-use File</a></td><td>Is the program I am about to replace running?</td></tr>
+<tr><td><a href="../actions/check-service.html">Check Service</a></td><td>Does this service exist, and is it running?</td></tr>
+<tr><td><a href="../actions/find-file-in-path.html">Find File in Path</a></td><td>Is a tool such as <code>git.exe</code> on the PATH?</td></tr>
+<tr><td><a href="../actions/search-for-file.html">Search for File</a></td><td>Where is this file? Slow when it has to search whole drives, so name the directories when you can.</td></tr>
+</tbody></table></div>
+
+</section>
+<section id="facts">
+<h2>Facts into variables</h2>
+<p><a href="../actions/get-system-information.html">Get System Information</a> fetches one fact into a variable: the Windows version, the computer's or the user's name, the date, the memory; a file's version, size or date; a drive's type, label or free space. <a href="../actions/get-environment-variable.html">Get Environment Variable</a> reads the environment.</p>
+<pre class="script"><code>Get System Information: File Version %MAINDIR%\app.exe into INSTALLED
+If INSTALLED Not Equal &quot;&quot; then
+   Add Text to Install.log &quot;Updating from version %INSTALLED%&quot;
+End</code></pre>
+<p>A file that does not exist gives an empty value, not an error, so the same line also tells you whether the file is there.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/check-configuration.html">Check Configuration</a><a href="../actions/check-disk-space.html">Check Disk Space</a><a href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists</a><a href="../actions/get-system-information.html">Get System Information</a><a href="../learn/results-and-errors.html">Results and errors</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/expressions.html">&larr; Comparisons and expressions</a><a class="next" href="../learn/asking-the-user.html">Asking the user &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

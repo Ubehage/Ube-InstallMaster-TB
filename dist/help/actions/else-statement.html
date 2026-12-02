@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/else-statement.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Else Statement - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/else-statement.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / Else Statement</p>
+<section id="overview">
+<h1>Else Statement</h1>
+<div class="metadata"><span class="badge group">Flow</span><span class="badge block">Divides a block</span></div>
+<p class="lede">Else starts the part of an <a href="../actions/if-statement.html">If</a> block that runs when nothing above it did. It has no fields: it is simply the "otherwise".</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Else</p><p class="listing-note">The line always reads the same: it has no fields.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<p>This action has no fields. Double-clicking it inserts the line at once.</p>
+<p>A block has at most one Else, and it comes after every <a href="../actions/elseif-statement.html">ElseIf</a>. The four actions that can open a block themselves (<a href="../actions/display-message.html">Display Message</a> and the three Check actions) may be followed by an Else too.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A message box asks a question. The block runs for Yes, and the Else for No.</p>
+<pre class="script"><code>Display Message &quot;Keep your settings?&quot; (start block)
+<span class="rem">   Rem  Yes: leave the old file alone.</span>
+Else
+   Delete File(s) %APPDATA%\My App\settings.ini
+End</code></pre>
+<h3>Result</h3>
+<p>The settings file is deleted only when the user answers No.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/if-statement.html">If Statement</a><a href="../actions/elseif-statement.html">ElseIf Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../actions/display-message.html">Display Message</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/elseif-statement.html">&larr; ElseIf Statement</a><a class="next" href="../actions/end-statement.html">End Statement &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

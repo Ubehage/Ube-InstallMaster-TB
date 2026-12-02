@@ -8,12 +8,26 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 
 ## Status
 
-This is version 0.9.2: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. What separates it from a release:
+This is version 0.10.0: a beta, close to a release candidate. Everything a typical installer needs is in place: you write a script in Studio, test-run it, compile it, and get an installer with your own dialogs, an uninstaller, and your product's name, version and icon. A manual comes with it: press F1 in Studio. What separates it from a release:
 
 - It has not yet been tested on Windows 10.
 - The script format is settling, but may still change in small ways.
 
 ## Change log
+
+### 0.10.0 (2 December 2026)
+
+- Added a manual: a guide and a page for every action, in a `help` folder that works offline. F1 in Studio opens it at the action in hand.
+- Added Delete Directory.
+- Added internet actions: Check HTTP Connection, Post to HTTP Server, Download File.
+- Added Read/Write Binary File.
+- Added dialogs that change while they are open: controls can be shown, hidden or greyed out by what the user chooses, texts follow what is typed, and a control can start with the cursor.
+- Added registry data types Multi-String, QWORD and Binary.
+- Added deleting a key or a section with Edit INI File.
+- Added rules for replacing a file by its date. Installed files now keep their original date.
+- Added a window state and a hotkey to Create Shortcut.
+- Changed uninstall to take a directory out of the PATH again.
+- Fixed registry numbers above 2147483647.
 
 ### 0.9.2 (2 December 2026)
 
@@ -96,14 +110,17 @@ Setup defines a set of variables before the script starts, such as `%PROGRAM_FIL
 | --- | --- |
 | Flow | If, ElseIf, Else, End, While (on a comparison or an expression), Label, Jump To, Include Script (another script file in place of the line), Compiler Variable If, Else and End, Halt Compilation, Exit Installation, Pause, Remark |
 | Variables | Set Variable (with expressions such as `Len(NAME) + 1`), Get Environment Variable, Get Registry Key Value, Read INI Value, Get Temporary Filename, Parse String, Check If File/Dir Exists, Get System Information, Check Disk Space, Check Configuration, Check In-use File, Search for File, Find File in Path |
-| Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees, with rules for replacing an existing file (always, never, by version, by size) and for files that are in use; Create Directory, Delete File(s), Rename File/Directory, Edit INI File, Set File Attributes, Insert Line Into Text File, Read/Update Text File (a loop over the lines of a file) |
+| Files | Install File(s) and Copy Local File(s) for single files, patterns, and whole directory trees, with rules for replacing an existing file (always, never, by version, by date, by size) and for files that are in use; Create Directory, Delete File(s), Delete Directory, Rename File/Directory, Edit INI File, Set File Attributes, Insert Line Into Text File, Read/Update Text File (a loop over the lines of a file), Read/Write Binary File |
 | System | Edit Registry, Create Shortcut, Execute Program, Call DLL Function (with a parameter list, and results handed back in variables), Self-Register OCXs/DLLs, Register Font, Create Service, Start/Stop Service, Check Service, Add Directory to Path, Require Administrator |
+| Internet | Check HTTP Connection, Post to HTTP Server, Download File |
 | Uninstall | Open/Close Install.log, Add Text to Install.log, Register Uninstall |
 | User interface | Custom Dialog, Wizard Loop, Set Progress Bar, Display Message, Prompt for Text, Prompt for Filename, Browse for Directory, Display Text File, Display Progress Message |
 
 When an installer or uninstaller meets a file that is in use, it can install it at the next restart or force the overwrite. It sets the variable `%RESTART%`, which a script can also set itself, and asks the user at the end whether to restart now or later.
 
-[docs/script-format.md](docs/script-format.md) describes every action and its fields, and the `.uis` script file, which is plain text.
+A dialog you design can change while it is open: a control is shown, hidden or greyed out by what the user chooses, such as a Next button that waits for the licence to be accepted.
+
+The manual that comes with the programs explains all of this, with a page for every action: open `help\index.html`, or press F1 in Studio. [docs/script-format.md](docs/script-format.md) describes every action and its fields, and the `.uis` script file, which is plain text.
 
 ## Try it
 
@@ -138,7 +155,8 @@ Programs built with the twinBASIC Community Edition show a twinBASIC notice for 
 | `projects` | The settings, manifest and icon of each project. |
 | `samples` | An example installer script. |
 | `templates` | The scripts that New in Studio offers. |
-| `dist` | The released programs, with a copy of the templates. |
+| `manual` | The sources of the manual. The finished pages are in `dist/help`. |
+| `dist` | The released programs, with a copy of the templates and the manual. |
 
 [docs/design.md](docs/design.md) explains the design, and [workplan.md](workplan.md) lists what is done and what comes next.
 

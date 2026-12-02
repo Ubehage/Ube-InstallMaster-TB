@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/elseif-statement.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ElseIf Statement - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/elseif-statement.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Flow / ElseIf Statement</p>
+<section id="overview">
+<h1>ElseIf Statement</h1>
+<div class="metadata"><span class="badge group">Flow</span><span class="badge block">Divides a block</span></div>
+<p class="lede">ElseIf adds another test to an <a href="../actions/if-statement.html">If</a> block. It is looked at only when no earlier branch of the block ran. Use it when there are more than two cases: this edition, that edition, or anything else.</p>
+<p>A block may hold as many ElseIf lines as you need. Setup runs the first branch whose comparison holds and then continues after the End.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">ElseIf <var>Variable</var> <var>Comparison</var> &quot;<var>Value</var>&quot; then</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>The <em>name</em> of the variable on the left side, without percent signs: <code>MAINDIR</code>. Not used by <code>Expression True</code>.</td></tr>
+<tr><td>Comparison<span class="key">In the file: <code>Comparison</code></span></td><td class="value"><b>Equals</b>, Not Equal, Equals (Ignore Case), Not Equal (Ignore Case), Contains, Does Not Contain, Greater Than, Greater Than or Equal, Less Than, Less Than or Equal, Expression True</td><td>How the two sides are compared. <code>Equals</code> minds capitals; the two <code>(Ignore Case)</code> ones and <code>Contains</code> do not. The four ordering comparisons compare as numbers when both sides are numbers, and as text otherwise. <code>Expression True</code> ignores the variable and tests the expression in the value field.</td></tr>
+<tr><td>Value, or the expression<span class="key">In the file: <code>Value</code></span></td><td class="value">Text</td><td>The right side: text, which may hold <code>%VARIABLES%</code>. Leave it empty to test for "nothing". With <code>Expression True</code>, an <a href="../learn/expressions.html">expression</a> such as <code>Len(SERIAL) = 16</code>.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>An ElseIf belongs between the If and the <a href="../actions/else-statement.html">Else</a>, if there is one. Compile reports an ElseIf outside an If block.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer chooses a data folder by edition. <code>EDITION</code> was set earlier, by a dialog or on the command line.</p>
+<pre class="script"><code>If EDITION Equals &quot;Pro&quot; then
+   Set Variable DATADIR to %MAINDIR%\pro-data
+ElseIf EDITION Equals &quot;Lite&quot; then
+   Set Variable DATADIR to %MAINDIR%\lite-data
+Else
+   Set Variable DATADIR to %MAINDIR%\data
+End</code></pre>
+<h3>Result</h3>
+<p>With <code>EDITION</code> holding <code>Lite</code>, the first comparison fails, the ElseIf holds, and <code>DATADIR</code> becomes the lite folder. The Else branch is not looked at.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/if-statement.html">If Statement</a><a href="../actions/else-statement.html">Else Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../learn/expressions.html">Comparisons and expressions</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/if-statement.html">&larr; If Statement</a><a class="next" href="../actions/else-statement.html">Else Statement &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

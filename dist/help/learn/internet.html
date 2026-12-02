@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/internet.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The internet - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#answers">The answer</a><a href="#must-have">Must or nice to have</a><a href="#downloads">Downloads</a><a href="#testing">Test runs</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/internet.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Windows / The internet</p>
+<section id="overview">
+<h1>The internet</h1>
+<p class="lede">An installer can check whether a server is reachable, send it something, and download a file. All three actions report in the same way, so one pattern covers them.</p>
+<p><a href="../actions/check-http-connection.html">Check HTTP Connection</a> asks whether an address answers. <a href="../actions/post-to-http-server.html">Post to HTTP Server</a> sends text and can keep the reply. <a href="../actions/download-file.html">Download File</a> fetches a file. They speak HTTP and HTTPS through Windows itself, so the proxy Windows is set up to use is used, and redirections are followed.</p>
+
+</section>
+<section id="answers">
+<h2>The answer is a number</h2>
+<p>Each action can put the server's answer into a variable, as its number.</p>
+<div class="table"><table>
+<thead><tr><th>The variable holds</th><th>It means</th></tr></thead>
+<tbody>
+<tr><td><code>200</code></td><td>All went well.</td></tr>
+<tr><td>another number</td><td>The server answered and refused: <code>404</code> for an address it does not have, <code>403</code>, <code>500</code>.</td></tr>
+<tr><td><code>0</code></td><td>No answer at all: no connection, an unknown name, a certificate that is not valid, or the time ran out.</td></tr>
+</tbody></table></div>
+<pre class="script"><code>Download File https://example.com/runtime.exe to %TEMP%\runtime.exe answer into GOT
+If GOT Equals &quot;200&quot; then
+   Execute Program %TEMP%\runtime.exe /quiet
+Else
+   Display Message &quot;The runtime could not be downloaded&quot;
+End</code></pre>
+
+</section>
+<section id="must-have">
+<h2>Must have, or nice to have?</h2>
+<p>For Post and Download the variable is optional, and leaving it out means something. Without a variable, any answer but success stops the script, with a message that names the address and the reason. That is right when the installer cannot go on without the server.</p>
+<p>Give a variable, as in the example above, when the installer <em>can</em> carry on. Then nothing stops, and your script decides what a failure means.</p>
+
+</section>
+<section id="downloads">
+<h2>About downloads</h2>
+<ul>
+<li>A download is written beside its destination and put in place only when all of it has arrived. A download that fails leaves a file that was already there untouched.</li>
+<li>The progress bar follows the download when the server says how long the file is.</li>
+<li>The downloaded file is recorded in the install log like an installed file, so uninstall can remove it.</li>
+</ul>
+<div class="callout trap"><strong>A download is not checked against a hash.</strong><p>Download over HTTPS, from a server you control.</p></div>
+
+</section>
+<section id="testing">
+<h2>In a test run</h2>
+<p>Check HTTP Connection only asks, and runs in every kind of run. A simulation downloads into its sandbox; a walk-through downloads nothing. Nothing is ever posted in a test run, because what a post changes is on the server.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/check-http-connection.html">Check HTTP Connection</a><a href="../actions/post-to-http-server.html">Post to HTTP Server</a><a href="../actions/download-file.html">Download File</a><a href="../learn/results-and-errors.html">Results and errors</a><a href="../learn/running-programs.html">Running programs</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/services.html">&larr; Services, fonts and the PATH</a><a class="next" href="../learn/administrator-rights.html">Administrator rights &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

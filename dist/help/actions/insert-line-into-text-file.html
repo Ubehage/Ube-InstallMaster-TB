@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/insert-line-into-text-file.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insert Line Into Text File - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/insert-line-into-text-file.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Insert Line Into Text File</p>
+<section id="overview">
+<h1>Insert Line Into Text File</h1>
+<div class="metadata"><span class="badge group">Files</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Insert Line Into Text File puts one line into a text file, at a place you describe: before, after or in place of the first line that matches a search text, or at a line number, or at the end. Use it to add an entry to a configuration file that is not an INI file.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Insert Line &quot;<var>Text</var>&quot; into <var>File</var> <span class="optional">found into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Text file<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The text file, as a full path. A file that is not there is created.</td></tr>
+<tr><td>Line to insert<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The line to put in.</td></tr>
+<tr><td>Search for (empty for none)<span class="key">In the file: <code>Search Text</code></span></td><td class="value">Text</td><td>Text to look for. The first line that matches decides where the new line goes. Leave it empty to go by line number only.</td></tr>
+<tr><td>A line matches when<span class="key">In the file: <code>Match</code></span></td><td class="value">Line Begins With, <b>Line Contains</b>, Line Ends With</td><td>Whether the search text must be at the start of the line, anywhere in it, or at its end.</td></tr>
+<tr><td>Put the new line<span class="key">In the file: <code>Insert</code></span></td><td class="value">Before, <b>After</b>, Replace</td><td>Where the new line goes, relative to the line that matched. <code>Replace</code> puts it in that line's place.</td></tr>
+<tr><td>Else before line (0 for the end)<span class="key">In the file: <code>Line Number</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>Used when nothing matches, or there is no search text: the new line goes before this line, counted from 1. <code>0</code>, or a number past the end, means the end of the file.</td></tr>
+<tr><td>Ignore spaces at the ends of lines<span class="key">In the file: <code>Ignore White Space</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Leaves the spaces and tabs at both ends of each line, and of the search text, out of the comparison.</td></tr>
+<tr><td>Capitals must match<span class="key">In the file: <code>Case Sensitive</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Capitals must match. Without it they do not matter.</td></tr>
+<tr><td>Keep the old file as .bak<span class="key">In the file: <code>Make Backup</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Keeps the file as it was, under the same name with <code>.bak</code> added.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when a line matched and <code>No</code> when not.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The file keeps its encoding and its line ends. UTF-16 and UTF-8 are recognised by their byte order mark, UTF-8 without one by being valid UTF-8, and anything else is read and written in the computer's own code page. A new file is UTF-8 with Windows line ends.</p>
+<p>To change a line only when it is there, use the variable: it tells you whether anything matched. To comment a line out, use <code>Replace</code> with the commented line as the text.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A file that cannot be written, or a path that is not full, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>Not recorded. Uninstall does not take the line out again. If that matters, install the whole file from a copy of your own and let uninstall remove the file.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The line that sets the port in a configuration file is replaced, wherever it is. The search text is <code>port=</code>, matched at the beginning of a line, and Insert is set to Replace.</p>
+<pre class="script"><code>Insert Line &quot;port=%PORT%&quot; into %MAINDIR%\server.cfg found into HADPORT</code></pre>
+<h3>Result</h3>
+<p>The first line of <code>server.cfg</code> that begins with <code>port=</code> now reads <code>port=9000</code>, and <code>HADPORT</code> is <code>Yes</code>. In a file without such a line, the new line is added at the end and <code>HADPORT</code> is <code>No</code>.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/read-update-text-file.html">Read/Update Text File</a><a href="../actions/edit-ini-file.html">Edit INI File</a><a href="../learn/other-file-work.html">Directories, deleting and editing files</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/set-file-attributes.html">&larr; Set File Attributes</a><a class="next" href="../actions/read-update-text-file.html">Read/Update Text File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

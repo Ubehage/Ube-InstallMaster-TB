@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/replacing-files.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replacing files and files in use - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#replace">Already there</a><a href="#in-use">In use</a><a href="#avoid">Avoiding a restart</a><a href="#on-uninstall">On uninstall</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/replacing-files.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Files / Replacing files and files in use</p>
+<section id="overview">
+<h1>Replacing files and files in use</h1>
+<p class="lede">The second time your installer runs, every file is already there. These settings decide which ones are replaced, and what happens when Windows will not let go of one.</p>
+
+</section>
+<section id="replace">
+<h2>When a file is already there</h2>
+<p><b>Replace an existing file</b> is a field of <a href="../actions/install-file-s.html">Install File(s)</a> and <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a>. It is applied to each file on its own. A file that is not there yet is always installed.</p>
+<div class="table"><table>
+<thead><tr><th>Rule</th><th>The existing file is replaced</th></tr></thead>
+<tbody>
+<tr><td><code>Always</code></td><td>every time. This is the default, and right for your program's own files.</td></tr>
+<tr><td><code>Never</code></td><td>never. For a settings file the user may have changed.</td></tr>
+<tr><td><code>If Existing Is Older</code></td><td>when its version number is lower than the new file's. The usual rule for shared DLLs.</td></tr>
+<tr><td><code>If Existing Is Newer</code>, <code>If Version Differs</code></td><td>when its version number is higher; when it is lower or higher.</td></tr>
+<tr><td><code>If Existing Date Is Older</code></td><td>when it was last changed before the new file was.</td></tr>
+<tr><td><code>If Existing Date Is Newer</code>, <code>If Date Differs</code></td><td>when it was last changed after the new file was; at any other time.</td></tr>
+<tr><td><code>If Existing Is Smaller Than</code>, <code>If Existing Is Larger Than</code>, <code>If Existing Size Equals</code></td><td>when its size compares that way with the <b>Size</b> field, in bytes.</td></tr>
+</tbody></table></div>
+<ul>
+<li>The <b>version</b> is the file version stored in a program file, such as <code>2.1.0.37</code>. A file without one counts as <code>0.0.0.0</code>, so the version rules never replace one text file with another. Use a date rule for data files.</li>
+<li>The <b>date</b> is compared to the second. It is the files' own dates that are compared, not the moment of installation.</li>
+<li>The size rules need the <b>Size</b> field, which may hold a variable. Compile reports a size rule without one.</li>
+</ul>
+
+</section>
+<section id="in-use">
+<h2>When a file is in use</h2>
+<p>A file that a running program has open cannot be overwritten. Two fields say what happens then.</p>
+<ul>
+<li><b>Install at the next restart</b>, on by default. The new file is written beside the old one as <code>name.new-1</code>, and Windows swaps them when it next starts. Windows accepts that request only from an administrator; an installer without the rights moves the old file aside instead, as the next option does.</li>
+<li><b>Force the overwrite</b>, off by default. The file in use is renamed to <code>name.old-1</code>, which Windows allows for most running programs, and the new file is written at once. The running program keeps the old file until it closes. When both fields are on, this is tried first.</li>
+</ul>
+<p>Either way the variable <code>RESTART</code> becomes <code>1</code>, and the user is asked about <a href="../learn/restarts.html">restarting</a> when the script ends. With both fields off, a file in use makes the line fail and the script stop.</p>
+
+</section>
+<section id="avoid">
+<h2>Better: avoid the restart</h2>
+<p>You can find out beforehand. <a href="../actions/check-in-use-file.html">Check In-use File</a> tells you whether a file is in use, and the script can ask the user to close the program first:</p>
+<pre class="script"><code>Check In-use File %MAINDIR%\app.exe into STATE
+If STATE Equals &quot;In Use&quot; then
+   Display Message &quot;Please close My App, then click OK&quot;
+End
+Install File(s) files\*.* to %MAINDIR%</code></pre>
+<p>For a service, stop it before installing and start it afterwards: see <a href="../learn/services.html">Services</a>.</p>
+
+</section>
+<section id="on-uninstall">
+<h2>And when the program is uninstalled</h2>
+<p>Each file line also has <b>When uninstalling</b>: <code>Remove</code> (the default, whatever has happened to the file), <code>Keep If Changed</code> (kept, and reported, when its size or date differs from what was installed), or <code>Keep</code>. It matters only when an <a href="../learn/uninstall.html">install log</a> is open.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/uninstall.html">Uninstall</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/installing-files.html">&larr; Installing files</a><a class="next" href="../learn/other-file-work.html">Directories, deleting and editing files &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

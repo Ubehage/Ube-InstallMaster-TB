@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/download-file.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download File - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/download-file.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Internet / Download File</p>
+<section id="overview">
+<h1>Download File</h1>
+<div class="metadata"><span class="badge group">Internet</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Download File fetches a file from a web server and writes it where you say. Use it to keep the installer small: a runtime most users already have, or a large extra only some of them want, can be fetched when it is needed.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Download File <var>URL</var> to <var>Destination</var> <span class="optional">answer into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Web address (http:// or https://)<span class="required">required</span><span class="key">In the file: <code>URL</code></span></td><td class="value">Text</td><td>The address of the file. It begins with <code>http://</code> or <code>https://</code>.</td></tr>
+<tr><td>File to write<span class="required">required</span><span class="key">In the file: <code>Destination</code></span></td><td class="value">A path</td><td>The full path of the <em>file</em> to write, not a directory.</td></tr>
+<tr><td>Variable for the answer<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives the server's answer as a number: <code>200</code> when all is well, <code>0</code> when the server could not be reached. Without it, anything but success stops the script.</td></tr>
+<tr><td>When uninstalling<span class="key">In the file: <code>On Uninstall</code></span></td><td class="value"><b>Remove</b>, Keep If Changed, Keep</td><td>What uninstall does with the file: <code>Remove</code> it, <code>Keep If Changed</code>, or <code>Keep</code>. As for <a href="../actions/install-file-s.html">Install File(s)</a>.</td></tr>
+<tr><td>Progress bar<span class="key">In the file: <code>Progress Bar</code></span></td><td class="value"><b>Default</b>, Off</td><td><code>Off</code> leaves this line out of the progress bar. <code>Default</code> follows <a href="../actions/set-progress-bar.html">Set Progress Bar</a>.</td></tr>
+<tr><td>Seconds to wait for the server<span class="key">In the file: <code>Timeout</code></span></td><td class="value">Text. <b>30</b> to begin with.</td><td>How many seconds to wait for the server to answer. The download itself may take as long as it takes.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The file is written beside its destination first and put in place when all of it has arrived. A download that fails therefore leaves a file that was already there untouched.</p>
+<p>The progress bar follows the download when the server says how long the file is.</p>
+<div class="callout trap"><strong>The file is not checked against a hash.</strong><p>Download over HTTPS, from a server you control.</p></div>
+<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.</dd><dt>In a test run</dt><dd>Simulate downloads into the sandbox. Walk through downloads nothing.</dd><dt>On uninstall</dt><dd>The downloaded file is recorded like an installed file, and treated as <b>When uninstalling</b> says.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A runtime is fetched and installed, and the installer copes when the download fails.</p>
+<pre class="script"><code>Download File https://example.com/runtime.exe to %TEMP%\runtime.exe answer into GOT
+If GOT Equals &quot;200&quot; then
+   Execute Program %TEMP%\runtime.exe /quiet
+Else
+   Display Message &quot;The runtime could not be downloaded&quot;
+End</code></pre>
+<h3>Result</h3>
+<p>Online, the file arrives with a progress bar and is run. Offline, <code>GOT</code> is <code>0</code>; the user sees the message and the script goes on.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/check-http-connection.html">Check HTTP Connection</a><a href="../actions/execute-program.html">Execute Program</a><a href="../actions/get-temporary-filename.html">Get Temporary Filename</a><a href="../learn/internet.html">The internet</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/post-to-http-server.html">&larr; Post to HTTP Server</a><a class="next" href="../actions/open-close-install-log.html">Open/Close Install.log &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

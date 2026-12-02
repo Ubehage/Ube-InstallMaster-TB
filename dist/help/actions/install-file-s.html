@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/install-file-s.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install File(s) - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/install-file-s.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Files / Install File(s)</p>
+<section id="overview">
+<h1>Install File(s)</h1>
+<div class="metadata"><span class="badge group">Files</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Install File(s) puts your program's files on the user's computer. The files come from <em>your</em> machine: Compile packs them into the installer, and this line unpacks them where you say. Almost every installer has at least one of these lines, and often one is enough.</p>
+<p>A line installs either one file, which you can rename on the way, or everything that matches a pattern such as <code>files\*.*</code>, with or without the folders below it.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Install File(s) <var>Source</var> to <var>Destination</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Source file or pattern<span class="required">required</span><span class="key">In the file: <code>Source</code></span></td><td class="value">A file on your own machine</td><td>A file or a pattern on your own machine, relative to the script. With <code>*</code> or <code>?</code> in the file name it is a pattern. It may hold compiler variables but not script variables, because it is read when you compile.</td></tr>
+<tr><td>Destination<span class="required">required</span><span class="key">In the file: <code>Destination</code></span></td><td class="value">A path</td><td>For one file: the full path of the installed <em>file</em>, such as <code>%MAINDIR%\app.exe</code>. For a pattern: the <em>directory</em> that receives the files.</td></tr>
+<tr><td>Include subdirectories (patterns only)<span class="key">In the file: <code>Include Subdirectories</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>With a pattern, also takes the matching files in every folder below the pattern's folder, and rebuilds that tree below the destination.</td></tr>
+<tr><td>Replace an existing file<span class="key">In the file: <code>Replace</code></span></td><td class="value"><b>Always</b>, Never, If Existing Is Older, If Existing Is Newer, If Version Differs, If Existing Date Is Older, If Existing Date Is Newer, If Date Differs, If Existing Is Smaller Than, If Existing Is Larger Than, If Existing Size Equals</td><td>What to do when a file of that name is already there. The rules compare version numbers, dates or sizes: see <a href="../learn/replacing-files.html">Replacing files</a>. A file that is not there yet is always installed.</td></tr>
+<tr><td>Size in bytes (for the size rules)<span class="key">In the file: <code>Size</code></span></td><td class="value">Text</td><td>A number of bytes, needed only by the three size rules of Replace. It may hold a variable.</td></tr>
+<tr><td>Force the overwrite of a file that is in use<span class="key">In the file: <code>Force Locked Files</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>When the existing file is in use: rename it out of the way and write the new one at once. The running program keeps using the old file until it closes.</td></tr>
+<tr><td>Install at the next restart when a file is in use<span class="key">In the file: <code>Replace At Restart</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>When the existing file is in use: write the new file beside it and let Windows swap them at the next start. On unless you turn it off. Windows takes that request only from an administrator.</td></tr>
+<tr><td>When uninstalling<span class="key">In the file: <code>On Uninstall</code></span></td><td class="value"><b>Remove</b>, Keep If Changed, Keep</td><td>What uninstall does with the file. <code>Remove</code> deletes it whatever has happened to it. <code>Keep If Changed</code> keeps it, and says so, when its size or date is no longer what was installed. <code>Keep</code> leaves it.</td></tr>
+<tr><td>Progress bar<span class="key">In the file: <code>Progress Bar</code></span></td><td class="value"><b>Default</b>, Off</td><td><code>Off</code> leaves this one line out of the progress bar. <code>Default</code> follows <a href="../actions/set-progress-bar.html">Set Progress Bar</a>.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<div class="callout trap"><strong>One file needs a file name as its destination.</strong><p><code>app.exe</code> to <code>%MAINDIR%</code> installs a file <em>named</em> like the directory. Either name the file (<code>%MAINDIR%\app.exe</code>) or use a pattern (<code>*.exe</code>), which takes a directory.</p></div>
+<p>Directories are created as needed. A file keeps the date it had on your machine. One line can install thousands of files, and a file named by several lines is packed only once.</p>
+<p>When a file in use is replaced, the variable <code>RESTART</code> becomes <code>1</code> and the user is asked about restarting when the script ends. See <a href="../learn/restarts.html">Restarts</a>.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Compile reports a source file that does not exist and a pattern that matches nothing. On the user's computer, a destination that is not a full path stops the script, and so does a file in use when both in-use options are off.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>Each file written is recorded, and treated as <b>When uninstalling</b> says. Directories created for the files are removed when they are empty.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The first line installs one file under a new name. The second installs a whole folder with everything below it; Include subdirectories is ticked.</p>
+<pre class="script"><code>Install File(s) build\app-release.exe to %MAINDIR%\My App.exe
+Install File(s) files\*.* to %MAINDIR%</code></pre>
+<h3>Result</h3>
+<p>The user's directory holds <code>My App.exe</code> and a copy of everything in your <code>files</code> folder, with the same subfolders. While the second line works, the progress bar moves with the bytes written.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../actions/open-close-install-log.html">Open/Close Install.log</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/find-file-in-path.html">&larr; Find File in Path</a><a class="next" href="../actions/copy-local-file-s.html">Copy Local File(s) &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/check-if-file-dir-exists.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check If File/Dir Exists - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/check-if-file-dir-exists.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Check If File/Dir Exists</p>
+<section id="overview">
+<h1>Check If File/Dir Exists</h1>
+<div class="metadata"><span class="badge group">Variables</span><span class="badge block">Can open a block</span></div>
+<p class="lede">Check If File/Dir Exists tests whether a file or a directory is there, or is not there, and then acts on the answer. Use it to find an earlier installation, to make sure a prerequisite is present, or to avoid overwriting something.</p>
+<p>The line can do the acting itself: open a block like an <a href="../actions/if-statement.html">If</a>, show a message, or stop the installation with a message. That saves you a variable and an If for the commonest cases.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Check If <var>Test</var>: <var>Path</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result. <code>(start block)</code> is added when the line opens a block.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Path<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>The file or directory to look for, as a full path.</td></tr>
+<tr><td>Test<span class="key">In the file: <code>Test</code></span></td><td class="value"><b>File Exists</b>, File Does Not Exist, Directory Exists, Directory Does Not Exist</td><td>What you are asking. Choose a "does not exist" test when the missing file is the case you want to act on.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when the test holds and <code>No</code> when it does not, for use later in the script.</td></tr>
+<tr><td>When the test holds<span class="key">In the file: <code>Action</code></span></td><td class="value"><b>Start Block</b>, Display Message, Abort Installation</td><td>What happens when the test holds. <code>Start Block</code> makes the line open a block that runs then, closed by an End. <code>Display Message</code> shows the message and goes on. <code>Abort Installation</code> shows the message, if there is one, and ends the installer with exit code 1.</td></tr>
+<tr><td>Message title<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The title of the message, for Display Message and Abort Installation.</td></tr>
+<tr><td>Message text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The message itself, for Display Message and Abort Installation. Several lines are allowed.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>When the test does not hold, nothing happens and the script goes on at the next line, or after the block.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works in every kind of run. In a simulation it also finds the files and directories the script itself has installed into the sandbox.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>If the program is already installed, the user is asked before it is replaced.</p>
+<pre class="script"><code>Check If File Exists: %MAINDIR%\app.exe (start block)
+   Display Message &quot;An earlier version was found. Replace it?&quot; (start block)
+      Set Variable REPLACING to Yes
+   Else
+      Exit Installation with code 2
+   End
+End</code></pre>
+<h3>Result</h3>
+<p>On a clean computer the whole block is skipped. Where <code>app.exe</code> exists, the question is shown; Yes sets <code>REPLACING</code>, and No ends the installer with exit code 2.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../actions/search-for-file.html">Search for File</a><a href="../actions/if-statement.html">If Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../learn/checking-the-computer.html">Checking the computer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/parse-string.html">&larr; Parse String</a><a class="next" href="../actions/get-system-information.html">Get System Information &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

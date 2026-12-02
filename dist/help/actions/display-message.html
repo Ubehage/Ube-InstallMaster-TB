@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/display-message.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Display Message - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/display-message.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Display Message</p>
+<section id="overview">
+<h1>Display Message</h1>
+<div class="metadata"><span class="badge group">User Interface</span><span class="badge block">Can open a block</span></div>
+<p class="lede">Display Message shows a message box: a title, a text, an icon, and one to three buttons. Use it to tell the user something, or to ask a question that Yes or No can answer.</p>
+<p>The button the user chooses can go into a variable, and the line can open a block that runs for Yes or OK. For most questions that block is all you need: no variable, no If.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Display Message &quot;<var>Title</var>&quot; <span class="optional">answer into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result. <code>(start block)</code> is added when the line opens a block.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Title<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The title of the message box. It is also what the script listing shows for the line.</td></tr>
+<tr><td>Message<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The message. Several lines are allowed, and variables are filled in.</td></tr>
+<tr><td>Icon<span class="key">In the file: <code>Icon</code></span></td><td class="value">None, <b>Information</b>, Warning, Question, Error</td><td>The picture beside the text: none, information, warning, question or error.</td></tr>
+<tr><td>Buttons<span class="key">In the file: <code>Buttons</code></span></td><td class="value"><b>OK</b>, Yes/No, OK/Cancel, Yes/No/Cancel</td><td>Which buttons the box has.</td></tr>
+<tr><td>Variable for the answer<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives the button chosen: <code>OK</code>, <code>Yes</code>, <code>No</code> or <code>Cancel</code>.</td></tr>
+<tr><td>Start a block that runs for Yes or OK<span class="key">In the file: <code>Start Block</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>The line opens a block, closed by an End, that runs when the user chooses Yes or OK. An Else inside it runs for the other buttons.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>In a silent installation no box is shown and the answer is the first button: OK, or Yes. Make sure that is the answer you want an unattended installation to give.</p>
+<p>For a question with more than three answers, or one with a box to tick, build a <a href="../actions/custom-dialog.html">Custom Dialog</a>.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run. Showing a message changes nothing on the computer.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The user is asked before an existing file is replaced. Buttons is set to Yes/No, the icon to Question, and Start a block is ticked.</p>
+<pre class="script"><code>Display Message &quot;Replace the existing copy?&quot; (start block)
+   Delete File(s) %MAINDIR%\app.exe
+Else
+   Exit Installation with code 2
+End</code></pre>
+<h3>Result</h3>
+<p>Yes deletes the file and the script goes on after the End. No ends the installer with exit code 2. A silent installation answers Yes.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/custom-dialog.html">Custom Dialog</a><a href="../actions/prompt-for-text.html">Prompt for Text</a><a href="../actions/else-statement.html">Else Statement</a><a href="../actions/end-statement.html">End Statement</a><a href="../learn/asking-the-user.html">Asking the user</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/register-uninstall.html">&larr; Register Uninstall</a><a class="next" href="../actions/wizard-loop.html">Wizard Loop &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

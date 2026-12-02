@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/create-service.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create Service - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/create-service.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / System / Create Service</p>
+<section id="overview">
+<h1>Create Service</h1>
+<div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Create Service sets up a Windows service: a program that Windows runs in the background, usually from startup and without anyone logged in. If a service of that name exists already, the line gives it the settings you name here instead, which is what an update needs.</p>
+<p>It does not start the service. Follow it with <a href="../actions/start-stop-service.html">Start/Stop Service</a>.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Create Service <var>Name</var>: <var>Program</var> <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Service name<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The service's internal name, the one <code>sc</code> and <a href="../actions/start-stop-service.html">Start/Stop Service</a> use. Short, without spaces.</td></tr>
+<tr><td>Name shown in Windows<span class="key">In the file: <code>Display Name</code></span></td><td class="value">Text</td><td>The name shown in the Services window.</td></tr>
+<tr><td>Description<span class="key">In the file: <code>Description</code></span></td><td class="value">Text</td><td>The description shown there.</td></tr>
+<tr><td>Program, with its arguments<span class="required">required</span><span class="key">In the file: <code>Program</code></span></td><td class="value">A path</td><td>The service's program with its arguments. Put quotes around a path with spaces: <code>"%MAINDIR%\service.exe" --run</code>.</td></tr>
+<tr><td>Starts<span class="key">In the file: <code>Start</code></span></td><td class="value"><b>Automatic</b>, Manual, Disabled</td><td><code>Automatic</code> starts with Windows, <code>Manual</code> when something asks for it, and <code>Disabled</code> not at all.</td></tr>
+<tr><td>Account (empty: the system)<span class="key">In the file: <code>Account</code></span></td><td class="value">Text</td><td>The account the service runs under. Leave it empty for the system account.</td></tr>
+<tr><td>Password of the account<span class="key">In the file: <code>Password</code></span></td><td class="value">Text</td><td>The password of that account. Not needed for the system account.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Created</code>, or <code>Updated</code> when a service of that name was already there.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Services need administrator rights: build the installer with the administrator switch on.</p>
+<p>To update a service that is running: stop it, install the files, create it again to refresh its settings, and start it. See <a href="../learn/services.html">Services, fonts and the PATH</a>.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A service that cannot be created, for example without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate and Walk through both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>A service this line <em>created</em> is recorded; uninstall stops it and removes it. A service that was only updated is left as it is.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The files of a background service are installed, and the service is created and started.</p>
+<pre class="script"><code>Install File(s) service\*.* to %MAINDIR%
+Create Service MyService: &quot;%MAINDIR%\service.exe&quot; --run
+Start Service MyService</code></pre>
+<h3>Result</h3>
+<p>The Services window lists the service, set to start automatically, and it is running when the installer ends.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/start-stop-service.html">Start/Stop Service</a><a href="../actions/check-service.html">Check Service</a><a href="../learn/services.html">Services, fonts and the PATH</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/register-font.html">&larr; Register Font</a><a class="next" href="../actions/start-stop-service.html">Start/Stop Service &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

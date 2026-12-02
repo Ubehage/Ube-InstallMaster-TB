@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/search-for-file.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search for File - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/search-for-file.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Search for File</p>
+<section id="overview">
+<h1>Search for File</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Search for File looks through directories, and everything below them, for a file, and stores the first one it finds. Use it when a program you depend on could be installed anywhere, and nothing in the registry says where.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Search for File <var>Name</var> into <var>Variable</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Variable<span class="required">required</span><span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Receives the full path of the file that was found.</td></tr>
+<tr><td>File name (* and ? allowed)<span class="required">required</span><span class="key">In the file: <code>Name</code></span></td><td class="value">Text</td><td>The file name to look for. <code>*</code> and <code>?</code> are allowed.</td></tr>
+<tr><td>Search in (separate with ;)<span class="key">In the file: <code>Search In</code></span></td><td class="value">Text</td><td>The directories to search, with <code>;</code> between them. Empty searches every hard drive, which can take minutes: name the directories whenever you can.</td></tr>
+<tr><td>Levels deep (0 for all)<span class="key">In the file: <code>Depth</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>How many levels of subdirectories to go down into. <code>0</code> means all of them.</td></tr>
+<tr><td>Value when nothing is found<span class="key">In the file: <code>Default</code></span></td><td class="value">Text</td><td>The value the variable gets when nothing is found.</td></tr>
+<tr><td>Store only the directory<span class="key">In the file: <code>Directory Only</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Stores the directory the file is in, without the file name.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>Links to other directories are not followed, so the search cannot run in circles.</p>
+<p>When you expect the file to be on the PATH, <a href="../actions/find-file-in-path.html">Find File in Path</a> is much quicker.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works in every kind of run, and always looks at the real disk: a simulation's sandbox is not searched.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer looks for Java below the two Program Files folders, three levels deep.</p>
+<pre class="script"><code>Search for File java.exe into JAVA
+If JAVA Equals &quot;&quot; then
+   Display Message &quot;Java was not found&quot;
+End</code></pre>
+<h3>Result</h3>
+<p><code>JAVA</code> holds the full path of the first <code>java.exe</code> found, such as <code>C:\Program Files\Java\jdk-21\bin\java.exe</code>, or stays empty, in which case the user sees the message.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/find-file-in-path.html">Find File in Path</a><a href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists</a><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/check-in-use-file.html">&larr; Check In-use File</a><a class="next" href="../actions/find-file-in-path.html">Find File in Path &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/post-to-http-server.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post to HTTP Server - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/post-to-http-server.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Internet / Post to HTTP Server</p>
+<section id="overview">
+<h1>Post to HTTP Server</h1>
+<div class="metadata"><span class="badge group">Internet</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Post to HTTP Server sends text to a web server and can keep what the server sends back. Use it to register an installation, to ask a licence server whether a key is good, or to call a small web API.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Post to HTTP Server <var>URL</var> <span class="optional">answer into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Web address (http:// or https://)<span class="required">required</span><span class="key">In the file: <code>URL</code></span></td><td class="value">Text</td><td>The address to send to. It begins with <code>http://</code> or <code>https://</code>.</td></tr>
+<tr><td>Text to send<span class="key">In the file: <code>Data</code></span></td><td class="value">Text, several lines</td><td>The text to send; several lines are allowed. For the default kind of text, write it as a form: <code>name=%USER%&amp;key=%KEY%</code>.</td></tr>
+<tr><td>Kind of text<span class="key">In the file: <code>Content Type</code></span></td><td class="value">Text. <b>application/x-www-form-urlencoded</b> to begin with.</td><td>What kind of text the data is, such as <code>application/json</code>. The default is the one web forms use.</td></tr>
+<tr><td>Variable for the answer<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives the server's answer as a number: <code>200</code> when all is well, <code>0</code> when the server could not be reached. Without it, anything but success stops the script.</td></tr>
+<tr><td>Variable for the text sent back<span class="key">In the file: <code>Response Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives the text the server sent back, up to 1 MB.</td></tr>
+<tr><td>Seconds to wait<span class="key">In the file: <code>Timeout</code></span></td><td class="value">Text. <b>30</b> to begin with.</td><td>How many seconds to wait for the server.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The data is sent as UTF-8, and the reply is read as UTF-8. Values with spaces or special characters are sent as they are: if the server expects them encoded, encode them yourself.</p>
+<p>Leaving out the variable is a decision. It says "this installer cannot go on without the server". Give a variable when it can, and test it.</p>
+<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.</dd><dt>In a test run</dt><dd>Simulate and Walk through send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.</dd><dt>On uninstall</dt><dd>Nothing is recorded: what was sent stays sent.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer checks a licence key with the vendor's server and reads the reply.</p>
+<pre class="script"><code>Post to HTTP Server https://example.com/licence/check answer into SENT
+If SENT Not Equal &quot;200&quot; then
+   Display Message &quot;The licence server could not be reached&quot;
+   Exit Installation with code 6
+End</code></pre>
+<h3>Result</h3>
+<p>The data field, <code>key=%KEY%</code>, is sent with the user's key filled in. On success the server's reply is in the response variable for the next lines to test. Without a connection <code>SENT</code> is <code>0</code>, the user is told, and the installer ends with exit code 6.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/check-http-connection.html">Check HTTP Connection</a><a href="../actions/download-file.html">Download File</a><a href="../learn/internet.html">The internet</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/check-http-connection.html">&larr; Check HTTP Connection</a><a class="next" href="../actions/download-file.html">Download File &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/register-uninstall.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register Uninstall - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/register-uninstall.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Uninstall / Register Uninstall</p>
+<section id="overview">
+<h1>Register Uninstall</h1>
+<div class="metadata"><span class="badge group">Uninstall</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Register Uninstall is what makes your program removable from Windows. It writes the uninstaller to the user's computer and lists the program under Installed apps, with its name, publisher and version.</p>
+<p>Put it after the files have been installed. It needs an open install log, because uninstall works from the log.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Register Uninstall &quot;<var>Title</var>&quot;</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Name shown in Windows<span class="required">required</span><span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The name Windows shows in the list of installed apps.</td></tr>
+<tr><td>Registry name (unique, no backslash)<span class="required">required</span><span class="key">In the file: <code>Registry Name</code></span></td><td class="value">Text</td><td>The name of the entry in Windows' own records. Make it unique, without backslashes, and keep it the same from version to version, or every version gets an entry of its own.</td></tr>
+<tr><td>Uninstaller file<span class="required">required</span><span class="key">In the file: <code>Uninstaller</code></span></td><td class="value">A path</td><td>The full path of the uninstaller to write. Usually <code>%MAINDIR%\Uninstall.exe</code>.</td></tr>
+<tr><td>Publisher<span class="key">In the file: <code>Publisher</code></span></td><td class="value">Text</td><td>Your name or your company's, shown beside the program.</td></tr>
+<tr><td>Version<span class="key">In the file: <code>Version</code></span></td><td class="value">Text</td><td>The version shown beside the program.</td></tr>
+<tr><td>Installed for<span class="key">In the file: <code>Scope</code></span></td><td class="value"><b>Current User</b>, All Users</td><td><code>All Users</code> lists the program for everyone and needs administrator rights. <code>Current User</code> lists it for this user only. Match it to where the files went.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The uninstaller is Setup itself without a script or files, so it is small. It carries the same icon and details as your installer. When the installer asked for administrator rights, the log says so and the uninstaller asks for them too.</p>
+<p>The user sees "Do you want to remove <em>name</em>?", then a report. See <a href="../learn/uninstall.html">Uninstall</a> for what is removed and what is left.</p>
+<dl class="facts"><dt>If it fails</dt><dd>Without an open install log the script stops and says so.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Walk through skips it.</dd><dt>On uninstall</dt><dd>The uninstaller and the entry in Windows are recorded like everything else, so uninstall removes itself last.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The usual ending of an installation: the log was opened earlier, and this line makes the result removable.</p>
+<pre class="script"><code>Install.log: Open Log %MAINDIR%\Install.log
+Install File(s) files\*.* to %MAINDIR%
+Register Uninstall &quot;My App&quot;</code></pre>
+<h3>Result</h3>
+<p>Installed apps in Windows Settings lists <code>My App</code>. Choosing Uninstall there starts <code>Uninstall.exe</code>, which removes the files, the entry and itself.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/open-close-install-log.html">Open/Close Install.log</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/first-installer.html">Your first installer</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/add-text-to-install-log.html">&larr; Add Text to Install.log</a><a class="next" href="../actions/display-message.html">Display Message &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

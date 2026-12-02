@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/testing.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing a script - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#walk-through">Walk through</a><a href="#simulate">Simulate</a><a href="#run">Run</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/testing.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Testing / Testing a script</p>
+<section id="overview">
+<h1>Testing a script</h1>
+<p class="lede">You can run a script from Studio in three ways. Two of them change nothing on your computer, so you can try an installer as often as you like while you write it.</p>
+<div class="table"><table>
+<thead><tr><th>Command</th><th>Key</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td><b>Walk through</b></td><td><kbd>F8</kbd></td><td>Every action that changes the computer is skipped. Messages, dialogs, variables and branching work as usual.</td></tr>
+<tr><td><b>Simulate</b></td><td><kbd>F6</kbd></td><td>Every action is carried out, with every change sent to a sandbox that is deleted when the run ends.</td></tr>
+<tr><td><b>Run</b></td><td><kbd>F5</kbd></td><td>Every action is carried out for real, on this computer.</td></tr>
+</tbody></table></div>
+<p>The engine is the one Setup uses, so the script behaves as it will in the installer. Each line that a test run simulates or skips is listed in <b>Messages</b>.</p>
+
+</section>
+<section id="walk-through">
+<h2>Walk through: check the flow</h2>
+<p>Use it to click through your wizard, try each branch and read your messages. It needs none of the files the script installs, so it works on a script whose <code>files</code> folder does not exist yet. Actions that only read (does this file exist, what is in the registry) still read the real computer.</p>
+
+</section>
+<section id="simulate">
+<h2>Simulate: watch it work</h2>
+<p>Files and directories go to a private directory under <code>%TEMP%</code>, and registry values to a private key. Later lines see those changes laid over the real computer: a file the script installed is found by a later <a href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists</a>, and a value it wrote can be read back. You get the real timing and the real progress bar.</p>
+<p>A simulation has three limits. Know them before you trust it.</p>
+<ul>
+<li><b>It cannot hide something real.</b> A real file that the script deletes or renames stays where it is, so a later line still finds it.</li>
+<li><b>It leaves out what no sandbox can hold.</b> <a href="../actions/execute-program.html">Execute Program</a>, <a href="../actions/call-dll-function.html">Call DLL Function</a>, the service actions, registering libraries and fonts, and <a href="../actions/post-to-http-server.html">Post to HTTP Server</a> are listed as not simulated, and their result variables are not set. A script that branches on such a result takes the branch for an empty variable.</li>
+<li><b><a href="../actions/search-for-file.html">Search for File</a></b> looks at the real disk only.</li>
+</ul>
+
+</section>
+<section id="run">
+<h2>Run: the real thing, with a caveat</h2>
+<p>A real run from Studio installs for real, but with <em>Studio's</em> rights and with your files read from disk. The installer has its own rights and its own copy of the files. Studio asks before a real run of a script that needs <a href="../learn/administrator-rights.html">administrator rights</a> it does not have.</p>
+<p>So the last test is always the compiled installer itself: see <a href="../learn/before-you-ship.html">Before you ship</a>.</p>
+<div class="callout"><strong>Want to see each line as it runs?</strong><p>Turn on Pause (<kbd>F9</kbd>) before any of the three, and <a href="../learn/stepping.html">step through the script</a>.</p></div>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/stepping.html">Stepping and what Compile checks</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/before-you-ship.html">Before you ship</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/studio-window.html">The Studio window</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/restarts.html">&larr; Restarts</a><a class="next" href="../learn/stepping.html">Stepping and what Compile checks &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

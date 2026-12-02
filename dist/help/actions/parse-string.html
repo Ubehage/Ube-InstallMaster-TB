@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/parse-string.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parse String - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/parse-string.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Variables / Parse String</p>
+<section id="overview">
+<h1>Parse String</h1>
+<div class="metadata"><span class="badge group">Variables</span></div>
+<p class="lede">Parse String splits a text in two at a pattern you give. The part before the pattern goes into one variable and the part after it into another; the pattern itself is dropped. It is how a script takes a path apart, or separates a name from a value.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Parse String &quot;<var>Source</var>&quot; into <var>Variable1</var> and <var>Variable2</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Text to parse<span class="key">In the file: <code>Source</code></span></td><td class="value">Text</td><td>The text to split. Usually a variable's value, written <code>%NAME%</code>.</td></tr>
+<tr><td>Pattern<span class="required">required</span><span class="key">In the file: <code>Pattern</code></span></td><td class="value">Text</td><td>The text to split at, such as <code>\</code>, <code>=</code> or <code>, </code>. Capitals do not matter.</td></tr>
+<tr><td>Variable for the first part<span class="key">In the file: <code>Variable1</code></span></td><td class="value">The name of a variable</td><td>Receives the part before the pattern. May be left empty when you only need the second part.</td></tr>
+<tr><td>Variable for the second part<span class="key">In the file: <code>Variable2</code></span></td><td class="value">The name of a variable</td><td>Receives the part after the pattern. May be left empty when you only need the first part.</td></tr>
+<tr><td>Split at<span class="key">In the file: <code>Split At</code></span></td><td class="value"><b>First</b>, Last</td><td>Whether to split at the first or the last place the pattern occurs. <code>Last</code> with <code>\</code> separates a file name from its path.</td></tr>
+<tr><td>Trim spaces<span class="key">In the file: <code>Trim</code></span></td><td class="value">A box to tick. <b>Not ticked</b> to begin with.</td><td>Takes the spaces off both ends of the two parts.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>When the pattern is not found, the first variable receives the whole text and the second is empty.</p>
+<p>For anything more involved, the <a href="../learn/expressions.html">expression functions</a> <code>Before</code>, <code>After</code>, <code>Mid</code> and <code>Instr</code> do the same kind of work inside a <a href="../actions/set-variable.html">Set Variable</a>.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Walk through.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A full path is separated into its folder and its file name, with the pattern <code>\</code> and Split at set to Last.</p>
+<pre class="script"><code>Parse String &quot;%FULLPATH%&quot; into FOLDER and FILENAME</code></pre>
+<h3>Result</h3>
+<p>With <code>FULLPATH</code> holding <code>C:\Data\Reports\june.txt</code>, <code>FOLDER</code> becomes <code>C:\Data\Reports</code> and <code>FILENAME</code> becomes <code>june.txt</code>.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/set-variable.html">Set Variable</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../actions/prompt-for-filename.html">Prompt for Filename</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/get-temporary-filename.html">&larr; Get Temporary Filename</a><a class="next" href="../actions/check-if-file-dir-exists.html">Check If File/Dir Exists &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>
