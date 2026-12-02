@@ -1,0 +1,76 @@
+<h1>Variables and expressions</h1>
+<p class="intro">A script keeps everything it knows in variables. All of them are text; a number is text that happens to be digits.</p>
+
+<h2 id="two-ways">Written two ways, never mixed</h2>
+<ul>
+<li><b>Naming a variable.</b> A field that says which variable to set, test or fill holds the bare name: <code>MAINDIR</code>. Letters, digits and underscores.</li>
+<li><b>Using its value.</b> In any text field of any action, <code>%MAINDIR%</code> is replaced by the value when the line runs.</li>
+</ul>
+<p>The dialog and Compile both refuse <code>%MAINDIR%</code> where a name belongs. The rule removes a whole class of mistakes: there is never a question of whether a field wants the name or the value.</p>
+<ul>
+<li>Names are not case-sensitive, and Studio writes them in capitals, in every place they occur, including scripts you open. They stand out from the text around them that way.</li>
+<li><code>%NAME%</code> for a variable that has not been set is left as written. This is what makes an unset path fail safely, and it lets <code>%USERPROFILE%</code> through to Windows in an expandable registry string.</li>
+<li><code>%%</code> gives one percent sign.</li>
+<li>Three things are not text fields and take no script variables: a fixed choice, the source of <b>Install File(s)</b>, and a dialog's picture. The last two are read when the installer is built, before any script variable exists. They do take <a href="settings.html#compiler-variables">compiler variables</a>.</li>
+</ul>
+
+<h2 id="standard">The variables Setup gives you</h2>
+<div class="table"><table>
+<thead><tr><th>Variable</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td><code>WIN</code>, <code>SYS</code>, <code>SYS32</code></td><td>The Windows directory and its system directory.</td></tr>
+<tr><td><code>TEMP</code></td><td>The user's temporary directory.</td></tr>
+<tr><td><code>PROGRAM_FILES</code>, <code>COMMON</code></td><td>Program Files and its Common Files directory.</td></tr>
+<tr><td><code>APPDATA</code>, <code>LOCALAPPDATA</code></td><td>The user's roaming and local application data.</td></tr>
+<tr><td><code>DESKTOP</code>, <code>STARTMENU</code>, <code>PROGRAMS</code></td><td>The user's Desktop, Start menu, and Start menu Programs folder.</td></tr>
+<tr><td><code>COMMON_DESKTOP</code>, <code>COMMON_STARTMENU</code>, <code>COMMON_PROGRAMS</code></td><td>The same three for all users. Writing there needs administrator rights.</td></tr>
+<tr><td><code>INST</code></td><td>The directory the installer was started from.</td></tr>
+<tr><td><code>CMDLINE</code></td><td>The installer's command line.</td></tr>
+<tr><td><code>CRLF</code></td><td>A line break.</td></tr>
+<tr><td><code>RESTART</code></td><td><code>0</code>. See <a href="uninstall.html#restarts">Restarts</a>.</td></tr>
+</tbody></table></div>
+<p>Paths have no trailing backslash, so <code>%MAINDIR%\app.exe</code> is always right.</p>
+<div class="trap"><b>An elevated installer runs as the administrator.</b> When a standard user installs and an administrator's password is typed at the consent prompt, <code>%APPDATA%</code>, <code>%DESKTOP%</code> and the current-user registry are the administrator's, not the user's. An installer that asks for administrator rights should install for all users: Program Files, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</div>
+
+<h3 id="command-line">From the command line</h3>
+<p>Each argument written <code>NAME=value</code> sets a variable before the first line runs:</p>
+<pre>MyApp-Setup.exe /S MAINDIR="D:\Apps\My App" MODE=server</pre>
+<p>A Set Variable in the script would replace it, so give a default only when the variable is still empty:</p>
+<pre class="script">If MAINDIR Equals "" then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End</pre>
+<p>This, with <code>/S</code>, is all an unattended installation needs. The variables reach the script through the consent prompt as well.</p>
+
+<h2 id="set-variable">Changing a variable</h2>
+<p><a href="actions.html#set-variable">Set Variable</a> does more than assign. Its operations cover what scripts need most without an expression: add or subtract (by <code>Value</code>, or by 1 when that is empty), upper and lower case, the directory part of a path, and appending to what is there. <a href="actions.html#parse-string">Parse String</a> splits a text in two at the first or last occurrence of a pattern, which is how a path is separated from a file name, or a key from a value.</p>
+
+<h2 id="comparisons">Comparisons</h2>
+<p><b>If</b>, <b>ElseIf</b> and <b>While</b> compare a variable with a value:</p>
+<p><code>Equals</code>, <code>Not Equal</code>, <code>Equals (Ignore Case)</code>, <code>Not Equal (Ignore Case)</code>, <code>Contains</code>, <code>Does Not Contain</code>, <code>Greater Than</code>, <code>Greater Than or Equal</code>, <code>Less Than</code>, <code>Less Than or Equal</code>.</p>
+<ul>
+<li>The four ordering comparisons compare as numbers when both sides are numbers, and as text otherwise. So <code>10</code> is greater than <code>9</code>, and <code>10.0.22000</code> is not compared the way a version should be: use <a href="actions.html#check-configuration">Check Configuration</a> for Windows versions.</li>
+<li><code>Equals</code> minds capitals; <code>Contains</code> does not.</li>
+<li>The left side is a variable <em>name</em>. The right side is text and may hold <code>%VARIABLES%</code>.</li>
+</ul>
+<p>The eleventh comparison, <code>Expression True</code>, ignores the variable and tests an expression.</p>
+
+<h2 id="expressions">Expressions</h2>
+<p>An expression is used in three places: an If, ElseIf or While with <code>Expression True</code>; Set Variable with the operation <code>Evaluate Expression</code>; and the <code>Show When</code> and <code>Enable When</code> of a dialog's controls.</p>
+<pre>COUNT + 1
+"Version " &amp; MAJOR &amp; "." &amp; MINOR
+Len(NAME) &gt; 8 And TYPE = "A"
+UCase(Left(MAINDIR, 1)) = "C"
+Not (ACCEPT = "Yes")</pre>
+<div class="table"><table>
+<tbody>
+<tr><td><b>Values</b></td><td>Numbers, text in double quotes (<code>""</code> for a quote inside it), and variables. A variable that was never set is empty.</td></tr>
+<tr><td><b>Arithmetic</b></td><td><code>+ - * /</code> and a leading <code>-</code>. Both sides must be numbers. The decimal separator is a full stop, on every machine.</td></tr>
+<tr><td><b>Joining</b></td><td><code>&amp;</code></td></tr>
+<tr><td><b>Comparing</b></td><td><code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>, giving <code>1</code> or <code>0</code>. As numbers when both sides are numbers, otherwise as text without regard to capitals.</td></tr>
+<tr><td><b>Logic</b></td><td><code>Not</code>, <code>And</code>, <code>Or</code>, binding in that order. Empty and zero are false.</td></tr>
+<tr><td><b>Order</b></td><td><code>* /</code>, then <code>+ -</code>, then <code>&amp;</code>, then comparisons, then logic. Brackets group.</td></tr>
+<tr><td><b>Functions</b></td><td><code>Len(t)</code>, <code>Left(t, n)</code>, <code>Right(t, n)</code>, <code>Mid(t, start)</code>, <code>Mid(t, start, n)</code>, <code>Instr(t, find)</code>, <code>Before(t, find)</code>, <code>After(t, find)</code>, <code>Replace(t, find, with)</code>, <code>UCase(t)</code>, <code>LCase(t)</code>, <code>Trim(t)</code>, <code>LTrim(t)</code>, <code>RTrim(t)</code>. Positions count from 1; searching ignores capitals.</td></tr>
+</tbody></table></div>
+<p>In an expression a variable is written by its name, as in any language: <code>MAINDIR</code>. <code>%MAINDIR%</code> works too and means the same. Either way the evaluator reads the variable itself; the value is not pasted into the expression first. A value such as <code>C:\Program Files (x86)</code> or <code>He said "no"</code> therefore cannot break the expression or be mistaken for part of it.</p>
+<p>An expression that cannot be evaluated stops the script with a message that says what is wrong and at which position.</p>
+<div class="note"><code>Before</code> and <code>After</code> give the text on either side of the first occurrence: <code>Before("setup.exe", ".")</code> is <code>setup</code>. <code>Replace(LIST, CRLF, ", ")</code> turns the lines of a multi-line value into one line.</div>

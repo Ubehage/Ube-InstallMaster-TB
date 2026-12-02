@@ -1,0 +1,112 @@
+<h1>Dialogs and wizards</h1>
+<p class="intro">Setup has no screens of its own. A window the user sees is a line of your script, and you decide what is in it, down to the buttons.</p>
+
+<h2 id="ready-made">The ready-made ones</h2>
+<p>For a single question, these need no designing:</p>
+<div class="table"><table>
+<tbody>
+<tr><td><a href="actions.html#display-message">Display Message</a></td><td>A message box with OK, Yes/No, OK/Cancel or Yes/No/Cancel. The button goes into a variable and can open a block.</td></tr>
+<tr><td><a href="actions.html#prompt-for-text">Prompt for Text</a></td><td>One line of text.</td></tr>
+<tr><td><a href="actions.html#browse-for-directory">Browse for Directory</a>, <a href="actions.html#prompt-for-filename">Prompt for Filename</a></td><td>The Windows folder and file choosers.</td></tr>
+<tr><td><a href="actions.html#display-text-file">Display Text File</a></td><td>A text file from the user's machine in a window that scrolls, such as a ReadMe just installed.</td></tr>
+<tr><td><a href="actions.html#display-progress-message">Display Progress Message</a></td><td>A line of status text in the progress window.</td></tr>
+</tbody></table></div>
+<p>Cancel in a prompt or a chooser ends the installation. When that is not what you want, build the question as a Custom Dialog with a Cancel button of your own.</p>
+
+<h2 id="custom-dialog">Custom Dialog</h2>
+<p>A <a href="actions.html#custom-dialog">Custom Dialog</a> is one script line that holds a whole window: a title, a size, an optional picture, and its controls. Every control has <code>Left</code>, <code>Top</code>, <code>Width</code> and <code>Height</code> in pixels at 100% display scaling; Setup scales them to the user's setting.</p>
+<div class="table"><table>
+<thead><tr><th>Control</th><th>Properties</th><th>Stores</th></tr></thead>
+<tbody>
+<tr><td>Label</td><td><code>Text</code>, several lines allowed</td><td>Nothing.</td></tr>
+<tr><td>Text Box</td><td><code>Variable</code>, <code>Default</code>, <code>Password</code> (hide what is typed), <code>Required</code> (may not be left empty)</td><td>What was typed.</td></tr>
+<tr><td>Long Text</td><td><code>Text</code>. Read-only, scrolls. For a licence or release notes.</td><td>Nothing.</td></tr>
+<tr><td>Check Box</td><td><code>Text</code>, <code>Variable</code>, <code>Default</code></td><td><code>Yes</code> or <code>No</code>.</td></tr>
+<tr><td>Radio Button</td><td><code>Text</code>, <code>Variable</code>, <code>Value</code>, <code>Default</code> (the one selected at first)</td><td>The <code>Value</code> of the selected button.</td></tr>
+<tr><td>Drop-down List</td><td><code>Variable</code>, <code>Options</code> (one per line), <code>Default</code></td><td>The chosen option.</td></tr>
+<tr><td>Push Button</td><td><code>Text</code>, <code>Variable</code>, <code>Value</code>, <code>Wizard Role</code>, <code>Default Button</code> (pressed by Enter)</td><td>Its <code>Value</code>, or its caption when that is empty.</td></tr>
+<tr><td>Browse Button</td><td><code>Text</code>, <code>Kind</code> (Folder or File), <code>Target Variable</code></td><td>Nothing itself.</td></tr>
+<tr><td>Group Box</td><td><code>Text</code></td><td>Nothing.</td></tr>
+</tbody></table></div>
+<ul>
+<li>An input starts with its variable's value when the variable has been set, and otherwise with its default. That is what lets Back show what the user entered, and lets a command-line variable pre-fill a dialog.</li>
+<li>Radio Buttons that share a variable are one choice. Those inside the same Group Box, or outside every Group Box, form one group on screen: keep the two in step.</li>
+<li>A <b>Browse Button</b> does not close the window. It opens the chooser and puts the choice in the Text Box whose variable is its <code>Target Variable</code>.</li>
+<li>Any text may use <code>%VARIABLES%</code>.</li>
+</ul>
+
+<h3 id="buttons">Buttons</h3>
+<p>A dialog has only the buttons you give it. Every Push Button does the same two things: it stores its value in its variable, and it closes the window. The lines after the dialog test the variable to see which button it was. Several buttons may share a variable.</p>
+<p>Before a button closes the window, what the user entered is stored in the inputs' variables, and a <code>Required</code> box that is empty is asked for. The <code>Wizard Role</code> of a button changes that:</p>
+<div class="table"><table>
+<thead><tr><th>Wizard Role</th><th>The button</th></tr></thead>
+<tbody>
+<tr><td><code>None</code></td><td>accepts the dialog: inputs are checked and stored. In a wizard, the script goes on after the page.</td></tr>
+<tr><td><code>Back</code></td><td>stores nothing but its own value, and returns to the previous page of a wizard. Greyed out on the first page and outside a wizard.</td></tr>
+<tr><td><code>Cancel</code></td><td>stores nothing but its own value. <kbd>Esc</kbd> presses it, and the window's close box counts as it. In a wizard it asks whether to cancel the installation.</td></tr>
+</tbody></table></div>
+<p>Compile refuses a dialog without a Push Button, which could only be closed by its close box.</p>
+
+<h2 id="conditions">Controls that follow the user</h2>
+<p>A dialog has no script of its own. What changes while it is open is said by three properties, which the window keeps up to date by itself.</p>
+<div class="table"><table>
+<thead><tr><th>Property</th><th>On</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>Show When</code></td><td>every control</td><td>An <a href="variables.html#expressions">expression</a>. The control is shown while it is true.</td></tr>
+<tr><td><code>Enable When</code></td><td>every control but a Group Box</td><td>An expression. The control is greyed out while it is false.</td></tr>
+<tr><td><code>Initial Focus</code></td><td>the controls a user can work</td><td>The control has the cursor when the dialog opens. Without one, the first control in the order has it.</td></tr>
+</tbody></table></div>
+<p>The expressions, and every <code>%NAME%</code> in a Label or a caption, see the variables <em>as the dialog has them at the moment</em>: the script's variables, with what each input of this dialog holds laid over them. They are worked out again whenever the user changes an input.</p>
+<pre>Check Box    Variable ACCEPT      "I accept the terms"
+Push Button  "Next"               Enable When:  ACCEPT = "Yes"
+
+Radio Button Variable TYPE        Value Custom
+Text Box     Variable CUSTOMDIR   Show When:    TYPE = "Custom"
+
+Label        "Install to %MAINDIR%"            follows the Text Box as it is typed in</pre>
+<ul>
+<li>Nothing is stored until a button is pressed. Until then only this dialog's conditions and texts look ahead; the script's variables are as they were.</li>
+<li>A control that is hidden when the dialog is accepted stores nothing. A <code>Required</code> box that is hidden or greyed out is not asked for. A greyed-out input stores what it shows.</li>
+<li>A condition that cannot be worked out when the dialog opens stops the script and says what is wrong with it.</li>
+</ul>
+<div class="trap"><b>A silent installation accepts every dialog.</b> With <code>/S</code> no dialog is shown: each input keeps its starting value and the default button is pressed, even one that <code>Enable When</code> has greyed out. A licence page does not stop a silent installation. If it must, test the variable afterwards and exit.</div>
+
+<h2 id="the-designer">The designer</h2>
+<p>Editing a Custom Dialog line opens the designer. The surface in the middle shows the dialog at its real size; Preview shows it running, through the same code Setup uses.</p>
+<ul>
+<li>Click a control to select it. Drag it to move it, or one of its eight handles to resize it. Dragging snaps to a 4-pixel grid.</li>
+<li>The arrow keys move the selected control by one pixel, <kbd>Shift</kbd> with an arrow key resizes it by one, and <kbd>Delete</kbd> removes it.</li>
+<li>Click the empty part of the dialog to select the dialog itself; its properties include the picture, and its bottom right handle resizes it.</li>
+<li><b>Earlier</b> and <b>Later</b> change a control's place in the order, which is the order <kbd>Tab</kbd> follows.</li>
+<li>Every property can also be typed in the panel on the right, position and size included.</li>
+</ul>
+<p>The designer has no undo of its own: Cancel discards everything done since it opened, and OK is one step for Studio's undo.</p>
+
+<h3 id="pictures">A picture</h3>
+<p>A dialog shows at most one picture: a BMP, GIF, JPEG or PNG file beside your script, packed into the installer when you compile. <b>Picture layout</b> says where it goes: <code>Header Banner</code> across the top, <code>Left Side</code> down the left edge, or <code>Custom</code> at a position and size you give. In the first two it keeps its proportions and is scaled to the window. The picture lies under the controls and does not move them; the designer shows it where Setup will.</p>
+
+<h2 id="wizards">Wizards</h2>
+<pre class="script">Wizard Loop
+   Custom Dialog "Welcome"
+   Custom Dialog "Destination"
+   If SHOWTYPE Equals "Yes" then
+      Custom Dialog "Installation type"
+   End
+   Custom Dialog "Ready to install"
+End</pre>
+<p><a href="actions.html#wizard-loop">Wizard Loop</a> opens one window and its End closes it. Each Custom Dialog inside is a page of that window. Anything else may stand between the pages, and runs on the way: an If that skips a page, a check that sends the user back with a message.</p>
+<ul>
+<li>A button without a wizard role goes on with the script after the page.</li>
+<li><b>Back</b> returns to the page shown before this one, whatever lies between the two, and the script continues from that page again. Lines between the pages therefore run again; keep lines that change the computer out of the wizard.</li>
+<li><b>Cancel</b> asks, and on Yes ends the script with the exit code set on the Wizard Loop.</li>
+<li>Going on from the last page leaves the loop. So does a jump out of it.</li>
+</ul>
+<p>Give every page the same size and put its buttons in the same place, and the window stays still while its contents change.</p>
+
+<h2 id="progress">The progress bar</h2>
+<p>A progress window with a bar appears by itself while Install File(s), Copy Local File(s) and Download File work. It follows the bytes written, so it moves during one large file and through thousands of small ones alike, and shows the latest <a href="actions.html#display-progress-message">Display Progress Message</a> text.</p>
+<ul>
+<li><a href="actions.html#set-progress-bar">Set Progress Bar</a> switches it off or on for the lines that follow.</li>
+<li>Each of the three file actions has <b>Progress bar</b> to leave that one line out.</li>
+<li>The bar covers the files of the line being carried out, not the whole script. One line with a pattern gives one smooth bar; twenty lines give twenty.</li>
+</ul>

@@ -1,0 +1,86 @@
+<h1>Registry, shortcuts and the system</h1>
+<p class="intro">What an installer does besides copying files, and the one question behind most of it: does this line need administrator rights?</p>
+
+<h2 id="administrator-rights">Administrator rights</h2>
+<p>A program cannot gain administrator rights while it runs. So the question is settled when you compile, and the installer asks once, through the Windows consent prompt, before its first line.</p>
+<p>The switch is <b>Ask for administrator rights when the installer starts</b> in <a href="settings.html">Settings</a>, and it is on unless you turn it off.</p>
+<ul>
+<li><b>On:</b> the installer is marked as needing the rights, Windows asks before it starts, and a user who declines never sees it. Install for all users: <code>%PROGRAM_FILES%</code>, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</li>
+<li><b>Off:</b> the installer starts without a prompt and can do what the user can do: write to <code>%LOCALAPPDATA%</code>, <code>%APPDATA%</code>, <code>%PROGRAMS%</code>, <code>HKEY_CURRENT_USER</code>.</li>
+</ul>
+<p>With the switch off, Compile warns about each line that will not work, and builds the installer anyway. It finds a line that:</p>
+<ul>
+<li>writes below Program Files, Common Files, the Windows directories, or a <code>COMMON_</code> folder, with any action that writes, deletes or renames;</li>
+<li>edits <code>HKEY_LOCAL_MACHINE</code> or <code>HKEY_CLASSES_ROOT</code>;</li>
+<li>registers something for all users: Register Uninstall, Add Directory to Path, Register Font;</li>
+<li>registers a library or touches a service.</li>
+</ul>
+<p>Variables are followed: after <code>Set Variable MAINDIR to %PROGRAM_FILES%\My App</code>, a line that writes to <code>%MAINDIR%</code> counts, and so does a Browse for Directory whose default is such a place. What Compile cannot foresee is a directory the user chooses when the default was harmless. <a href="actions.html#require-administrator">Require Administrator</a> is for that case: it stops the script with a message when the rights are missing.</p>
+<div class="note">A script run from Studio has Studio's rights, not the installer's. Studio asks before a real run of a script with lines that need rights it does not have. Simulate and Walk through need none.</div>
+
+<h2 id="registry">The registry</h2>
+<p><a href="actions.html#edit-registry">Edit Registry</a> does one thing per line: set a value, create a key, delete a value, delete a key with everything below it. <a href="actions.html#get-registry-key-value">Get Registry Key Value</a> reads a value of any of the types below, as the same text.</p>
+<div class="table"><table>
+<thead><tr><th>Data type</th><th>Data</th></tr></thead>
+<tbody>
+<tr><td><code>String</code></td><td>The text.</td></tr>
+<tr><td><code>Expandable String</code></td><td>Text in which Windows fills in <code>%NAME%</code> parts later. Write them <code>%%NAME%%</code>, since one percent sign each side names a script variable.</td></tr>
+<tr><td><code>Multi-String</code></td><td>One string per line: <code>first%CRLF%second</code>.</td></tr>
+<tr><td><code>DWORD</code>, <code>QWORD</code></td><td>A whole number, 32 or 64 bits, without a sign: a DWORD goes up to 4294967295.</td></tr>
+<tr><td><code>Binary</code></td><td>Hex, two digits a byte: <code>01 00 FF</code>. Spaces and commas are optional.</td></tr>
+</tbody></table></div>
+<ul>
+<li>An empty <b>Value name</b> is the key's default value.</li>
+<li>Data that does not fit its type stops the script before anything is written.</li>
+<li>Deleting a value or key that is not there is not an error.</li>
+<li>With an install log open, a value that is set and a key that is created are recorded. Uninstall deletes the value, and the key when nothing is left below it.</li>
+</ul>
+<div class="trap"><b>Setup is a 64-bit program.</b> It sees the 64-bit registry and the real <code>System32</code>. To write where a 32-bit program looks, name the key yourself: <code>Software\WOW6432Node\...</code>.</div>
+
+<h2 id="shortcuts">Shortcuts</h2>
+<p><a href="actions.html#create-shortcut">Create Shortcut</a> writes a <code>.lnk</code> file, and where you put it decides what it is: <code>%PROGRAMS%\My App\My App.lnk</code> is a Start menu entry for this user, <code>%COMMON_PROGRAMS%</code> for all users, <code>%DESKTOP%</code> or <code>%COMMON_DESKTOP%</code> a desktop icon. The Start menu folder is created with it and removed by uninstall with it. A hotkey works for a shortcut on the Desktop or in the Start menu.</p>
+
+<h2 id="programs">Running programs and calling DLLs</h2>
+<p><a href="actions.html#execute-program">Execute Program</a> starts a program or opens a document with whatever opens it. With <b>Wait</b>, the script goes on when the program has ended, and its exit code can go into a variable. Without it, the script goes on at once.</p>
+<ul>
+<li>The program gets the installer's rights. A program started by an elevated installer is elevated: do not use that to launch the installed application at the end, or it will run as administrator.</li>
+<li>What the program does is not recorded for uninstall.</li>
+<li>A test run does not start it.</li>
+</ul>
+<p><a href="actions.html#call-dll-function">Call DLL Function</a> calls an exported function of a 64-bit DLL, with a parameter list you build in its own editor. It is the way to anything Windows can do that no action covers. A parameter list that does not match the function can end the installer without a message, as it would in any program, so test such a line in a compiled installer on a machine you can afford to break.</p>
+<p><a href="actions.html#self-register-ocxs-dlls">Self-Register OCXs/DLLs</a> has Windows' own <code>regsvr32</code> register a file, 32-bit or 64-bit, without its message boxes.</p>
+
+<h2 id="services">Services, fonts, the PATH</h2>
+<ul>
+<li><a href="actions.html#create-service">Create Service</a> creates a service or gives an existing one of that name new settings. <a href="actions.html#start-stop-service">Start/Stop Service</a> waits for the service to get there. <a href="actions.html#check-service">Check Service</a> needs no rights. Uninstall stops and removes a service the installer created, and leaves one it only updated.</li>
+<li><a href="actions.html#register-font">Register Font</a> makes a font file usable at once and after a restart. The file must be on the machine first: install it, then register it.</li>
+<li><a href="actions.html#add-directory-to-path">Add Directory to Path</a> adds a directory to the PATH of the user or of all users unless it is there already. Programs started afterwards see it. Uninstall takes it out again when this action added it.</li>
+</ul>
+<p>To update a running service: stop it, install the files, start it.</p>
+<pre class="script">Stop Service MyService
+Install File(s) service\*.* to %MAINDIR%
+Create Service MyService: "%MAINDIR%\service.exe"
+Start Service MyService</pre>
+
+<h2 id="internet">The internet</h2>
+<p><a href="actions.html#check-http-connection">Check HTTP Connection</a>, <a href="actions.html#post-to-http-server">Post to HTTP Server</a> and <a href="actions.html#download-file">Download File</a> speak HTTP and HTTPS through Windows itself, so the proxy Windows uses is used and redirections are followed. All three report the same way: the variable receives the server's answer as its number.</p>
+<div class="table"><table>
+<tbody>
+<tr><td><code>200</code></td><td>All went well.</td></tr>
+<tr><td>another number</td><td>The server answered and refused: <code>404</code> for an address it does not have, <code>403</code>, <code>500</code>.</td></tr>
+<tr><td><code>0</code></td><td>No answer at all: no connection, an unknown name, a certificate that is not valid, or the time ran out.</td></tr>
+</tbody></table></div>
+<p>For Post and Download the variable is optional, and leaving it out means something: any answer but success then stops the script, with a message naming the address and the reason. Give a variable when the installer can carry on without the internet.</p>
+<pre class="script">Download File https://example.com/runtime.exe to %TEMP%\runtime.exe answer into GOT
+If GOT Equals "200" then
+   Execute Program %TEMP%\runtime.exe /quiet
+Else
+   Display Message "The runtime could not be downloaded"
+End</pre>
+<ul>
+<li>A download is written beside its destination and put in place when all of it has arrived. A download that fails leaves a file that was there untouched.</li>
+<li>There is no check of a downloaded file against a hash. Download over HTTPS from a server you control.</li>
+</ul>
+
+<h2 id="asking-about-the-machine">Asking about the machine</h2>
+<p><a href="actions.html#check-configuration">Check Configuration</a> tests a requirement (a Windows version, Windows Server, memory, screen size, administrator rights) and can show a message, abort, or open a block. <a href="actions.html#get-system-information">Get System Information</a> fetches one fact into a variable. <a href="actions.html#get-environment-variable">Get Environment Variable</a> reads the environment. Windows 11 is version <code>10.0.22000</code> and later.</p>

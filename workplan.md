@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Next task: `H-01`**, the manual. The G tasks, which closed the gaps found on 2026-12-02 by comparing the catalog with the Wise inventory, are done. A test on Windows 10 and the checks listed as not verified in the handoff log also remain.
+**Next: a release, then `W-10`.** The gaps against Wise (G-01 to G-09) are closed and the manual (H-01) is written; both are committed locally and wait for the owner's word to go out as a version, with the README brought up to date. A test on Windows 10 and the checks listed as not verified in the handoff log remain.
 
 | Task | Status |
 | --- | --- |
@@ -38,7 +38,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | G-07 · Read/Write Binary File | Done |
 | G-08 · Changing a dialog while it is open | Done |
 | G-09 · Internet actions: check a connection, post, download | Done |
-| H-01 · The manual: HTML help shipped with the program | Open |
+| H-01 · The manual: HTML help shipped with the program | Done; F1 not yet seen on screen |
 | W-10 · Test on Windows 10 | Open; the owner's |
 
 ## How to build and test
@@ -451,4 +451,17 @@ My own choices, open to change: Multi-String data is one string per line; Read/W
 
 The README is not updated yet: its list of actions and its change log entry go with the next version, as the release rule says.
 
-Next: H-01, the manual.
+**2026-12-02 · The manual (H-01).** The owner's words: "The help must be very helpful and informative, yet at the same time acknowledge that users are not noobs", shipped as HTML with the program, and, while it was being written: "The website-manual must be viewable offline, with no dependencies that are not in every modern browser."
+
+- *Sources* are in `manual\`: nine chapters as plain HTML (`index`, `basics`, `variables`, `files`, `system`, `dialogs`, `uninstall`, `testing`, `settings`), `actions.txt` with what the manual says about each action, `contents.txt` with the pages in order, and `style.css`.
+- *`tools\make-help.ps1`* builds the pages. The page of all actions is generated: names, descriptions, fields, choices and defaults come from the new `UbeRunner catalog`, and `actions.txt` adds the prose, the notes on single fields and the examples. The build fails when an action has no section, when a section or a field note names something the catalog does not have, when the dialogs chapter leaves out a control or one of its properties, when a link leads nowhere, and when a page contains a script or refers to anything outside its own folder. That last check is the owner's offline rule: the pages are HTML and one stylesheet, with no scripts, no web fonts and no pictures.
+- *Shipping.* `tools\build.ps1` builds the manual into `help` beside the built Studio, `tools\release.ps1` copies it to `dist\help`, and `tools\publish.ps1` puts it in the program zip and counts `manual\` as source.
+- *Studio* (`HelpPages`): a Help button at the end of the toolbar; F1 in the main window opens the action selected in the list of actions, or that of the selected script line; F1 in an action's dialog opens that action; F1 in the designer opens the chapter on dialogs. Windows drops the place within a page when it hands a file to the browser, so a page that is to open at a heading is reached through a small forwarding page written to `%TEMP%`.
+
+Verified: the manual builds, 10 pages and 65 actions, with no mismatch against the catalog and no dead link; three pages were rendered by Chrome without a window and the pictures looked at, wide and narrow. All three programs build with 0 errors.
+
+Not verified: the Help button and F1 in Studio on screen, including the forwarding page reaching the right heading in the owner's browser. That was left for the owner, because starting Studio from here had just taken keystrokes from the owner's own work. Also not verified: the manual in Firefox, in a light colour scheme, and printed.
+
+Corrected on the way: `docs\script-format.md` showed an `If LINE Begins With` that no comparison provides; and the catalog's description of Require Administrator still described the automatic decision that the Settings switch replaced.
+
+Next: the owner's word for a release (version, README change log and list of actions), then the test on Windows 10.

@@ -264,7 +264,7 @@ With `Update Lines`, whatever the variable holds when the block reaches its `End
 
 ```
 Update Lines of %MAINDIR%\settings.cfg into LINE loop
-   If LINE Begins With "port=" then
+   If Left(LINE, 5) = "port=" then
       Set Variable LINE to port=%PORT%
    End
 End

@@ -1,0 +1,77 @@
+<h1>How a script works</h1>
+<p class="intro">A script is a list of lines. Setup runs them from the top, one at a time, and stops at the end. That is the whole model; everything else is what the lines do.</p>
+
+<h2 id="the-window">The Studio window</h2>
+<ul>
+<li><b>Actions</b>, on the left, lists everything a line can be. Type in the box above the list to narrow it (<kbd>Ctrl+F</kbd> puts the cursor there; <kbd>Enter</kbd> inserts the first match).</li>
+<li><b>The script</b>, in the middle, shows each line as a sentence. Lines inside a block are indented.</li>
+<li><b>Messages</b>, at the bottom, lists what Compile and the test runs report. Selecting a message selects its line.</li>
+</ul>
+<p>Double-click an action to open its dialog; OK inserts the line <em>above</em> the selected one. Double-click a line, or press <kbd>Enter</kbd>, to edit it. The dialog is the same in both cases and is built from the action's definition, so every action is edited the same way. The one exception is Custom Dialog, which opens <a href="dialogs.html#the-designer">the designer</a>.</p>
+
+<div class="table"><table>
+<thead><tr><th>Key</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><kbd>Enter</kbd>, <kbd>Delete</kbd></td><td>Edit or delete the selected lines.</td></tr>
+<tr><td><kbd>Shift</kbd> with click or arrows</td><td>Select several lines.</td></tr>
+<tr><td><kbd>Ctrl+Up</kbd>, <kbd>Ctrl+Down</kbd></td><td>Move the selected lines.</td></tr>
+<tr><td><kbd>Ctrl+D</kbd></td><td>Duplicate them.</td></tr>
+<tr><td><kbd>Ctrl+X</kbd>, <kbd>Ctrl+C</kbd>, <kbd>Ctrl+V</kbd></td><td>Cut, copy and paste lines. They travel as script text, so they paste into a text editor, another Studio, or an e-mail.</td></tr>
+<tr><td><kbd>Ctrl+Z</kbd>, <kbd>Ctrl+Y</kbd></td><td>Undo and redo, 200 steps.</td></tr>
+<tr><td><kbd>F7</kbd></td><td>Compile: check the script and build the installer.</td></tr>
+<tr><td><kbd>F5</kbd>, <kbd>F6</kbd>, <kbd>F8</kbd></td><td>Run for real, Simulate, Walk through. See <a href="testing.html">Testing</a>.</td></tr>
+<tr><td><kbd>F9</kbd>, <kbd>F10</kbd>, <kbd>Esc</kbd></td><td>Pause at each line, run the next line, stop.</td></tr>
+<tr><td><kbd>F1</kbd></td><td>This manual, at the action of the selected line.</td></tr>
+</tbody></table></div>
+
+<h2 id="blocks">Blocks</h2>
+<p>Some lines open a block, and <b>End Statement</b> closes the innermost one. A block runs, or repeats, depending on the line that opened it.</p>
+<pre class="script">If MAINDIR Equals "" then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+ElseIf MAINDIR Contains "Temp" then
+   Display Message "Not there"
+   Exit Installation with code 1
+Else
+   Rem  The directory came from the command line.
+End</pre>
+<p>These open a block: <b>If Statement</b>, <b>While Statement</b> (which repeats), <b>Wizard Loop</b>, <b>Read/Update Text File</b> (once per line of a file), and <b>Compiler Variable If</b>. Four more can open one when you ask them to, and then behave exactly like an If on their own result: <b>Display Message</b> (the block runs for Yes or OK), <b>Check If File/Dir Exists</b>, <b>Check Disk Space</b>, and <b>Check Configuration</b>. That saves a variable and an If:</p>
+<pre class="script">Check If File Exists: %MAINDIR%\app.exe (start block)
+   Display Message "Replace the existing copy?" (start block)
+      Delete File(s) %MAINDIR%\app.exe
+   End
+End</pre>
+<p>Compile refuses a script whose blocks do not match, and names the line.</p>
+
+<h3>Labels and jumps</h3>
+<p><b>Label</b> marks a place and <b>Jump To</b> continues at the line after it, above or below. A jump may go into or out of any block, because blocks are found by their position in the script and not remembered as they are entered: jump into the middle of an If block and the rest of that branch runs, then the script carries on after its End. Jumping out of a While simply leaves the loop.</p>
+<p>Prefer blocks. A jump earns its place for "ask again" loops around a prompt and for one shared exit at the bottom of a script.</p>
+
+<h2 id="outcomes">Every outcome goes into a variable</h2>
+<p>An action that can end in more than one way has a field for a variable that receives the outcome: the button pressed on a message, <code>Yes</code> or <code>No</code> from a test, the exit code of a program, the answer of a web server. The field is usually optional. Where leaving it empty changes what the action does on failure, the action's entry says so: <b>Start/Stop Service</b>, <b>Self-Register OCXs/DLLs</b>, <b>Post to HTTP Server</b> and <b>Download File</b> stop the script on failure <em>unless</em> you give them a variable, on the reasoning that a script which does not look at the result cannot go on without it.</p>
+
+<h2 id="errors">When a line fails</h2>
+<p>A line that cannot do its work stops the script. Setup shows a message with the reason and the script line, and ends with exit code 1. There is no "on error resume": test for the condition first (does the file exist, is the service there) or use the action's result variable where it has one.</p>
+<div class="trap"><b>A path that is not full stops the script.</b> Every file action insists on a complete path. That is deliberate: a line such as <code>Delete File(s) %MAINDIR%\*.*</code> with <code>MAINDIR</code> never set would otherwise act on whatever directory the installer was started from. An unset variable is left as written, the path is then not a full one, and the line is refused.</div>
+
+<h2 id="a-first-installer">A first installer</h2>
+<p>Choose <b>New</b> and pick <b>Standard installer</b>. It is an ordinary script, and reading it top to bottom is the fastest way to see how the pieces fit:</p>
+<ol>
+<li>A few <b>Set Variable</b> lines hold the product's name and version, so that they are written once.</li>
+<li>A <b>Wizard Loop</b> holds three <b>Custom Dialog</b> lines: Welcome, Destination, Ready. Each is a page of one window, and Back and Next come from buttons you can see and move in the designer.</li>
+<li><b>Open/Close Install.log</b> starts the log that uninstall will work from. It comes after the wizard because it needs <code>%MAINDIR%</code>.</li>
+<li><b>Install File(s)</b> installs <code>files\*.*</code>, with subdirectories, to <code>%MAINDIR%</code>. Put your program's files in a folder named <code>files</code> beside the script.</li>
+<li><b>Create Shortcut</b> and <b>Register Uninstall</b> add the Start menu entry and the entry under Installed apps.</li>
+<li>A last Custom Dialog says it is done.</li>
+</ol>
+<p>Press <kbd>F8</kbd> to walk through it: the pages show and nothing is installed, so it works before your <code>files</code> folder exists. Press <kbd>F6</kbd> to simulate it with real files. Press <kbd>F7</kbd> to build <code>name.exe</code> beside <code>name.uis</code>.</p>
+
+<h2 id="what-setup-is">What the installer is</h2>
+<p>Compile copies the Setup program and adds your script and files to the copy. The result is one file with no dependencies. On the user's machine it reads the script out of itself and runs it.</p>
+<ul>
+<li>Studio needs <code>UbeSetup.exe</code> beside it to compile.</li>
+<li>The files follow the program inside the installer, compressed in blocks. Building and installing take about 50 MB of memory whatever the size of the files.</li>
+<li>Windows does not start a program of 4 GB or more, so Compile refuses to build one. Install the largest files from beside the installer with <a href="actions.html#copy-local-file-s">Copy Local File(s)</a> and <code>%INST%</code>.</li>
+<li>Source files and pictures are read at compile time. Their paths are relative to the script, which lets a script and its files move together.</li>
+<li>The installer is not signed. Sign it after compiling if you have a certificate; a signature goes after the files and does not disturb them. Without one, Windows shows the file's name and "Unknown publisher" in the consent prompt, whatever the installer's details say.</li>
+</ul>
+<div class="note">Programs built with the twinBASIC Community Edition show a twinBASIC notice for about five seconds when they start. That includes Studio and every installer it compiles. A twinBASIC licence, and a build of Setup made with it, removes the notice.</div>
