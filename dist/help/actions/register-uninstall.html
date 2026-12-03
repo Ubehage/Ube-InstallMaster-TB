@@ -15,35 +15,34 @@
 <section id="overview">
 <h1>Register Uninstall</h1>
 <div class="metadata"><span class="badge group">Uninstall</span><span class="badge changes">Changes the computer</span></div>
-<p class="lede">Register Uninstall is what makes your program removable from Windows. It writes the uninstaller to the user's computer and lists the program under Installed apps, with its name, publisher and version.</p>
-<p>Put it after the files have been installed. It needs an open install log, because uninstall works from the log.</p>
+<p class="lede">Register Uninstall is no longer needed, and Studio no longer offers it in its list of actions. Since version 0.11 every installer writes its uninstaller and lists the program under Installed apps by itself when it finishes, with the details from <b>Uninstall</b> in <a href="../learn/settings.html">Settings</a>.</p>
+<p>The action is still here for scripts written before then. Such a script keeps working: the details of this line are used in place of the ones in Settings, so the program is listed once, under the registry name it always had.</p>
 <div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Register Uninstall &quot;<var>Title</var>&quot;</p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
 </section>
 <section id="details">
 <h2>Details</h2>
 <div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
 <tr><td>Name shown in Windows<span class="required">required</span><span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The name Windows shows in the list of installed apps.</td></tr>
-<tr><td>Registry name (unique, no backslash)<span class="required">required</span><span class="key">In the file: <code>Registry Name</code></span></td><td class="value">Text</td><td>The name of the entry in Windows' own records. Make it unique, without backslashes, and keep it the same from version to version, or every version gets an entry of its own.</td></tr>
-<tr><td>Uninstaller file<span class="required">required</span><span class="key">In the file: <code>Uninstaller</code></span></td><td class="value">A path</td><td>The full path of the uninstaller to write. Usually <code>%MAINDIR%\Uninstall.exe</code>.</td></tr>
+<tr><td>Registry name (unique, no backslash)<span class="required">required</span><span class="key">In the file: <code>Registry Name</code></span></td><td class="value">Text</td><td>The name of the entry in Windows' own records.</td></tr>
+<tr><td>Uninstaller file<span class="required">required</span><span class="key">In the file: <code>Uninstaller</code></span></td><td class="value">A path</td><td>The full path of the uninstaller to write. The install log goes into the same folder.</td></tr>
 <tr><td>Publisher<span class="key">In the file: <code>Publisher</code></span></td><td class="value">Text</td><td>Your name or your company's, shown beside the program.</td></tr>
 <tr><td>Version<span class="key">In the file: <code>Version</code></span></td><td class="value">Text</td><td>The version shown beside the program.</td></tr>
-<tr><td>Installed for<span class="key">In the file: <code>Scope</code></span></td><td class="value"><b>Current User</b>, All Users</td><td><code>All Users</code> lists the program for everyone and needs administrator rights. <code>Current User</code> lists it for this user only. Match it to where the files went.</td></tr>
+<tr><td>Installed for<span class="key">In the file: <code>Scope</code></span></td><td class="value"><b>Current User</b>, All Users</td><td><code>All Users</code> lists the program for everyone and needs administrator rights. <code>Current User</code> lists it for this user only. In a script with this line, it decides, and not <b>Install for</b> in Settings.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
-<p>The uninstaller is Setup itself without a script or files, so it is small. It carries the same icon and details as your installer. When the installer asked for administrator rights, the log says so and the uninstaller asks for them too.</p>
-<p>The user sees "Do you want to remove <em>name</em>?", then a report. See <a href="../learn/uninstall.html">Uninstall</a> for what is removed and what is left.</p>
-<dl class="facts"><dt>If it fails</dt><dd>Without an open install log the script stops and says so.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>The uninstaller and the entry in Windows are recorded like everything else, so uninstall removes itself last.</dd></dl>
+<p>The line writes nothing at the moment it runs. It only says what the details are; the uninstaller and the entry are written when the installation finishes. Compile gives a warning for the line, to remind you that it can go.</p>
+<p>To bring a script up to date: copy the title, publisher and version into Settings, set <b>Install for</b> there to match the scope, and delete this line and the <code>Open Log</code> line. One thing changes when you do: the entry is then known to Windows by the script's <a href="../learn/settings.html#product-id">Product ID</a> and no longer by this line's registry name, so a version installed with the old script keeps its own entry beside the new one. If your users have the old version installed, leave this line in.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A path for the uninstaller that is not full does not stop the script. When the installation finishes, a message says that uninstall could not be set up.</dd><dt>In a test run</dt><dd>Simulate notes the details and writes the uninstaller into its sandbox at the end. Preview skips the line.</dd><dt>On uninstall</dt><dd>The uninstaller and the entry in Windows are recorded like everything else, so uninstall removes itself last.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>
-<p>The usual ending of an installation: the log was opened earlier, and this line makes the result removable.</p>
-<pre class="script"><code>Install.log: Open Log %MAINDIR%\Install.log
-Install File(s) files\*.* to %MAINDIR%
+<p>The ending of an installer written before version 0.11.</p>
+<pre class="script"><code>Install File(s) files\*.* to %MAINDIR%
 Register Uninstall &quot;My App&quot;</code></pre>
 <h3>Result</h3>
-<p>Installed apps in Windows Settings lists <code>My App</code>. Choosing Uninstall there starts <code>Uninstall.exe</code>, which removes the files, the entry and itself.</p>
+<p>When the installation finishes, Installed apps in Windows Settings lists <code>My App</code>, exactly as it did when this line did the work itself.</p>
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/open-close-install-log.html">Open/Close Install.log</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/first-installer.html">Your first installer</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/settings.html">Settings</a><a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../actions/add-text-to-install-log.html">&larr; Add Text to Install.log</a><a class="next" href="../actions/display-message.html">Display Message &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>

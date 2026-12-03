@@ -76,15 +76,29 @@ Module ScriptSettings
     End Function
 
     ' Whether the program is installed for every user of the computer or
-    ' for the one who installs it. For every user unless this field says
-    ' Current User; the field is stored only then. It is where the variable
-    ' ALL_USERS starts (see InstallScope), and an installer for all users
-    ' asks for administrator rights when it starts.
+    ' for the one who installs it: All Users or Current User. It is where
+    ' the variable ALL_USERS starts (see InstallScope), and an installer for
+    ' all users asks for administrator rights when it starts.
+    '
+    ' A script that does not say is for every user, with one exception: a
+    ' script that has administrator rights turned off and does not say is
+    ' for the current user. Such scripts were written before this setting
+    ' existed, and their installers must not start asking for rights. So
+    ' the field is left out only for all users with administrator rights.
     Public Const InstallForField As String = "Install For"
+    Public Const InstallForAllUsers As String = "All Users"
     Public Const InstallForCurrentUser As String = "Current User"
 
     Public Function InstallsForAllUsers(ByVal settings As ScriptItem) As Boolean
-        Return StrComp(Trim$(settings.GetField(InstallForField)), InstallForCurrentUser, vbTextCompare) <> 0
+        Dim chosen As String = Trim$(settings.GetField(InstallForField))
+        If Len(chosen) = 0 Then Return AsksForAdministrator(settings)
+        Return StrComp(chosen, InstallForCurrentUser, vbTextCompare) <> 0
+    End Function
+
+    ' What is stored in the field for a choice made in Settings.
+    Public Function InstallForText(ByVal forAllUsers As Boolean, ByVal asksForAdministrator As Boolean) As String
+        If Not forAllUsers Then Return InstallForCurrentUser
+        Return IIf(asksForAdministrator, "", InstallForAllUsers)
     End Function
 
     ' What makes a product the same product from one version to the next,

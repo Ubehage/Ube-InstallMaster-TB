@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/stop-resume-recording.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stop/Resume Recording - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/stop-resume-recording.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / Uninstall / Stop/Resume Recording</p>
+<section id="overview">
+<h1>Stop/Resume Recording</h1>
+<div class="metadata"><span class="badge group">Uninstall</span><span class="badge changes">Changes the computer</span></div>
+<p class="lede">Stop/Resume Recording stops and resumes recording for uninstall. Lines between <b>Stop Recording</b> and <b>Resume Recording</b> do their work as usual, and uninstall leaves that work in place. Use it for a stretch of lines whose result should stay when the program is removed: the user's settings file, a folder for their data.</p>
+<p>You never have to start the recording. An installer records what it changes from its first line, by itself.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line"><var>Operation</var> <var>File</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Open Log</b>, Stop Recording, Resume Recording</td><td><code>Stop Recording</code> and <code>Resume Recording</code> bracket lines you do not want undone by uninstall. <code>Open Log</code> is from scripts written before version 0.11 and is only offered in a line that has it; it no longer does anything.</td></tr>
+<tr><td>Log file (Open Log, in older scripts)<span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>Only for <code>Open Log</code> in an older script: the file named here is used as the install log, and its folder as the uninstall folder, in place of the one in Settings.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>For a single line, its own setting is simpler: <b>When uninstalling</b> on the file actions, <b>Undo this when uninstalling</b> on the others. This action is for several lines at once.</p>
+<p>Stopping is about uninstall only. An installation that is <a href="../learn/cancelling.html">cancelled or fails</a> is put back whole, the lines in between included.</p>
+<p>What is and is not recorded is listed in <a href="../learn/uninstall.html">Uninstall</a>.</p>
+<p>Until version 0.11 this action was called <b>Open/Close Install.log</b>, and its operations <code>Stop Writing</code> and <code>Resume Writing</code>. A script that still says so works as it did. Studio shows its lines under the new names, and saves them that way.</p>
+<dl class="facts"><dt>In a test run</dt><dd>Simulate carries it out in the sandbox. Preview skips it.</dd><dt>On uninstall</dt><dd>Nothing of its own to undo.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>A settings file the user will edit is installed while recording is stopped, so uninstall leaves it.</p>
+<pre class="script"><code>Install File(s) files\*.* to %MAINDIR%
+Stop Recording
+Install File(s) defaults.ini to %MAINDIR%\settings.ini
+Resume Recording
+Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe</code></pre>
+<h3>Result</h3>
+<p>Uninstall removes the program's files and the shortcut. The settings file was not recorded for uninstall, so it stays, and so does the directory that still holds it.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/add-text-to-install-log.html">Add Text to Install.log</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/cancelling.html">Cancelling and rolling back</a><a href="../actions/install-file-s.html">Install File(s)</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/download-file.html">&larr; Download File</a><a class="next" href="../actions/add-text-to-install-log.html">Add Text to Install.log &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

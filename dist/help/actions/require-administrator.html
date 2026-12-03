@@ -23,6 +23,7 @@
 <h2>Details</h2>
 <p>This action has no fields. Double-clicking it inserts the line at once.</p>
 <p>The rights cannot be gained half way: a program has them from the start or not at all. This line can only refuse; it cannot ask for them. See <a href="../learn/administrator-rights.html">Administrator rights</a>.</p>
+<p>There is one way for a script to get the rights after all: setting <code>ALL_USERS</code> to <code>Yes</code> before it has changed anything. The installer then <a href="../learn/administrator-rights.html#restart">starts itself again</a> through the Windows prompt when it reaches its first change, or this line, whichever comes first. So in an installer that has just been told to install for all users, Require Administrator does not refuse: it is where the rights are asked for.</p>
 <dl class="facts"><dt>If it fails</dt><dd>Without administrator rights, the script stops with a message and Setup ends with exit code 1. That is its whole purpose.</dd><dt>In a test run</dt><dd>Simulate and Preview pass over it. In a real run from Studio it tests the rights Studio was started with.</dd><dt>On uninstall</dt><dd>Nothing to undo.</dd></dl>
 </section>
 <section id="example">

@@ -19,34 +19,39 @@
 <div class="table"><table>
 <thead><tr><th>Put the shortcut in</th><th>and it becomes</th></tr></thead>
 <tbody>
-<tr><td><code>%PROGRAMS%</code></td><td>a Start menu entry for this user.</td></tr>
-<tr><td><code>%COMMON_PROGRAMS%</code></td><td>a Start menu entry for all users.</td></tr>
-<tr><td><code>%DESKTOP%</code></td><td>an icon on this user's desktop.</td></tr>
-<tr><td><code>%COMMON_DESKTOP%</code></td><td>an icon on everyone's desktop.</td></tr>
+<tr><td><code>%APP_PROGRAMS%</code></td><td>a Start menu entry.</td></tr>
+<tr><td><code>%APP_DESKTOP%</code></td><td>an icon on the desktop.</td></tr>
 </tbody></table></div>
-<pre class="script"><code>Create Shortcut %COMMON_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe
-Create Shortcut %COMMON_PROGRAMS%\My App\Read me.lnk to %MAINDIR%\ReadMe.txt</code></pre>
+<pre class="script"><code>Create Shortcut %APP_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe
+Create Shortcut %APP_PROGRAMS%\My App\Read me.lnk to %MAINDIR%\ReadMe.txt</code></pre>
 <p>These two lines make a Start menu folder named <code>My App</code> with two entries. The folder is created with the first shortcut. The name of the <code>.lnk</code> file is the name the user sees, and the target can be a program, a document or a folder.</p>
 
 </section>
 <section id="which">
 <h2>For this user, or for everyone?</h2>
-<p>Match the shortcut to the rest of the installation. An installer that asks for administrator rights and installs to Program Files should use the two <code>COMMON_</code> folders. Writing to them needs the rights, and there is a second reason: an installer with administrator rights runs as the administrator, so <code>%DESKTOP%</code> would be the administrator's desktop, not the user's.</p>
-<p>An installer without the rights uses <code>%PROGRAMS%</code> and <code>%DESKTOP%</code>.</p>
+<p>You do not have to say. The <code>APP_</code> folders follow your installer: in one that installs for all users they are everyone's Start menu and everyone's desktop, and in one for the current user they are that user's own. Which it is comes from <b>Install for</b> in <a href="../learn/settings.html#install-for">Settings</a>, or from what your script has made of <code>ALL_USERS</code>, and the folders change the moment it does.</p>
+<p>To name one side outright, whatever the installer installs for, there are two more sets:</p>
+<div class="table"><table>
+<thead><tr><th>Folder</th><th>Whose</th></tr></thead>
+<tbody>
+<tr><td><code>%PROGRAMS%</code>, <code>%STARTMENU%</code>, <code>%DESKTOP%</code></td><td>The user's own.</td></tr>
+<tr><td><code>%COMMON_PROGRAMS%</code>, <code>%COMMON_STARTMENU%</code>, <code>%COMMON_DESKTOP%</code></td><td>Everyone's. Writing there needs <a href="../learn/administrator-rights.html">administrator rights</a>.</td></tr>
+</tbody></table></div>
+<div class="callout trap"><strong>An installer with administrator rights runs as the administrator.</strong><p>When someone else's password was typed at the consent prompt, <code>%DESKTOP%</code> is the administrator's desktop, not the user's. That is one more reason to use the <code>APP_</code> folders, which in such an installer are everyone's.</p></div>
 
 </section>
 <section id="optional">
 <h2>Letting the user choose</h2>
 <p>Desktop icons are a matter of taste, so ask. A <a href="../controls/check-box.html">Check Box</a> on a wizard page stores <code>Yes</code> or <code>No</code>, and an If acts on it:</p>
 <pre class="script"><code>If DESKTOP_ICON Equals &quot;Yes&quot; then
-   Create Shortcut %COMMON_DESKTOP%\My App.lnk to %MAINDIR%\app.exe
+   Create Shortcut %APP_DESKTOP%\My App.lnk to %MAINDIR%\app.exe
 End</code></pre>
 
 </section>
 <section id="extras">
 <h2>The other fields</h2>
 <p>A shortcut can also carry command-line arguments, a working directory, a description (the text shown when the mouse rests on it), an icon from another file, and a hotkey such as <code>Ctrl+Alt+E</code>. Windows honours the hotkey for a shortcut on the Desktop or in the Start menu.</p>
-<p>With an <a href="../learn/uninstall.html">install log</a> open, uninstall removes the shortcut, and the Start menu folder once it is empty.</p>
+<p><a href="../learn/uninstall.html">Uninstall</a> removes the shortcut, and the Start menu folder once it is empty.</p>
 
 </section>
 <section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/create-shortcut.html">Create Shortcut</a><a href="../learn/variables.html">Variables</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/uninstall.html">Uninstall</a></div></section>

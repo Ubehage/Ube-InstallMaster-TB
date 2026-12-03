@@ -27,7 +27,8 @@ MyApp-Setup.exe /S MAINDIR=&quot;D:\My App&quot;    silently, with a variable se
 <li>A message box is answered with its first button: OK, or Yes.</li>
 <li>A prompt or a chooser keeps its default.</li>
 <li>A <a href="../actions/custom-dialog.html">Custom Dialog</a> is passed over: each input keeps its starting value, and the default button is pressed. In a wizard, every page is accepted in turn.</li>
-<li>An error ends the installation without a message. The exit code is all there is.</li>
+<li>An error ends the installation without a message, and what had been installed by then is <a href="../learn/cancelling.html">undone</a>. The exit code is all there is.</li>
+<li>Nobody can cancel, so the question "Do you want to cancel the installation?" never comes up.</li>
 <li>Nothing restarts, even when a restart is needed.</li>
 </ul>
 <p>So a script works silently when its defaults are right. Look at each message box and ask: is the first button the answer an unattended installation should give?</p>
@@ -41,6 +42,7 @@ MyApp-Setup.exe /S MAINDIR=&quot;D:\My App&quot;    silently, with a variable se
    Set Variable MAINDIR to %PROGRAM_FILES%\My App
 End</code></pre>
 <p>Quotes group words and are taken off. The variables also reach an installer that goes through the consent prompt.</p>
+<p>One variable needs no help from the script: <code>ALL_USERS=No</code> or <code>ALL_USERS=Yes</code> on the command line says whom the program is installed for, in place of <b>Install for</b> in Settings. See <a href="../learn/administrator-rights.html#asking">Administrator rights</a>.</p>
 
 </section>
 <section id="exit-codes">
@@ -48,12 +50,12 @@ End</code></pre>
 <div class="table"><table>
 <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>0</code></td><td>The script ran to its end.</td></tr>
-<tr><td>a code of yours</td><td><a href="../actions/exit-installation.html">Exit Installation</a> ended the script with it. Give each way out a number of its own, and the caller can tell them apart.</td></tr>
-<tr><td><code>1</code></td><td>A line failed; or the user cancelled a prompt, or a wizard that keeps the default exit code.</td></tr>
+<tr><td><code>0</code></td><td>The script ran to its end. The program is installed.</td></tr>
+<tr><td>a code of yours</td><td><a href="../actions/exit-installation.html">Exit Installation</a> ended the script with it. Give each way out a number of its own, and the caller can tell them apart. Unless that line says otherwise, a code other than 0 also means that the installation was undone.</td></tr>
+<tr><td><code>1</code></td><td>A line failed; or the user cancelled a prompt, or a wizard that keeps the default exit code. The installation was undone.</td></tr>
 <tr><td><code>3010</code></td><td>Done, and a <a href="../learn/restarts.html">restart</a> is needed to finish.</td></tr>
 </tbody></table></div>
-<p>An installer that asks for administrator rights and is refused at the consent prompt never starts. The caller then gets Windows' own error, not an exit code from your script.</p>
+<p>An installer that asks for administrator rights and is refused at the consent prompt never starts. The caller then gets Windows' own error, not an exit code from your script. An installer that asks only later, because its script chose all users, ends with code 1 when it is refused, having changed nothing.</p>
 <p>The uninstaller has a silent mode too: see <a href="../learn/uninstall.html#the-user">Uninstall</a>.</p>
 
 </section>

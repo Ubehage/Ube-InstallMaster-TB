@@ -338,7 +338,7 @@ Class SettingsForm
         StoreDetail settings, IconField, IconText.Text
         StoreDetail settings, InstallerFileField, InstallerText.Text
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
-        StoreDetail settings, InstallForField, IIf(CurrentUserOption.Value, InstallForCurrentUser, "")
+        StoreDetail settings, InstallForField, InstallForText(Not CurrentUserOption.Value, AdministratorCheck.Value = vbChecked)
         StoreDetail settings, UninstallSupportField, IIf(UninstallCheck.Value = vbChecked, "", "No")
         StoreDetail settings, UninstallNameField, UninstallNameText.Text
         StoreDetail settings, UninstallPublisherField, UninstallPublisherText.Text

@@ -28,6 +28,7 @@
 <tr><td>Value name<span class="key">In the file: <code>Value Name</code></span></td><td class="value">Text</td><td>The name of the value. Leave it empty for the key's default value.</td></tr>
 <tr><td>Data<span class="key">In the file: <code>Data</code></span></td><td class="value">Text</td><td>What to store, for Set Value. How it is written depends on the type: see below.</td></tr>
 <tr><td>Data type<span class="key">In the file: <code>Type</code></span></td><td class="value"><b>String</b>, Expandable String, Multi-String, DWORD, QWORD, Binary</td><td>The kind of data, for Set Value.</td></tr>
+<tr><td>Undo this when uninstalling<span class="key">In the file: <code>Undo On Uninstall</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>Ticked unless you untick it. Unticked, the line records nothing: the value or key it wrote stays when the program is uninstalled.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <table>
@@ -41,7 +42,7 @@
 </tbody>
 </table>
 <p>Setup is a 64-bit program and writes to the 64-bit registry. To write where a 32-bit program looks, name the key yourself: <code>Software\WOW6432Node\...</code>.</p>
-<dl class="facts"><dt>If it fails</dt><dd>Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>A value that was set is recorded and deleted again. A key that was created is recorded and deleted when no key is left below it. Deletions are not undone.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>Data that does not fit its type stops the script before anything is written. Deleting a value or key that is not there is not an error. Writing to a root you have no rights for stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>A value that was not there before is deleted again. A value that held something else gets that back, as long as it still holds what this line wrote. A key that was created is deleted when no key is left below it. Deletions are not undone by uninstall; a <a href="../learn/cancelling.html">cancelled installation</a> writes deleted values and keys back. With <b>Undo this when uninstalling</b> unticked, nothing is recorded and what the line wrote stays.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

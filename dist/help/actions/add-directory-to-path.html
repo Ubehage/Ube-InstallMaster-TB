@@ -26,10 +26,11 @@
 <tr><td>Where in the PATH<span class="key">In the file: <code>Position</code></span></td><td class="value"><b>At The End</b>, At The Start</td><td>At the end of the PATH, or at the start, where it is found before everything else.</td></tr>
 <tr><td>Whose PATH<span class="key">In the file: <code>Scope</code></span></td><td class="value"><b>Current User</b>, All Users</td><td><code>Current User</code> changes the user's own PATH. <code>All Users</code> changes the system's and needs administrator rights.</td></tr>
 <tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Added</code> or <code>Already There</code>.</td></tr>
+<tr><td>Undo this when uninstalling<span class="key">In the file: <code>Undo On Uninstall</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>Ticked unless you untick it. Unticked, the directory is not recorded, and stays on the PATH when the program is uninstalled.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>Directories are compared without regard to capitals or a trailing backslash. Programs started afterwards see the change; ones that are already running, an open command prompt for example, do not.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A PATH that cannot be written, as for All Users without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>A directory this line added is recorded and taken out again. A PATH that already held the directory is left alone.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A PATH that cannot be written, as for All Users without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>A directory this line added is recorded and taken out again. A PATH that already held the directory is left alone. With <b>Undo this when uninstalling</b> unticked, the directory is not recorded and stays on the PATH.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

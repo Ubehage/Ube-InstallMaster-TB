@@ -26,7 +26,7 @@
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>Other lines may stand between the pages and run on the way: an If that skips a page, a check that sends the user back with a message. Because Back makes the script continue from the earlier page again, those lines can run more than once. Keep lines that change the computer out of the wizard, and do the installing after its End.</p>
-<p>Cancel asks "are you sure" first. On Yes the script ends with the exit code of this line. Going on from the last page leaves the loop.</p>
+<p>Cancel asks "Do you want to cancel the installation?" first. On No the page is shown again. On Yes the script ends with the exit code of this line, and whatever it has changed by then is undone without a further question: see <a href="../learn/cancelling.html">Cancelling and rolling back</a>. Going on from the last page leaves the loop.</p>
 <p>See <a href="../learn/wizards.html">Wizards</a> for how to lay out the pages so the window stays still.</p>
 <dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run, so <kbd>F8</kbd> is a quick way to click through your pages.</dd></dl>
 </section>

@@ -8,7 +8,7 @@ What changed in each version of Ube InstallMaster, newest first. The text of a v
 - Added a question before cancelling: Cancel in a wizard or a prompt asks "Do you want to cancel the installation?" first.
 - Added a message after a cancelled installation, "The installation was cancelled. Everything it had changed has been undone.", shown only when something had been changed.
 - Added "Install for" in Settings: all users of the computer, which every script is unless it says otherwise, or only the user who installs. An installer for all users asks for administrator rights when it starts.
-- Changed what turning off "Ask for administrator rights" does: the installer still asks while it installs for all users. A script that has it turned off needs "Install for" set to only the user who installs, or its installer asks again.
+- Changed what turning off "Ask for administrator rights" does: the installer still asks while it installs for all users. A script from an earlier version that has it turned off opens as "only the user who installs", so its installer goes on not asking.
 - Added the variable `ALL_USERS`, which a script can change to let the user choose, and `APP_PROGRAMS`, `APP_STARTMENU` and `APP_DESKTOP`, which are the Start menu and Desktop of whomever the installer installs for.
 - Added getting administrator rights during an installation: when a script chooses all users in an installer that did not ask at the start, it asks before its first change and does not put its questions to the user a second time.
 - Added a Product ID in Settings, which Studio makes. A new version replaces the entry under Installed apps even when the program has been renamed.

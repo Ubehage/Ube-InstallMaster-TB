@@ -22,10 +22,11 @@
 <h2>Details</h2>
 <div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
 <tr><td>Directory<span class="required">required</span><span class="key">In the file: <code>Path</code></span></td><td class="value">A path</td><td>The directory to create, as a full path.</td></tr>
+<tr><td>Undo this when uninstalling<span class="key">In the file: <code>Undo On Uninstall</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>Ticked unless you untick it. Unticked, the line records nothing, and uninstall leaves the directory even when it is empty.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>A directory that is already there is not an error.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A path that is not full stops the script, and so does a directory Windows will not create, for example below Program Files without administrator rights.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Each directory that was really created is recorded, and removed when it is empty. One that holds anything is left.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A path that is not full stops the script, and so does a directory Windows will not create, for example below Program Files without administrator rights.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Each directory that was really created is recorded, and removed when it is empty. One that holds anything is left. With <b>Undo this when uninstalling</b> unticked, nothing is recorded and the directory stays.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

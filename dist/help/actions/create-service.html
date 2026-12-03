@@ -30,11 +30,12 @@
 <tr><td>Account (empty: the system)<span class="key">In the file: <code>Account</code></span></td><td class="value">Text</td><td>The account the service runs under. Leave it empty for the system account.</td></tr>
 <tr><td>Password of the account<span class="key">In the file: <code>Password</code></span></td><td class="value">Text</td><td>The password of that account. Not needed for the system account.</td></tr>
 <tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Created</code>, or <code>Updated</code> when a service of that name was already there.</td></tr>
+<tr><td>Undo this when uninstalling<span class="key">In the file: <code>Undo On Uninstall</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>Ticked unless you untick it. Unticked, a service this line creates is not recorded, and uninstall leaves it.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>Services need administrator rights: build the installer with the administrator switch on.</p>
 <p>To update a service that is running: stop it, install the files, create it again to refresh its settings, and start it. See <a href="../learn/services.html">Services, fonts and the PATH</a>.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A service that cannot be created, for example without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate and Preview both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>A service this line <em>created</em> is recorded; uninstall stops it and removes it. A service that was only updated is left as it is.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A service that cannot be created, for example without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate and Preview both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>A service this line <em>created</em> is recorded; uninstall stops it and removes it. A service that was only updated is left as it is. With <b>Undo this when uninstalling</b> unticked, the service is not recorded and stays.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

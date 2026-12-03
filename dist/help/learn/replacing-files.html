@@ -61,10 +61,11 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 </section>
 <section id="on-uninstall">
 <h2>And when the program is uninstalled</h2>
-<p>Each file line also has <b>When uninstalling</b>: <code>Remove</code> (the default, whatever has happened to the file), <code>Keep If Changed</code> (kept, and reported, when its size or date differs from what was installed), or <code>Keep</code>. It matters only when an <a href="../learn/uninstall.html">install log</a> is open.</p>
+<p>Each file line also has <b>When uninstalling</b>: <code>Remove</code> (the default, whatever has happened to the file), <code>Keep If Changed</code> (kept, and reported, when its size or date differs from what was installed), or <code>Keep</code>. See <a href="../learn/uninstall.html">Uninstall</a>.</p>
+<p>A file that your installer replaced is not brought back when the program is uninstalled: by then the old file is long gone. It <em>is</em> brought back when the installation itself is cancelled or fails, from a copy the installer keeps until it has finished. See <a href="../learn/cancelling.html">Cancelling and rolling back</a>.</p>
 
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/uninstall.html">Uninstall</a></div></section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/cancelling.html">Cancelling and rolling back</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../learn/installing-files.html">&larr; Installing files</a><a class="next" href="../learn/other-file-work.html">Directories, deleting and editing files &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>

@@ -15,7 +15,7 @@
 <section id="overview">
 <h1>Create Shortcut</h1>
 <div class="metadata"><span class="badge group">System</span><span class="badge changes">Changes the computer</span></div>
-<p class="lede">Create Shortcut writes a shortcut: a <code>.lnk</code> file that points at your program. Where you put the file decides what it is. In <code>%PROGRAMS%</code> it is a Start menu entry for this user, in <code>%COMMON_PROGRAMS%</code> one for all users, and in <code>%DESKTOP%</code> or <code>%COMMON_DESKTOP%</code> a desktop icon.</p>
+<p class="lede">Create Shortcut writes a shortcut: a <code>.lnk</code> file that points at your program. Where you put the file decides what it is. In <code>%APP_PROGRAMS%</code> it is a Start menu entry and in <code>%APP_DESKTOP%</code> a desktop icon, for all users or for the current user, whichever your installer installs for.</p>
 <div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Create Shortcut <var>Shortcut</var> to <var>Target</var></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in.</p></div>
 </section>
 <section id="details">
@@ -30,18 +30,19 @@
 <tr><td>Icon index<span class="key">In the file: <code>Icon Index</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>Which icon of that file, counted from 0.</td></tr>
 <tr><td>Window<span class="key">In the file: <code>Window</code></span></td><td class="value"><b>Normal</b>, Minimized, Maximized</td><td>How the program's window opens.</td></tr>
 <tr><td>Hotkey, such as Ctrl+Alt+E<span class="key">In the file: <code>Hotkey</code></span></td><td class="value">Text</td><td>A key combination that starts the program, written with <code>+</code> between the keys: <code>Ctrl+Alt+E</code>. Windows honours it for a shortcut on the Desktop or in the Start menu.</td></tr>
+<tr><td>Undo this when uninstalling<span class="key">In the file: <code>Undo On Uninstall</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>Ticked unless you untick it. Unticked, the line records nothing, and the shortcut stays when the program is uninstalled.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
-<p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
-<p>Match the place to the rest of the installation. An installer that asks for administrator rights should use the <code>COMMON_</code> folders: see <a href="../learn/shortcuts.html">Shortcuts</a>.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A shortcut that cannot be written, for example in a <code>COMMON_</code> folder without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty.</dd></dl>
+<p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%APP_PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
+<p>The <code>APP_</code> folders follow the installer: they are everyone's in an installer for all users and the user's own in one for the current user. To name one or the other outright there are <code>%COMMON_PROGRAMS%</code> and <code>%PROGRAMS%</code>, and the same for the desktop: see <a href="../learn/shortcuts.html">Shortcuts</a>.</p>
+<dl class="facts"><dt>If it fails</dt><dd>A shortcut that cannot be written, for example in a folder of all users without administrator rights, stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty. With <b>Undo this when uninstalling</b> unticked, neither is recorded and both stay.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>
-<p>A Start menu entry for all users, in a folder of its own.</p>
-<pre class="script"><code>Create Shortcut %COMMON_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe</code></pre>
+<p>A Start menu entry in a folder of its own.</p>
+<pre class="script"><code>Create Shortcut %APP_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe</code></pre>
 <h3>Result</h3>
-<p>The Start menu of every user shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program.</p>
+<p>The Start menu shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program. In an installer for all users it is in every user's Start menu.</p>
 </section>
 <section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/shortcuts.html">Shortcuts</a><a href="../learn/variables.html">Variables</a><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/register-uninstall.html">Register Uninstall</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../actions/edit-registry.html">&larr; Edit Registry</a><a class="next" href="../actions/execute-program.html">Execute Program &rarr;</a></nav>

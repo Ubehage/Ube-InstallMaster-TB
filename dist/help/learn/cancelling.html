@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/cancelling.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cancelling and rolling back - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#when">When</a><a href="#told">What the user is told</a><a href="#what">What is put back</a><a href="#not">What is not</a><a href="#exit">Exit Installation</a><a href="#silent">Silently</a><a href="#testing">In test runs</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/cancelling.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Uninstall / Cancelling and rolling back</p>
+<section id="overview">
+<h1>Cancelling and rolling back</h1>
+<p class="lede">An installation that does not reach its end leaves nothing behind. When the user cancels, a line fails, or your script gives up, the installer puts back everything it has changed, and the computer is as it was before.</p>
+
+</section>
+<section id="when">
+<h2>When an installation ends early</h2>
+<div class="table"><table>
+<thead><tr><th>What happens</th><th>What the installer does</th></tr></thead>
+<tbody>
+<tr><td>The user presses Cancel on a page of a <a href="../actions/wizard-loop.html">wizard</a>, or in <a href="../actions/prompt-for-text.html">Prompt for Text</a>, <a href="../actions/browse-for-directory.html">Browse for Directory</a> or <a href="../actions/prompt-for-filename.html">Prompt for Filename</a></td><td>Asks "Do you want to cancel the installation?". On No, the page or prompt is shown again. On Yes, it undoes the changes and ends, without another question.</td></tr>
+<tr><td>A line fails</td><td>Undoes the changes, then shows the error, which ends with "The changes made so far were undone." The exit code is 1.</td></tr>
+<tr><td><a href="../actions/exit-installation.html">Exit Installation</a> with an exit code other than 0, or an action set to <b>Abort Installation</b></td><td>Undoes the changes and ends. Nothing is asked: it is your script that ends the installation, not the user.</td></tr>
+</tbody></table></div>
+<p>You do not have to do anything for this. An installer records every change it makes from its first line, whether or not it has <a href="../learn/uninstall.html">uninstall support</a>, and the record is what the rollback reads, newest change first.</p>
+
+</section>
+<section id="told">
+<h2>What the user is told</h2>
+<p>That depends on whether there was anything to undo.</p>
+<ul>
+<li><b>Nothing had been changed yet</b>, as when the user cancels on the first page of a wizard: the installer closes without a word.</li>
+<li><b>Something was rolled back</b> after a cancel or an exit: one message when it is done, "The installation was cancelled. Everything it had changed has been undone."</li>
+<li><b>A line failed</b>: the error message, which says that the changes were undone. No second message follows.</li>
+</ul>
+<p>So a script that ends with <a href="../actions/exit-installation.html">Exit Installation</a> and a code other than 0 after it has installed something need not explain that the files are gone again. If it shows a message of its own first, say why the installation cannot go on, and leave the undoing to the installer.</p>
+
+</section>
+<section id="what">
+<h2>What is put back</h2>
+<p>Everything the installer itself did. That is more than <a href="../learn/uninstall.html">uninstall</a> undoes later, because for as long as the installation runs, the installer keeps what it replaces:</p>
+<ul>
+<li><b>Files.</b> Installed files are deleted. A file that was replaced, changed or deleted comes back as it was, from a copy the installer kept. That goes for every file action: <a href="../actions/install-file-s.html">Install File(s)</a>, <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a>, <a href="../actions/download-file.html">Download File</a>, <a href="../actions/delete-file-s.html">Delete File(s)</a>, and the actions that edit a file in place.</li>
+<li><b>Directories.</b> Created ones are removed when empty. One that <a href="../actions/delete-directory.html">Delete Directory</a> deleted is moved back with all it held.</li>
+<li><b>The registry and INI files.</b> A value gets back what it held, or is deleted if it was not there. Deleted values and keys are written back.</li>
+<li><b>Names and attributes.</b> A <a href="../actions/rename-file-directory.html">rename</a> is turned round, and files get back the <a href="../actions/set-file-attributes.html">attributes</a> they had.</li>
+<li><b>Everything uninstall would undo</b>: shortcuts, the PATH, registered libraries and fonts, a service that was created.</li>
+</ul>
+<p>Lines whose work uninstall is to leave (<b>When uninstalling</b> set to Keep, <b>Undo this when uninstalling</b> unticked, lines between Stop Recording and Resume Recording) are rolled back like the rest. Those settings are about a program that is removed later. An installation that never came about leaves nothing worth keeping.</p>
+<p>The copies are in a folder of the installer's own under <code>%TEMP%</code>, together with the record. Both are deleted when the installation ends, whichever way it ends.</p>
+
+</section>
+<section id="not">
+<h2>What cannot be put back</h2>
+<div class="callout trap"><strong>The installer undoes only what it did itself.</strong><p>What a program started with <a href="../actions/execute-program.html">Execute Program</a> did, what a function called with <a href="../actions/call-dll-function.html">Call DLL Function</a> did, and what a <a href="../actions/post-to-http-server.html">Post to HTTP Server</a> changed on the server are not the installer's doing, and it cannot take them back. If a program you start has an undo of its own (a prerequisite's uninstaller, say), run it yourself before your script ends the installation.</p></div>
+<p>A few smaller things stay as well:</p>
+<ul>
+<li>A service that was only updated, started or stopped, and a library that was unregistered.</li>
+<li>A file in use that was set to be replaced <a href="../learn/restarts.html">at the next restart</a>. Windows has been told to put the new file in place and cannot be told to forget it, so the rollback leaves that one file alone.</li>
+<li>A file the installer could not read to keep a copy of, and a directory that could not be moved aside because something in it was in use.</li>
+</ul>
+
+</section>
+<section id="exit">
+<h2>Saying it yourself: Exit Installation</h2>
+<p><a href="../actions/exit-installation.html">Exit Installation</a> has a field <b>Undo the changes made so far</b>:</p>
+<div class="table"><table>
+<tbody>
+<tr><td><code>If Exit Code Is Not 0</code></td><td>The default. Exit code 0 means the installation is done and stays. Any other code means it did not come about, and it is undone.</td></tr>
+<tr><td><code>Always</code></td><td>Undoes whatever the exit code.</td></tr>
+<tr><td><code>Never</code></td><td>Leaves everything in place. Use it when your exit codes are not failures, for example when they tell a calling script which of several good ways the installation went.</td></tr>
+</tbody></table></div>
+<pre class="script"><code>Check HTTP Connection https://example.com/ into ONLINE
+If ONLINE Not Equal &quot;200&quot; then
+   Display Message &quot;No connection&quot;
+   Exit Installation with code 4
+End</code></pre>
+<p>If files were installed before these lines, they are gone again when the installer ends with code 4.</p>
+
+</section>
+<section id="silent">
+<h2>In a silent installation</h2>
+<p>With <code>/S</code> nothing is ever asked or said, and nobody can cancel. A line that fails, or an Exit Installation that says so, rolls the installation back all the same. The <a href="../learn/silent-installs.html#exit-codes">exit code</a> is how the caller learns of it.</p>
+
+</section>
+<section id="testing">
+<h2>In test runs</h2>
+<p><b>Preview</b> changes nothing, so it has nothing to undo. <b>Simulate</b> writes to its sandbox, which is deleted anyway; where a real installer would roll back, Messages says so. A real <b>Run</b> from Studio rolls back exactly as the installer does, and so does <b>Stop</b> during one.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/uninstall.html">Uninstall</a><a href="../actions/exit-installation.html">Exit Installation</a><a href="../actions/wizard-loop.html">Wizard Loop</a><a href="../learn/results-and-errors.html">Results and errors</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/testing.html">Testing a script</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/uninstall.html">&larr; Uninstall</a><a class="next" href="../learn/restarts.html">Restarts &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

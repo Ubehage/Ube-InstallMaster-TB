@@ -44,6 +44,7 @@
 <section id="run">
 <h2>Run: the real thing, with a caveat</h2>
 <p>A real run from Studio installs for real, but with <em>Studio's</em> rights and with your files read from disk. The installer has its own rights and its own copy of the files. Studio asks before a real run of a script that needs <a href="../learn/administrator-rights.html">administrator rights</a> it does not have.</p>
+<p>A real run that ends early (you cancel it, a line fails, or you press <b>Stop</b>) is <a href="../learn/cancelling.html">rolled back</a> exactly as the installer would roll it back, so a failed try leaves your own computer clean. One that finishes sets up uninstall like the installer does, and the program appears under Installed apps; uninstall it there when you are done. In a simulation both happen in the sandbox, and Messages notes where a real installer would have undone its changes.</p>
 <p>So the last test is always the compiled installer itself: see <a href="../learn/before-you-ship.html">Before you ship</a>.</p>
 <div class="callout"><strong>Want to see each line as it runs?</strong><p>Turn on Pause (<kbd>F9</kbd>) before any of the three, and <a href="../learn/stepping.html">step through the script</a>.</p></div>
 

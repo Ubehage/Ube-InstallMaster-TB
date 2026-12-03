@@ -24,19 +24,18 @@
 <tr><td>Text<span class="key">In the file: <code>Text</code></span></td><td class="value">Text</td><td>The line to write. Variables are filled in.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
-<p>The line is written only while a log is open and writing.</p>
+<p>The log is the file <code>Install.log</code> that a finished installation leaves beside its uninstaller. An installer without uninstall support keeps no log, and the line goes nowhere.</p>
 <dl class="facts"><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Nothing to undo. The line goes when the log does.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>
 <p>The log notes who installed the program and from where.</p>
-<pre class="script"><code>Install.log: Open Log %MAINDIR%\Install.log
-Add Text to Install.log &quot;Version %VERSION% installed from %INST%&quot;</code></pre>
+<pre class="script"><code>Add Text to Install.log &quot;Version %VERSION% installed from %INST%&quot;</code></pre>
 <h3>Result</h3>
 <p>The log holds a readable line such as "Version 2.1 installed from D:\Downloads" among its records.</p>
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/open-close-install-log.html">Open/Close Install.log</a><a href="../learn/uninstall.html">Uninstall</a><a href="../actions/remark.html">Remark</a></div></section>
-<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/open-close-install-log.html">&larr; Open/Close Install.log</a><a class="next" href="../actions/register-uninstall.html">Register Uninstall &rarr;</a></nav>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a><a href="../learn/uninstall.html">Uninstall</a><a href="../actions/remark.html">Remark</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/stop-resume-recording.html">&larr; Stop/Resume Recording</a><a class="next" href="../actions/register-uninstall.html">Register Uninstall &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>
 </body>

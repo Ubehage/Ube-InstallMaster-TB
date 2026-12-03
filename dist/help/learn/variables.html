@@ -9,7 +9,7 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#two-ways">Name and value</a><a href="#standard">Standard variables</a><a href="#command-line">Command line</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/variables.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#two-ways">Name and value</a><a href="#standard">Standard variables</a><a href="#all-users">ALL_USERS</a><a href="#command-line">Command line</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/variables.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Variables / Variables</p>
 <section id="overview">
@@ -46,6 +46,9 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 <tr><td><code>APPDATA</code>, <code>LOCALAPPDATA</code></td><td>The user's roaming and local application data.</td></tr>
 <tr><td><code>DESKTOP</code>, <code>STARTMENU</code>, <code>PROGRAMS</code></td><td>The user's Desktop, Start menu, and Start menu Programs folder.</td></tr>
 <tr><td><code>COMMON_DESKTOP</code>, <code>COMMON_STARTMENU</code>, <code>COMMON_PROGRAMS</code></td><td>The same three for all users. Writing there needs administrator rights.</td></tr>
+<tr><td><code>APP_DESKTOP</code>, <code>APP_STARTMENU</code>, <code>APP_PROGRAMS</code></td><td>The same three again, for whomever the installer installs for: everyone's when <code>ALL_USERS</code> is <code>Yes</code>, the user's own when it is <code>No</code>. They change with it. These are the ones to put <a href="../learn/shortcuts.html">shortcuts</a> in.</td></tr>
+<tr><td><code>ALL_USERS</code></td><td><code>Yes</code> when the program is installed for all users of the computer, <code>No</code> when for the current user. It starts with <b>Install for</b> in <a href="../learn/settings.html#install-for">Settings</a>. See below.</td></tr>
+<tr><td><code>RESTARTED</code></td><td><code>No</code>, and <code>Yes</code> in an installer that started itself again to get <a href="../learn/administrator-rights.html#restart">administrator rights</a>.</td></tr>
 <tr><td><code>WIN</code>, <code>SYS</code>, <code>SYS32</code></td><td>The Windows directory and its system directory.</td></tr>
 <tr><td><code>TEMP</code></td><td>The user's temporary directory.</td></tr>
 <tr><td><code>INST</code></td><td>The directory the installer was started from.</td></tr>
@@ -53,7 +56,17 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 <tr><td><code>CRLF</code></td><td>A line break, for texts of several lines.</td></tr>
 <tr><td><code>RESTART</code></td><td><code>0</code> to begin with. See <a href="../learn/restarts.html">Restarts</a>.</td></tr>
 </tbody></table></div>
-<div class="callout trap"><strong>An installer with administrator rights runs as the administrator.</strong><p>When a standard user installs and an administrator's password is typed at the consent prompt, <code>%APPDATA%</code>, <code>%DESKTOP%</code> and the current-user registry are the <em>administrator's</em>, not the user's. An installer that asks for the rights should install for all users: Program Files, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</p></div>
+<div class="callout trap"><strong>An installer with administrator rights runs as the administrator.</strong><p>When a standard user installs and an administrator's password is typed at the consent prompt, <code>%APPDATA%</code>, <code>%DESKTOP%</code> and the current-user registry are the <em>administrator's</em>, not the user's. An installer that asks for the rights should install for all users: Program Files, the <code>APP_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</p></div>
+
+</section>
+<section id="all-users">
+<h2>ALL_USERS: a variable the installer acts on</h2>
+<p>Most standard variables only tell you something. <code>ALL_USERS</code> also decides something: for whom the program is listed under Installed apps, and what the three <code>APP_</code> folders are. You may set it like any variable, with <a href="../actions/set-variable.html">Set Variable</a> or from a control of a <a href="../learn/custom-dialogs.html">dialog</a>, and the <code>APP_</code> folders follow at once.</p>
+<ul>
+<li>It is always <code>Yes</code> or <code>No</code>. Whatever you store that is not Yes, in any capitals, becomes <code>No</code>.</li>
+<li>Given on the command line, as <code>ALL_USERS=No</code>, it wins over Settings, like any variable from the command line.</li>
+<li>It may change only until the installer has changed something on the computer. After that, a line that gives it another value fails. <a href="../learn/administrator-rights.html#asking">Administrator rights</a> tells the whole story, including what happens when a script turns it to <code>Yes</code> in an installer that did not ask for the rights.</li>
+</ul>
 
 </section>
 <section id="command-line">

@@ -30,7 +30,7 @@
 <pre class="script"><code>Compiler If WITH_SAMPLES Equals &quot;Yes&quot; then
    Install File(s) samples\*.* to %MAINDIR%\samples
 Compiler End
-Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe</code></pre>
+Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe</code></pre>
 <h3>Result</h3>
 <p>The shortcut is created by every build. The samples are in the installer only when <code>WITH_SAMPLES</code> is <code>Yes</code>.</p>
 </section>

@@ -18,6 +18,7 @@ see: learn/administrator-rights, learn/uninstall, learn/compiler-variables, abou
 
 <h2 id="install-for" data-nav="Install for">Install for: everyone, or one user</h2>
 <p>Every new script installs for <b>all users of the computer</b>. Change it to <b>Only the user who installs it</b> for a program that one person installs for themselves, without an administrator.</p>
+<p>A script from before version 0.11 has no such setting. It opens as all users, unless it had the administrator box turned off: then it opens as only the user who installs it, so its installer goes on starting without a prompt.</p>
 <p>The choice does three things:</p>
 <ul>
 <li>It decides where the program is listed under Installed apps: for everyone, or for that one user.</li>

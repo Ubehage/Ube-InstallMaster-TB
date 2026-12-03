@@ -209,7 +209,7 @@ An installer whose Settings say it installs for all users asks in the same way, 
 
 ## For all users or for the current user
 
-Owner's decisions, 2026-12-03. Settings has `Install For`: `All Users`, the default for every script, or `Current User`, the only value that is stored. It is where a variable starts, and the variable is what counts.
+Owner's decisions, 2026-12-03. Settings has `Install For`: `All Users`, the default, or `Current User`. A script that does not say is for all users, except one that has `Administrator Rights=No`: that one is for the current user, so that installers of scripts written before the setting existed do not start asking for rights (owner's decision, 2026-12-03). Studio therefore leaves the field out only for all users with the rights switch on (`ScriptSettings.InstallForText`). It is where a variable starts, and the variable is what counts.
 
 **The variable.** `ALL_USERS` holds `Yes` or `No`. `ScriptRunner.Run` gives it its value from the setting before the first line, unless it has one already: from the command line, as any variable can, or handed over by an earlier instance. A script may change it, with `Set Variable` or from a control of a dialog, which is how an installer asks the user. `InstallScope` keeps it tidy: after every line the runner looks whether the value changed, writes it back as exactly `Yes` or `No` (anything but Yes, in any capitals, is No), and brings three more variables into line with it.
 

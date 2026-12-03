@@ -17,11 +17,9 @@
 <p class="lede">Ube InstallMaster builds Windows installers. An installer is a script, and you write the script, one plain line at a time.</p>
 <p>You do not write code. You pick actions from a list, such as <a href="../actions/install-file-s.html">Install File(s)</a>, <a href="../actions/create-shortcut.html">Create Shortcut</a> or <a href="../actions/display-message.html">Display Message</a>, and fill in a few fields for each. Every action becomes one line of the script, and the script reads like a list of instructions:</p>
 <pre class="script"><code>Set Variable MAINDIR to %PROGRAM_FILES%\My App
-Install.log: Open Log %MAINDIR%\Install.log
 Install File(s) files\*.* to %MAINDIR%
-Create Shortcut %COMMON_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
-Register Uninstall &quot;My App&quot;</code></pre>
-<p>Those five lines are a working installer: they install a folder of files, add a Start menu entry, and make the program removable from Windows.</p>
+Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe</code></pre>
+<p>Those three lines are a working installer: they install a folder of files and add a Start menu entry. The program can be removed from Windows afterwards, without a line asking for it.</p>
 
 </section>
 <section id="what-you-get">
@@ -29,7 +27,8 @@ Register Uninstall &quot;My App&quot;</code></pre>
 <ul>
 <li><b>Real scripting.</b> Variables, <a href="../learn/lines-and-blocks.html">If and While blocks</a>, <a href="../learn/expressions.html">expressions</a>. An installer can decide, repeat and calculate.</li>
 <li><b>Your own screens.</b> The installer shows only what your script asks for. Design <a href="../learn/custom-dialogs.html">dialogs</a> in a visual designer and string them into a <a href="../learn/wizards.html">wizard</a>, or show nothing at all.</li>
-<li><b>Uninstall without a second script.</b> The installer keeps a log of what it creates, and <a href="../learn/uninstall.html">uninstall</a> is that log read backwards.</li>
+<li><b>Uninstall without a second script.</b> The installer records what it changes, by itself, and <a href="../learn/uninstall.html">uninstall</a> is that record read backwards.</li>
+<li><b>Nothing half done.</b> An installation that is cancelled or fails is <a href="../learn/cancelling.html">rolled back</a>: replaced files come back, and the computer is as it was.</li>
 <li><b>Safe test runs.</b> <a href="../learn/testing.html">Simulate</a> a whole installation in a sandbox, or step through it line by line and watch the variables.</li>
 <li><b>One file to ship.</b> Compile gives you a single <code>.exe</code> with nothing to install beside it.</li>
 </ul>

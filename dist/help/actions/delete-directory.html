@@ -28,7 +28,7 @@
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>The root of a drive and the root of a network share are refused, whatever the path came from.</p>
-<dl class="facts"><dt>If it fails</dt><dd>Something in the directory that is in use stops the script, and what could be deleted before it is already gone by then. A path that is not full, a pattern and a drive's root stop the script before anything is deleted.</dd><dt>In a test run</dt><dd>Simulate does not delete a real directory: it is left where it is. Preview skips the line.</dd><dt>On uninstall</dt><dd>Deletions are not recorded and cannot be undone.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>Something in the directory that is in use stops the script, and what could be deleted before it is already gone by then. A path that is not full, a pattern and a drive's root stop the script before anything is deleted.</dd><dt>In a test run</dt><dd>Simulate does not delete a real directory: it is left where it is. Preview skips the line.</dd><dt>On uninstall</dt><dd>Uninstall does not bring a deleted directory back. A <a href="../learn/cancelling.html">cancelled installation</a> does: until the installation has finished, the directory is only moved aside, under its own name with <code>.ube-kept-1</code> added, and deleted for good at the end. A directory that cannot be moved, because something in it is in use, is deleted at once and stays deleted.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

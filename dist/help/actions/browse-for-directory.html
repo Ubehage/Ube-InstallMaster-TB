@@ -27,7 +27,7 @@
 <tr><td>Default directory<span class="key">In the file: <code>Default</code></span></td><td class="value">A path</td><td>The directory the chooser starts with.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
-<p>Cancel ends the installation with exit code 1. In a wizard, a Text Box with a <a href="../controls/browse-button.html">Browse Button</a> beside it does the same job on a page of your own and lets the user go back.</p>
+<p>Cancel asks "Do you want to cancel the installation?". On No the chooser is shown again; on Yes the installation ends with exit code 1 and what the script has changed is <a href="../learn/cancelling.html">undone</a>. In a wizard, a Text Box with a <a href="../controls/browse-button.html">Browse Button</a> beside it does the same job on a page of your own and lets the user go back.</p>
 <p>In a silent installation the answer is the default.</p>
 <dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run.</dd></dl>
 </section>

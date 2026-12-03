@@ -9,43 +9,85 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#two-lines">Two lines</a><a href="#recorded">What is recorded</a><a href="#the-user">What the user sees</a><a href="#updates">Over an older version</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/uninstall.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#by-itself">By itself</a><a href="#settings">The details</a><a href="#recorded">What is recorded</a><a href="#edited-files">Edited files</a><a href="#keeping">Keeping something</a><a href="#the-user">What the user sees</a><a href="#updates">Over an older version</a><a href="#without">Without uninstall</a><a href="#older-scripts">Older scripts</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/uninstall.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Uninstall / Uninstall</p>
 <section id="overview">
 <h1>Uninstall</h1>
-<p class="lede">You do not write an uninstaller. The installer keeps a log of what it creates, and uninstall is that log read backwards. The one thing to remember: what the log does not record, uninstall does not undo.</p>
+<p class="lede">You do not write an uninstaller, and you do not ask for one either. Every installer records what it changes, and when it finishes it leaves an uninstaller and an entry under Installed apps. Uninstall is that record read backwards.</p>
 
 </section>
-<section id="two-lines">
-<h2>Two lines make it work</h2>
-<pre class="script"><code>Install.log: Open Log %MAINDIR%\Install.log
-Install File(s) files\*.* to %MAINDIR%
-Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
-Register Uninstall &quot;My App&quot;</code></pre>
+<section id="by-itself">
+<h2>It happens by itself</h2>
+<p>An installer writes down every change it makes, from its first line. No line of your script has to ask for that. What becomes of the record depends on how the installation ends:</p>
 <ul>
-<li><a href="../actions/open-close-install-log.html">Open/Close Install.log</a> starts the log. Put it as soon as the destination is known, and before the first line whose work should be undone.</li>
-<li><a href="../actions/register-uninstall.html">Register Uninstall</a> writes the uninstaller and lists your program under <b>Installed apps</b> in Windows, with its name, publisher and version. Put it after the files.</li>
+<li>It <b>finishes</b>: the uninstaller is written, the program is listed under <b>Installed apps</b> in Windows, and the record is kept beside the uninstaller as <code>Install.log</code>. That is this page.</li>
+<li>It <b>ends early</b>, because the user cancelled or a line failed: everything is put back as it was, and nothing is listed. That is <a href="../learn/cancelling.html">Cancelling and rolling back</a>.</li>
 </ul>
-<p>Give Register Uninstall a <b>Registry name</b> that is unique and stays the same from version to version, or every version gets an entry of its own in Windows.</p>
+<p>An installation that changed nothing uninstall could undo is not listed: there would be nothing to remove.</p>
+
+</section>
+<section id="settings">
+<h2>The details are in Settings</h2>
+<p>How the program is listed, and where the uninstaller goes, is said once for the whole installer, on the <b>Uninstall</b> tab of <a href="../learn/settings.html">Settings</a>:</p>
+<div class="table"><table>
+<thead><tr><th>Setting</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>What Installed apps shows. Leave them empty and the installer's own product name, company and version are used.</td></tr>
+<tr><td><b>Uninstall folder</b></td><td>Where <code>Uninstall.exe</code> and <code>Install.log</code> are put. Empty, it is <code>%MAINDIR%</code>.</td></tr>
+<tr><td><b>Product ID</b></td><td>The code Windows knows the entry by. Studio makes it; you only keep it. See <a href="../learn/settings.html#product-id">Settings</a>.</td></tr>
+</tbody></table></div>
+<p>Whether the program is listed for everyone or for the user who installs it is not said here. It follows <b>Install for</b> on the Installer tab, or what your script has made of <code>ALL_USERS</code> by the time it finishes: see <a href="../learn/administrator-rights.html">Administrator rights</a>.</p>
+<p>All four texts may hold variables. They are filled in when the installation finishes, so <code>%MAINDIR%</code> is the directory the user chose in your wizard, and a name such as <code>%APPTITLE%</code> is whatever your script set it to.</p>
+<div class="callout trap"><strong>The uninstall folder must be known by the end.</strong><p>If its variable was never set, the installer cannot tell where to put the uninstaller. It does not fail the installation over that: it says what is wrong, and ends as an installer without uninstall support would. Compile warns you when no line of the script sets the variable, so you hear of it first.</p></div>
+<p>You may change the name from version to version. Windows knows the entry by the Product ID and not by the name, so installing a new version under a new name replaces the old entry: name, publisher, version and all.</p>
 
 </section>
 <section id="recorded">
 <h2>What is recorded</h2>
 <div class="table"><table>
-<thead><tr><th>While the log is open, this is recorded</th><th>and undone like this</th></tr></thead>
+<thead><tr><th>This is recorded</th><th>and uninstall undoes it like this</th></tr></thead>
 <tbody>
 <tr><td>Each file written by <a href="../actions/install-file-s.html">Install File(s)</a>, <a href="../actions/copy-local-file-s.html">Copy Local File(s)</a> or <a href="../actions/download-file.html">Download File</a></td><td>Deleted, kept, or kept if changed, as the line's <a href="../learn/replacing-files.html#on-uninstall">When uninstalling</a> says.</td></tr>
 <tr><td>A shortcut; the uninstaller itself</td><td>Deleted.</td></tr>
 <tr><td>A file that <a href="../actions/edit-ini-file.html">Edit INI File</a>, <a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a> or <a href="../actions/read-write-binary-file.html">Read/Write Binary File</a> created because it was not there yet</td><td>Deleted.</td></tr>
+<tr><td>A line that <a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a> put into a file that was already there, and the <code>.bak</code> copy it made</td><td>The line is taken out again, or with Replace given its old text back. The copy is deleted.</td></tr>
+<tr><td>Each line that <a href="../actions/read-update-text-file.html">Read/Update Text File</a> changed with Update Lines</td><td>Given its old text back.</td></tr>
+<tr><td>Bytes that <a href="../actions/read-write-binary-file.html">Read/Write Binary File</a> wrote into a file that was already there, up to 64 KB a line</td><td>The bytes that were there are put back.</td></tr>
 <tr><td>Each directory that was created, asked for or needed</td><td>Removed when it is empty.</td></tr>
-<tr><td>A registry value that was set; a key that was created</td><td>The value is deleted; the key when no key is left below it.</td></tr>
-<tr><td>An INI value that was set</td><td>Deleted.</td></tr>
+<tr><td>A registry value or an INI value that was not there before</td><td>Deleted. A registry key that was created goes when no key is left below it.</td></tr>
+<tr><td>A registry value or an INI value that held something else before</td><td>Given back what it held, as long as it still holds what the installer wrote.</td></tr>
 <tr><td>A library or font that was registered; a service that was created</td><td>Unregistered; taken out of use; stopped and removed.</td></tr>
 <tr><td>A directory added to the PATH</td><td>Taken out again.</td></tr>
 </tbody></table></div>
-<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; lines and bytes put into files that were already on the computer; and whatever a program started with <a href="../actions/execute-program.html">Execute Program</a> did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
-<p>To keep something on purpose, bracket its lines with the log's <code>Stop Writing</code> and <code>Resume Writing</code>.</p>
+<p><b>Not undone by uninstall:</b> deletions and renames; file attributes; and whatever a program started with <a href="../actions/execute-program.html">Execute Program</a> or a function called with <a href="../actions/call-dll-function.html">Call DLL Function</a> did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
+<div class="callout"><strong>Once fully installed, the old file is the old file.</strong><p>A file your installer replaced is not brought back by uninstall. The copy that was kept of it is there for a <a href="../learn/cancelling.html">cancelled installation</a>, and is deleted when the installation finishes. By the time somebody uninstalls, months may have passed, and nobody wants a program from then back.</p></div>
+
+</section>
+<section id="edited-files">
+<h2>A file your installer only edited</h2>
+<p>A file that was on the computer before your installer came is not yours, and by the time of the uninstall its owner may have changed it again. So uninstall never puts back an old copy of such a file. It takes out what your installer put in, and nothing more:</p>
+<ul>
+<li>An inserted line is looked for by its exact text, and the first line that still reads that way is removed. A replaced line gets its old text back in the same way.</li>
+<li>Written bytes are put back as they were only when the bytes at that place are still exactly the ones your installer wrote.</li>
+<li>A registry or INI value gets its earlier value back only when it still holds the one your installer wrote.</li>
+<li>Whatever no longer matches, because somebody changed it since, is left alone. So is everything else in the file. A text file keeps its encoding and its line ends.</li>
+</ul>
+
+</section>
+<section id="keeping">
+<h2>Keeping something on purpose</h2>
+<p>Every action that records its work can be told that uninstall is to leave it, one line at a time:</p>
+<ul>
+<li>The file actions have <b>When uninstalling</b>: <code>Keep</code> leaves the file where it is.</li>
+<li>The others have a box <b>Undo this when uninstalling</b>, ticked unless you untick it: <a href="../actions/create-directory.html">Create Directory</a>, <a href="../actions/edit-ini-file.html">Edit INI File</a>, <a href="../actions/insert-line-into-text-file.html">Insert Line Into Text File</a>, <a href="../actions/read-update-text-file.html">Read/Update Text File</a>, <a href="../actions/read-write-binary-file.html">Read/Write Binary File</a>, <a href="../actions/edit-registry.html">Edit Registry</a>, <a href="../actions/create-shortcut.html">Create Shortcut</a>, <a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a>, <a href="../actions/register-font.html">Register Font</a>, <a href="../actions/create-service.html">Create Service</a> and <a href="../actions/add-directory-to-path.html">Add Directory to Path</a>.</li>
+</ul>
+<p>For a whole stretch of lines, bracket them with <a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a>:</p>
+<pre class="script"><code>Install File(s) files\*.* to %MAINDIR%
+Stop Recording
+Install File(s) defaults.ini to %MAINDIR%\settings.ini
+Resume Recording</code></pre>
+<p>All three are about uninstall, later. A <a href="../learn/cancelling.html">cancelled installation</a> is put back whole, these lines included: it never came about, so nothing of it is worth keeping.</p>
 
 </section>
 <section id="the-user">
@@ -58,11 +100,25 @@ Register Uninstall &quot;My App&quot;</code></pre>
 </section>
 <section id="updates">
 <h2>Installing over an older version</h2>
-<p>Opening a log that already exists continues it. Installing a new version over an old one keeps the old records, and one uninstall removes both. The log is plain text, written line by line as things happen, so even an installation that stopped half way can be removed.</p>
+<p>When the uninstall folder already holds an <code>Install.log</code>, the new records are added to it. Installing a new version over an old one keeps the old records, and one uninstall removes both.</p>
+<p>The entry under Installed apps is the same one, because the <a href="../learn/settings.html#product-id">Product ID</a> is the same. The new installer writes its own name, publisher and version into it, so a renamed product shows its new name and is still listed once.</p>
+<div class="callout trap"><strong>Install the new version to the folder of the old one.</strong><p>The entry points to one uninstaller. If version 2 goes to another folder than version 1 did, the entry is version 2's from then on, and what version 1 left in its folder stays there with nothing to remove it. An installation directory that does not carry the version in its name avoids that.</p></div>
 
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/open-close-install-log.html">Open/Close Install.log</a><a href="../actions/register-uninstall.html">Register Uninstall</a><a href="../actions/add-text-to-install-log.html">Add Text to Install.log</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/first-installer.html">Your first installer</a></div></section>
-<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/administrator-rights.html">&larr; Administrator rights</a><a class="next" href="../learn/restarts.html">Restarts &rarr;</a></nav>
+<section id="without">
+<h2>An installer without uninstall</h2>
+<p>Some installers have nothing to take back later: a one-off tool, a patch, files copied to a folder the user chose. For those, untick <b>Include uninstall support</b> in Settings. Such an installer still undoes an installation that is cancelled or fails. But when it finishes, it throws its record away: no uninstaller, no install log, no entry under Installed apps.</p>
+
+</section>
+<section id="older-scripts">
+<h2>Scripts from before version 0.11</h2>
+<p>Until version 0.11 a script had to ask for all this itself, with an <code>Open Log</code> line and a <a href="../actions/register-uninstall.html">Register Uninstall</a> line. Such a script still works, and is listed once, as before: a Register Uninstall line gives the details in place of Settings, and the file an Open Log line names is used as the install log. Compile gives a warning for each of the two lines. To bring a script up to date, put the details in Settings and delete both; but see <a href="../actions/register-uninstall.html">Register Uninstall</a> first if your users have the old version installed.</p>
+<p>One thing is different for such a script: what it does <em>before</em> its Open Log line is now recorded too.</p>
+<p>The action that held <code>Open Log</code> was called Open/Close Install.log then, with <code>Stop Writing</code> and <code>Resume Writing</code>. It is <a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a> now. Studio shows the lines of an old script under the new names, and they do what they did.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/cancelling.html">Cancelling and rolling back</a><a href="../learn/settings.html">Settings</a><a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a><a href="../actions/add-text-to-install-log.html">Add Text to Install.log</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/first-installer.html">Your first installer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/administrator-rights.html">&larr; Administrator rights</a><a class="next" href="../learn/cancelling.html">Cancelling and rolling back &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>
 </body>

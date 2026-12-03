@@ -32,7 +32,7 @@ End</code></pre>
 <h2>When a line fails</h2>
 <p>A line that cannot do its work stops the script. Setup shows a message with the reason and the script line, and ends with exit code 1. In a silent installation there is no message, only the exit code.</p>
 <p>There is no "on error resume next". Instead, look before you leap: test for the condition first (does the file exist, is the service there, is the server reachable), or use the action's result variable where it has one.</p>
-<p>What was installed before the failing line stays, and so does the install log, so a half-finished installation can still be uninstalled.</p>
+<p>Nothing is left half done. Before the message appears, the installer undoes what the script had changed up to the failing line, and the message ends with "The changes made so far were undone." See <a href="../learn/cancelling.html">Cancelling and rolling back</a> for what that covers, and for the few things it cannot take back, such as what a program you started has done.</p>
 
 </section>
 <section id="full-paths">
@@ -41,7 +41,7 @@ End</code></pre>
 <p>If you meet this error, the usual cause is a variable name that is misspelled or set too late. <a href="../learn/stepping.html">Step through the script</a> and watch the Variables panel.</p>
 
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/lines-and-blocks.html">Lines and blocks</a><a href="../learn/variables.html">Variables</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/stepping.html">Stepping and what Compile checks</a><a href="../actions/exit-installation.html">Exit Installation</a></div></section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/lines-and-blocks.html">Lines and blocks</a><a href="../learn/variables.html">Variables</a><a href="../learn/cancelling.html">Cancelling and rolling back</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/stepping.html">Stepping and what Compile checks</a><a href="../actions/exit-installation.html">Exit Installation</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../learn/lines-and-blocks.html">&larr; Lines and blocks</a><a class="next" href="../learn/variables.html">Variables &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>

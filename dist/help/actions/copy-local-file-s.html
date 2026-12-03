@@ -35,7 +35,7 @@
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p><code>%INST%</code> is the folder the installer was started from, which makes it the way to reach files shipped beside it. Windows does not start a program of 4 GB or more, so this is also how very large products are installed.</p>
 <p>A copied file keeps the date of its source.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A single source file that is not there stops the script. A pattern that matches nothing copies nothing and is not an error. A path that is not full stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Each file written is recorded, and treated as <b>When uninstalling</b> says. The source files are never touched.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A single source file that is not there stops the script. A pattern that matches nothing copies nothing and is not an error. A path that is not full stops the script.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Each file written is recorded, and treated as <b>When uninstalling</b> says. The source files are never touched. A file that was replaced comes back only when the installation is <a href="../learn/cancelling.html">cancelled or fails</a>.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

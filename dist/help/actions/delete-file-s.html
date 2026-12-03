@@ -26,7 +26,7 @@
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>Read-only files are deleted too. A file that is not there is not an error.</p>
 <p>Be sure of the path. Because every file action insists on a full path, a line whose variable was never set is refused instead of deleting in whatever directory the installer happened to start from.</p>
-<dl class="facts"><dt>If it fails</dt><dd>A file in use stops the script. So does a path that is not full.</dd><dt>In a test run</dt><dd>Simulate does not delete a real file: it is left where it is, and later lines still find it. Preview skips the line.</dd><dt>On uninstall</dt><dd>Deletions are not recorded. Uninstall does not bring a deleted file back.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>A file in use stops the script. So does a path that is not full.</dd><dt>In a test run</dt><dd>Simulate does not delete a real file: it is left where it is, and later lines still find it. Preview skips the line.</dd><dt>On uninstall</dt><dd>Uninstall does not bring a deleted file back. A <a href="../learn/cancelling.html">cancelled installation</a> does: a copy of each deleted file is kept until the installation has finished.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>

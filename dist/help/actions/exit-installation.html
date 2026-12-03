@@ -23,9 +23,11 @@
 <h2>Details</h2>
 <div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
 <tr><td>Exit code<span class="key">In the file: <code>Exit Code</code></span></td><td class="value">Text. <b>0</b> to begin with.</td><td>The number the installer returns to whoever started it. <code>0</code> means success by convention. Give each way out a number of its own and a calling program or script can tell them apart.</td></tr>
+<tr><td>Undo the changes made so far<span class="key">In the file: <code>Undo Changes</code></span></td><td class="value"><b>If Exit Code Is Not 0</b>, Always, Never</td><td>Whether everything the script has changed up to this line is put back. <code>If Exit Code Is Not 0</code>, the default, undoes when the code says the installation did not come about. <code>Always</code> undoes whatever the code, and <code>Never</code> leaves everything as it is.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
-<p>An install log that is open stays as it is, so whatever was installed up to this line can still be uninstalled.</p>
+<p>An installer records what it changes from its first line. When this line ends the installation with an exit code other than <code>0</code>, all of it is undone, newest first: installed files go, files that were replaced come back, registry and INI values get what they held before. Nothing is asked, since it is your script that ends the installation and not the user. See <a href="../learn/cancelling.html">Cancelling and rolling back</a>.</p>
+<p>Choose <code>Never</code> when the code is not a failure, for example when it tells a calling script which of several good ways the installation went. With exit code <code>0</code> the installation counts as finished: it stays, and can be uninstalled later.</p>
 <p>The codes <code>1</code> and <code>3010</code> have meanings of their own: see <a href="../learn/silent-installs.html">Silent installs and exit codes</a>.</p>
 <dl class="facts"><dt>In a test run</dt><dd>Works the same in Run, Simulate and Preview.</dd></dl>
 </section>
@@ -37,7 +39,7 @@
    Exit Installation with code 2
 End</code></pre>
 <h3>Result</h3>
-<p>When the file is missing, the user sees the message, and after OK the installer ends. A script or management tool that started the installer receives exit code 2.</p>
+<p>When the file is missing, the user sees the message, and after OK the installer ends. A script or management tool that started the installer receives exit code 2. Had the script already installed something, it would be undone, because 2 is not 0.</p>
 </section>
 <section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/display-message.html">Display Message</a><a href="../actions/jump-to.html">Jump To</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/results-and-errors.html">Results and errors</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../actions/jump-to.html">&larr; Jump To</a><a class="next" href="../actions/include-script.html">Include Script &rarr;</a></nav>

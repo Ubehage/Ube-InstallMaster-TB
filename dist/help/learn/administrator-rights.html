@@ -9,44 +9,78 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#the-switch">The switch</a><a href="#warnings">Compile warnings</a><a href="#in-studio">In Studio</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/administrator-rights.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#install-for">Install for</a><a href="#the-switch">The switch</a><a href="#asking">Letting the user choose</a><a href="#warnings">Compile warnings</a><a href="#in-studio">In Studio</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/administrator-rights.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Windows / Administrator rights</p>
 <section id="overview">
 <h1>Administrator rights</h1>
-<p class="lede">Some places on a computer are protected: Program Files, the shared part of the registry, services. An installer that writes there needs administrator rights, and it has to ask for them before its first line runs.</p>
-<p>A program cannot gain administrator rights while it is running. So the question is settled when you compile: either the installer asks for the rights when it starts, through the Windows consent prompt, or it runs with the rights of whoever started it.</p>
+<p class="lede">Some places on a computer are protected: Program Files, the shared part of the registry, services. An installer that writes there needs administrator rights, and it gets them by asking Windows before it changes anything.</p>
+<p>A program cannot gain administrator rights while it is running. It has to be started with them, through the Windows consent prompt. Two things in <a href="../learn/settings.html">Settings</a> decide whether your installer is.</p>
 
 </section>
-<section id="the-switch">
-<h2>One switch</h2>
-<p>The switch is <b>Ask for administrator rights when the installer starts</b>, in <a href="../learn/settings.html">Settings</a>. It is on unless you turn it off.</p>
+<section id="install-for">
+<h2>For everyone, or for one user</h2>
+<p><b>Install for</b> is the first thing to decide, because the rest follows from it.</p>
 <div class="table"><table>
-<thead><tr><th></th><th>What happens</th><th>Install to</th></tr></thead>
+<thead><tr><th>Install for</th><th>What happens</th><th>Install to</th></tr></thead>
 <tbody>
-<tr><td><b>On</b></td><td>Windows asks before the installer starts. A user who declines never sees it.</td><td>Places for all users: <code>%PROGRAM_FILES%</code>, the <code>COMMON_</code> folders, <code>HKEY_LOCAL_MACHINE</code>.</td></tr>
-<tr><td><b>Off</b></td><td>The installer starts without a prompt and can do what the user can do.</td><td>The user's own places: <code>%LOCALAPPDATA%</code>, <code>%APPDATA%</code>, <code>%PROGRAMS%</code>, <code>HKEY_CURRENT_USER</code>.</td></tr>
+<tr><td><b>All users of the computer</b><br>(every new script)</td><td>Windows asks before the installer starts. A user who declines never sees it. The program is listed under Installed apps for everyone.</td><td>Places for all users: <code>%PROGRAM_FILES%</code>, <code>HKEY_LOCAL_MACHINE</code>, and for shortcuts <code>%APP_PROGRAMS%</code> and <code>%APP_DESKTOP%</code>.</td></tr>
+<tr><td><b>Only the user who installs it</b></td><td>The program is listed for that user. Whether Windows asks is up to the switch below.</td><td>The user's own places: a folder below <code>%LOCALAPPDATA%\Programs</code>, <code>HKEY_CURRENT_USER</code>, and the same two <code>APP_</code> folders, which are now the user's own.</td></tr>
 </tbody></table></div>
 <p>Pick one and stay consistent. The mix to avoid is an installer <em>with</em> the rights writing to the user's own places: it runs as the administrator, so <code>%APPDATA%</code> and <code>HKEY_CURRENT_USER</code> may belong to a different person than the one who will use the program.</p>
 
 </section>
+<section id="the-switch">
+<h2>The switch</h2>
+<p><b>Ask for administrator rights when the installer starts</b> is on unless you turn it off. It does not depend on whom you install for, and it adds to it:</p>
+<ul>
+<li>An installer <b>for all users</b> always asks. The switch makes no difference there.</li>
+<li>An installer <b>for one user</b> asks when the switch is on, and starts without a prompt when it is off. Turn it off for a program a user installs for themselves; leave it on when the installer still has to do something protected, such as installing a service.</li>
+</ul>
+
+</section>
+<section id="asking">
+<h2>Letting the user choose</h2>
+<p>Whom the installer installs for is kept in a variable, <code>ALL_USERS</code>, which holds <code>Yes</code> or <code>No</code>. It starts with what Settings says, and your script may change it. So an installer can ask:</p>
+<pre class="script"><code>Set Variable MAINDIR to %LOCALAPPDATA%\Programs\My App
+Custom Dialog &quot;Who is it for?&quot;
+If ALL_USERS Equals &quot;Yes&quot; then
+   Set Variable MAINDIR to %PROGRAM_FILES%\My App
+End
+Install File(s) files\*.* to %MAINDIR%
+Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe</code></pre>
+<p>On the dialog, give two <a href="../controls/radio-button.html">Radio Button</a>s the variable <code>ALL_USERS</code>, one with the value <code>Yes</code> and one with <code>No</code>. The dialog opens with the choice from Settings selected. Everything that follows the variable follows the user's answer: the entry under Installed apps, and the three <code>APP_</code> folders.</p>
+<p>Set <b>Install for</b> to <b>Only the user who installs it</b> and turn the switch off for such an installer. Then it starts without a prompt, and asks Windows only when the user chooses everyone.</p>
+
+<h3 id="restart">What happens when the answer is everyone</h3>
+<p>The installer is running without the rights, and now it needs them. Just before its first line that changes the computer, it starts itself again through the consent prompt and hands over where it stood. The user sees the Windows prompt, and then the installation goes on. Underneath, the second start runs your script from the top, with two differences:</p>
+<ul>
+<li><b>What the user has already answered is not asked again.</b> Dialogs, prompts and messages that were answered before are passed over, with their answers kept, as a <a href="../learn/silent-installs.html">silent installation</a> passes over a dialog. Every variable has the value it had.</li>
+<li><b><code>RESTARTED</code> is <code>Yes</code>.</b> In every other run it is <code>No</code>. Most scripts never look at it.</li>
+</ul>
+<p>The lines before the first change do run a second time. That is harmless for lines that set variables or look something up. If one of them should run only once, such as an <a href="../actions/execute-program.html">Execute Program</a> that checks for a prerequisite, put it in an <code>If RESTARTED Equals "No"</code> block.</p>
+<p>If the user declines the Windows prompt, the installer says that it needs administrator rights to install for all users, and ends with exit code 1. Nothing has been changed at that point.</p>
+
+<div class="callout trap"><strong>Settle it before you install anything.</strong><p><code>ALL_USERS</code> may change only until the installer has changed something on the computer. After that, a line that gives it another value fails, and the installation is <a href="../learn/cancelling.html">rolled back</a>: half an installation for everyone and half for one user is not something to leave behind. It does not matter how the script gets to the line. A jump back, a loop coming round again, or <b>Back</b> in a wizard to the page that asks are all the same to the installer. Storing the value it already has is not a change. A program you start with <a href="../actions/execute-program.html">Execute Program</a> does not count as a change, so you may run one first and decide by what it reports.</p><p>Compile warns you when it sees a line that stores into <code>ALL_USERS</code> below one that changes the computer, or one that the script can come back to after such a line. Ask the question early, and the rule never touches you.</p></div>
+
+</section>
 <section id="warnings">
 <h2>Compile watches for you</h2>
-<p>With the switch off, Compile gives a warning for each line that will not work without the rights, and builds the installer anyway. It finds a line that:</p>
+<p>In an installer that does not ask for the rights (for one user, with the switch off), Compile gives a warning for each line that will not work without them, and builds the installer anyway. It finds a line that:</p>
 <ul>
 <li>writes, deletes or renames below Program Files, Common Files, the Windows directories, or a <code>COMMON_</code> folder;</li>
 <li>edits <code>HKEY_LOCAL_MACHINE</code> or <code>HKEY_CLASSES_ROOT</code>;</li>
-<li>registers something for all users: <a href="../actions/register-uninstall.html">Register Uninstall</a>, <a href="../actions/add-directory-to-path.html">Add Directory to Path</a>, <a href="../actions/register-font.html">Register Font</a>;</li>
+<li>registers something for all users: <a href="../actions/add-directory-to-path.html">Add Directory to Path</a> or <a href="../actions/register-font.html">Register Font</a>;</li>
 <li>registers a library, or creates, starts or stops a service.</li>
 </ul>
-<p>Variables are followed. After <code>Set Variable MAINDIR to %PROGRAM_FILES%\My App</code>, a line that writes to <code>%MAINDIR%</code> counts, and so does a <a href="../actions/browse-for-directory.html">Browse for Directory</a> whose default is such a place.</p>
+<p>Variables are followed. After <code>Set Variable MAINDIR to %PROGRAM_FILES%\My App</code>, a line that writes to <code>%MAINDIR%</code> counts, and so does a <a href="../actions/browse-for-directory.html">Browse for Directory</a> whose default is such a place. In a script that lets the user choose, as above, those warnings are about the lines that run only for everyone; they are right to be there, and you can leave them.</p>
 <p>What Compile cannot foresee is a folder the user picks when the default was harmless. <a href="../actions/require-administrator.html">Require Administrator</a> is for that case: it stops the script with a message when the rights are missing.</p>
 
 </section>
 <section id="in-studio">
 <h2>When you test in Studio</h2>
-<p>A script run from Studio has <em>Studio's</em> rights, not the installer's. Studio warns you before a real run (<kbd>F5</kbd>) of a script with lines that need rights it does not have. Simulate and Preview need none, which is one more reason to test with them first, and to try the real thing with the compiled installer.</p>
-<p>The uninstaller follows the installer: when the installer asked for the rights, the install log says so, and the uninstaller asks too.</p>
+<p>A script run from Studio has <em>Studio's</em> rights, not the installer's, and Studio never starts itself again to get more. It warns you before a real run (<kbd>F5</kbd>) of a script with lines that need rights it does not have. Simulate and Preview need none, which is one more reason to test with them first, and to try the real thing with the compiled installer.</p>
+<p>The uninstaller follows the installation: when it was made with the rights or for all users, the install log says so, and the uninstaller asks too.</p>
 
 </section>
 <section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/require-administrator.html">Require Administrator</a><a href="../learn/settings.html">Settings</a><a href="../learn/variables.html">Variables</a><a href="../learn/shortcuts.html">Shortcuts</a><a href="../learn/registry.html">The registry</a><a href="../learn/testing.html">Testing a script</a></div></section>

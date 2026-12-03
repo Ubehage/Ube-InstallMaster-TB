@@ -99,7 +99,7 @@ item: Remark
 
 **Administrator rights.** `Administrator Rights=No` builds an installer that does not ask for them; see [Administrator rights](#administrator-rights). Without the field the installer asks.
 
-**Install For.** `Install For=Current User` builds an installer for the user who runs it. Without the field the installer is for all users of the computer, which is the default for every script, and asks for administrator rights when it starts whatever `Administrator Rights` says. The field is where the variable `ALL_USERS` starts; see [All users or the current user](#all-users-or-the-current-user).
+**Install For.** `Install For=Current User` builds an installer for the user who runs it, and `Install For=All Users` one for all users of the computer, which asks for administrator rights when it starts whatever `Administrator Rights` says. Without the field the installer is for all users, with one exception: a script with `Administrator Rights=No` is then for the current user, so that a script written before this field existed keeps an installer that does not ask. Studio writes `All Users` only where it is needed, beside `Administrator Rights=No`. The field is where the variable `ALL_USERS` starts; see [All users or the current user](#all-users-or-the-current-user).
 
 **Uninstall.** An installer sets up uninstall by itself when an installation finishes; see [Uninstall](#uninstall). These fields say how:
 
@@ -421,7 +421,7 @@ In a test run nothing is posted: the server is somewhere a sandbox does not reac
 
 An installer asks for administrator rights when it starts, through the Windows consent prompt, unless its script turns that off. The switch is **Ask for administrator rights when the installer starts** in Settings, stored as `Administrator Rights=No` in the [settings block](#settings) when it is off. A program cannot gain the rights while it runs, so this is settled when the script is compiled, and the installer asks once, before the first line runs.
 
-An installer for all users (`Install For` absent) asks whatever the switch says. The switch is not replaced by that setting; it adds to it, so an installer for the current user can ask as well. The one case in which an installer asks later than at its start is described in [All users or the current user](#all-users-or-the-current-user).
+An installer for all users (`Install For=All Users`, or absent with the switch on) asks whatever the switch says. The switch is not replaced by that setting; it adds to it, so an installer for the current user can ask as well. The one case in which an installer asks later than at its start is described in [All users or the current user](#all-users-or-the-current-user).
 
 An installer for the current user that only writes to the user's own folders and registry works without the rights, and with the switch off it starts without a prompt. Compile then gives a warning for each line that will not work, which is a line that:
 
@@ -444,7 +444,7 @@ The install log of an installer that asked for the rights, or that installed for
 
 Owner's decisions, 2026-12-03. Whether a program is installed for all users of the computer or for the user who runs the installer is one choice, kept in the variable `ALL_USERS` as `Yes` or `No`.
 
-**Where it starts.** From `Install For` in the [settings block](#settings): `Yes` unless the field says `Current User`. A value given on the command line (`Setup.exe ALL_USERS=No`) wins, as for any variable.
+**Where it starts.** From `Install For` in the [settings block](#settings): `Yes` for `All Users`, `No` for `Current User`, and without the field `Yes` unless `Administrator Rights` is `No`. A value given on the command line (`Setup.exe ALL_USERS=No`) wins, as for any variable.
 
 **Changing it.** A script may change it with `Set Variable`, or from a dialog: a control or button of a `Custom Dialog` that stores into `ALL_USERS`. After every line the installer writes the value back as exactly `Yes` or `No`; anything that is not Yes, in any capitals, is No. An input control of a dialog starts with the value its variable has, so a pair of Radio Buttons with the variable `ALL_USERS` and the values `Yes` and `No` opens with the present choice selected.
 

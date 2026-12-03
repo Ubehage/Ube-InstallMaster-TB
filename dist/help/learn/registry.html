@@ -57,7 +57,7 @@ End</code></pre>
 <h2>Which part of the registry</h2>
 <p><code>HKEY_CURRENT_USER</code> belongs to the user and needs no special rights. <code>HKEY_LOCAL_MACHINE</code> and <code>HKEY_CLASSES_ROOT</code> are shared by all users and need <a href="../learn/administrator-rights.html">administrator rights</a>. Match the root to the rest of the installation: an installer that puts files in Program Files should write its settings to <code>HKEY_LOCAL_MACHINE</code>.</p>
 <div class="callout trap"><strong>Setup is a 64-bit program.</strong><p>It sees the 64-bit registry and the real <code>System32</code>. If your program is 32-bit and looks for its keys in the 32-bit view, name that key yourself: <code>Software\WOW6432Node\My App</code>.</p></div>
-<p>With an <a href="../learn/uninstall.html">install log</a> open, a value that is set and a key that is created are recorded. Uninstall deletes the value, and the key when nothing is left below it.</p>
+<p>A value that is set and a key that is created are <a href="../learn/uninstall.html">recorded</a>. Uninstall deletes the value, and the key when nothing is left below it.</p>
 
 </section>
 <section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/edit-registry.html">Edit Registry</a><a href="../actions/get-registry-key-value.html">Get Registry Key Value</a><a href="../learn/administrator-rights.html">Administrator rights</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/variables.html">Variables</a></div></section>

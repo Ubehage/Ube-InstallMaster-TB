@@ -27,7 +27,7 @@
 <tr><td>Default value<span class="key">In the file: <code>Default</code></span></td><td class="value">Text</td><td>What the box holds to begin with.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
-<p>Cancel ends the installation with exit code 1. If that is not what you want, ask with a <a href="../actions/custom-dialog.html">Custom Dialog</a>, which has only the buttons you give it.</p>
+<p>Cancel asks "Do you want to cancel the installation?". On No the prompt is shown again. On Yes the installation ends with exit code 1, and whatever the script has changed by then is undone: see <a href="../learn/cancelling.html">Cancelling and rolling back</a>. If that is not what you want, ask with a <a href="../actions/custom-dialog.html">Custom Dialog</a>, which has only the buttons you give it.</p>
 <p>In a silent installation no window is shown and the answer is the default.</p>
 <dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run.</dd></dl>
 </section>

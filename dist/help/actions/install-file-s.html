@@ -36,7 +36,7 @@
 <div class="callout trap"><strong>One file needs a file name as its destination.</strong><p><code>app.exe</code> to <code>%MAINDIR%</code> installs a file <em>named</em> like the directory. Either name the file (<code>%MAINDIR%\app.exe</code>) or use a pattern (<code>*.exe</code>), which takes a directory.</p></div>
 <p>Directories are created as needed. A file keeps the date it had on your machine. One line can install thousands of files, and a file named by several lines is packed only once.</p>
 <p>When a file in use is replaced, the variable <code>RESTART</code> becomes <code>1</code> and the user is asked about restarting when the script ends. See <a href="../learn/restarts.html">Restarts</a>.</p>
-<dl class="facts"><dt>If it fails</dt><dd>Compile reports a source file that does not exist and a pattern that matches nothing. On the user's computer, a destination that is not a full path stops the script, and so does a file in use when both in-use options are off.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Each file written is recorded, and treated as <b>When uninstalling</b> says. Directories created for the files are removed when they are empty.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>Compile reports a source file that does not exist and a pattern that matches nothing. On the user's computer, a destination that is not a full path stops the script, and so does a file in use when both in-use options are off.</dd><dt>In a test run</dt><dd>Simulate carries it out in the sandbox, so nothing on the real computer changes. Preview skips it.</dd><dt>On uninstall</dt><dd>Each file written is recorded, and treated as <b>When uninstalling</b> says. Directories created for the files are removed when they are empty. A file that was replaced is not brought back by uninstall; it is brought back when the installation is <a href="../learn/cancelling.html">cancelled or fails</a>.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>
@@ -46,7 +46,7 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 <h3>Result</h3>
 <p>The user's directory holds <code>My App.exe</code> and a copy of everything in your <code>files</code> folder, with the same subfolders. While the second line works, the progress bar moves with the bytes written.</p>
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../actions/open-close-install-log.html">Open/Close Install.log</a></div></section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/copy-local-file-s.html">Copy Local File(s)</a><a href="../learn/installing-files.html">Installing files</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../actions/check-in-use-file.html">Check In-use File</a><a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../actions/find-file-in-path.html">&larr; Find File in Path</a><a class="next" href="../actions/copy-local-file-s.html">Copy Local File(s) &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>

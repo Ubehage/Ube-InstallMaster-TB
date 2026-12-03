@@ -24,11 +24,12 @@
 <tr><td>DLL or OCX file<span class="required">required</span><span class="key">In the file: <code>File</code></span></td><td class="value">A path</td><td>The DLL or OCX file. It must be on the computer already: install it first, then register it.</td></tr>
 <tr><td>Operation<span class="key">In the file: <code>Operation</code></span></td><td class="value"><b>Register</b>, Unregister</td><td><code>Register</code> or <code>Unregister</code>.</td></tr>
 <tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives <code>Yes</code> when it worked and <code>No</code> when not. Without a variable, a file that will not register stops the script.</td></tr>
+<tr><td>Undo this when uninstalling<span class="key">In the file: <code>Undo On Uninstall</code></span></td><td class="value">A box to tick. <b>Ticked</b> to begin with.</td><td>For Register. Ticked unless you untick it. Unticked, the registration is not recorded, and uninstall does not take it out.</td></tr>
 </tbody></table></div>
 <p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
 <p>Windows' own <code>regsvr32</code> does the work, without its message boxes, and 32-bit and 64-bit files both work.</p>
 <p>Registering for all users needs administrator rights. Compile cannot know whether a library registers itself for the current user only, so with the administrator switch off it warns about every line of this kind.</p>
-<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable says <code>No</code> and the script goes on. Without one, the script stops with a message.</dd><dt>In a test run</dt><dd>Simulate and Preview both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>A registration is recorded. Uninstall unregisters the file before it deletes it.</dd></dl>
+<dl class="facts"><dt>If it fails</dt><dd>With a variable, the variable says <code>No</code> and the script goes on. Without one, the script stops with a message.</dd><dt>In a test run</dt><dd>Simulate and Preview both leave this line out and say so in Messages. A variable that would receive its result is not set.</dd><dt>On uninstall</dt><dd>A registration is recorded. Uninstall unregisters the file before it deletes it. With <b>Undo this when uninstalling</b> unticked, the registration is not recorded and stays.</dd></dl>
 </section>
 <section id="example">
 <h2>Example</h2>
