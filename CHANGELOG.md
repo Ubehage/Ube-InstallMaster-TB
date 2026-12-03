@@ -2,7 +2,7 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
-### 0.12.0 (unreleased)
+### 0.12.0 (4 December 2026)
 
 - Added languages: an installer can carry more than English. Tick the languages on the new Languages tab of Settings; they are compiled into the installer, and what Setup says itself (the cancel question, the message after a rollback, the restart question, everything the uninstaller says) is said in the language in use.
 - Added four language packs in a `lang-packs` folder beside the programs: English, German, Spanish and Danish. Each is a plain text file that you can change, and you add a language by adding a file. A text that a pack lacks is shown in English.
@@ -11,6 +11,9 @@ What changed in each version of Ube InstallMaster, newest first. The text of a v
 - Added "Match the language of Windows" in Settings, off unless ticked: the installer starts in the language Windows is shown in, when it carries that language.
 - Added texts of your own to language packs: a `variables` section in a pack beside your script makes `%TEXT_WELCOME%` and the like show the text of the language in use.
 - Added the uninstaller's language: it speaks the language the installation ended in.
+- Added a Compile warning for a language that lacks a text of your own which another language has.
+- Changed what Compile says about an installer built with warnings: it starts "Built WITH 2 WARNINGS (read below)" and ends by saying so again, so it is not read as plain success.
+- Changed the Dialog examples template: its list of languages stores into `MANUAL_LANGUAGE`, because `LANGUAGE` now switches the installer's language.
 - Added a page to the manual: Languages.
 
 ### 0.11.1 (3 December 2026)

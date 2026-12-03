@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/languages.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Languages - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#what">What is translated</a><a href="#choose">Choosing them</a><a href="#variable">LANGUAGE</a><a href="#user">Letting the user choose</a><a href="#windows">Matching Windows</a><a href="#own">Your own texts</a><a href="#where">Where the files are</a><a href="#file">Inside a pack</a><a href="#uninstall">Uninstall</a><a href="#english">What stays English</a><a href="#testing">Testing</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/languages.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Talking to the user / Languages</p>
+<section id="overview">
+<h1>Languages</h1>
+<p class="lede">An installer can speak more than English. You choose the languages in Settings, they travel inside the installer, and a variable says which one is in use. The texts are in plain files that you can read, change and add to.</p>
+
+</section>
+<section id="what">
+<h2>What a language changes</h2>
+<p>An installer shows two kinds of text. Most of it is <em>yours</em>: the pages of your wizard, your messages, your progress lines. A little is the installer's <em>own</em>: "Do you want to cancel the installation?", the message after a rollback, the question before a restart, everything the uninstaller says.</p>
+<p>A language takes care of the second kind completely, and gives you a simple way to do the first.</p>
+<p>InstallMaster comes with four languages: <b>English</b>, <b>German</b>, <b>Spanish</b> and <b>Danish</b>.</p>
+
+</section>
+<section id="choose">
+<h2>Choosing the languages</h2>
+<p>Open <a href="../learn/settings.html#languages">Settings</a> and go to the <b>Languages</b> tab. Tick the languages your installer is to carry, pick the one it starts in, and you are done. Compile puts the ticked languages into the installer: it needs no files beside it.</p>
+<p>With nothing ticked, the installer is in English and nothing on this page applies. That is how every script starts.</p>
+<div class="callout"><strong>English is built in.</strong><p>The programs always have their English texts with them. They are used when no language is ticked, and for any single text a language pack does not have. So a pack that is missing a line is never a hole in a window: that one text appears in English.</p></div>
+
+</section>
+<section id="variable">
+<h2>LANGUAGE: the variable that decides</h2>
+<p>In an installer with languages, the variable <code>LANGUAGE</code> holds the name of the language in use: <code>English</code>, <code>German</code>, <code>Spanish</code>, <code>Danish</code>. It is set before your first line runs, to the first of these that applies:</p>
+<ol>
+<li>the value given on the command line, <code>Setup.exe LANGUAGE=German</code>;</li>
+<li>the language of Windows, if you ticked <b>Match the language of Windows</b> and one of your languages is that language;</li>
+<li>the <b>Default language</b> from Settings.</li>
+</ol>
+<p>Like <code>ALL_USERS</code>, it is a variable the installer acts on. Set it, and the installer switches from the next line on:</p>
+<pre class="script"><code>Set Variable LANGUAGE to German</code></pre>
+<p>A name that is not one of your languages means the built-in English.</p>
+<p>Two more variables go with it. <code>LANGUAGE_NAME</code> is what the language calls itself (<code>Deutsch</code>), which is what you would show to a user. <code>WINDOWS_LANGUAGE</code> is the display language of Windows as Windows writes it, such as <code>da-DK</code>; every script has that one, with or without languages.</p>
+<p>An installer <em>without</em> languages does not set <code>LANGUAGE</code> at all. A script written before there were languages may use that name for something of its own, and goes on working.</p>
+
+</section>
+<section id="user">
+<h2>Letting the user choose</h2>
+<p>One line asks:</p>
+<pre class="script"><code>Select Language</code></pre>
+<p><a href="../actions/select-language.html">Select Language</a> shows a small window with a list of your languages, each under its own name, and sets <code>LANGUAGE</code> to the choice. Put it before your first dialog.</p>
+<p>If you would rather have the list on a page of your own, a <a href="../controls/drop-down-list.html">Drop-down List</a> or a group of <a href="../controls/radio-button.html">Radio Buttons</a> that stores into <code>LANGUAGE</code> does the same: the installer switches when the page is left.</p>
+
+</section>
+<section id="windows">
+<h2>Matching the language of Windows</h2>
+<p><b>Match the language of Windows</b> on the Languages tab makes the installer start in the language Windows is shown in, when it carries that language. On a Danish Windows an installer with English, German and Danish starts in Danish; on a French Windows it starts in your default language.</p>
+<p>The box is off until you tick it. An installer speaks the language its author chose, unless the author says otherwise.</p>
+
+</section>
+<section id="own">
+<h2>Your own texts</h2>
+<p>Your dialogs and messages are yours to translate, and the language packs are where the translations go. A pack may have a section named <code>variables</code>:</p>
+<pre class="plain"><code>variables
+  TEXT_WELCOME=Willkommen bei %APPTITLE%
+  TEXT_CHOOSE_FOLDER=Wohin soll %APPTITLE% installiert werden?
+end</code></pre>
+<p>Each line becomes a script variable while that language is in use. So a label on your page says <code>%TEXT_WELCOME%</code>, and shows the German text in a German installation and the Danish one in a Danish one. When <code>LANGUAGE</code> changes, the variables change with it.</p>
+<p>The names are yours. A common beginning such as <code>TEXT_</code> keeps them apart from your other variables.</p>
+<p>A text may use other variables, as <code>%APPTITLE%</code> above. They are filled in when the text is <em>used</em>, so it does not matter whether <code>APPTITLE</code> is set before or after the language is chosen.</p>
+<div class="callout trap"><strong>Give every language every text.</strong><p>The installer's own texts fall back on English. Your own cannot: there is no built-in text for <code>TEXT_WELCOME</code>. A language that lacks one keeps the text of the language that was in use before, and when there was none, the label shows <code>%TEXT_WELCOME%</code> as it is written. Put the same names in every pack, the English one included.</p></div>
+
+</section>
+<section id="where">
+<h2>Where the files are</h2>
+<p>A language is one file, named after the language: <code>German.uil</code>. The programs look in two folders, both named <code>lang-packs</code>:</p>
+<div class="table"><table>
+<thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
+<tbody>
+<tr><td><code>lang-packs</code> beside Studio</td><td>The languages that came with InstallMaster, and any you add for all your installers.</td></tr>
+<tr><td><code>lang-packs</code> beside your script</td><td>Files for this one product. This is where your own texts go.</td></tr>
+</tbody></table></div>
+<p>A language may have a file in both. Then the file beside the script is laid over the other one: its lines win, and everything it does not mention stays. So the file beside your script can be as short as a <code>variables</code> section, and you still get every text of the installer itself from the pack that came with the program.</p>
+<p>The name you tick in Settings, and the value of <code>LANGUAGE</code>, is the file's name without <code>.uil</code>.</p>
+
+</section>
+<section id="file">
+<h2>Inside a language pack</h2>
+<p>A pack is a text file, saved as UTF-8, in the same style as a <a href="../learn/script-file.html">script file</a>. Open one in Notepad:</p>
+<pre class="plain"><code>Document Type: UIL
+language
+  Name=Dansk
+  English Name=Danish
+  Windows Language=da
+  Translated By=Ube Hage
+end
+texts: Cancelling
+  Cancel Question=Vil du annullere installationen?
+  Rolled Back=Installationen blev annulleret. Alt, hvad den havde &#230;ndret, er fortrudt.
+end
+texts: Uninstalling
+  Remove Question=Vil du fjerne %TITLE% fra denne computer?
+end</code></pre>
+<ul>
+<li><b>language</b> says what the language calls itself (shown by <a href="../actions/select-language.html">Select Language</a>), its English name, and what Windows calls it: <code>da</code> for Danish wherever it is spoken, or <code>pt-BR</code> for one region only. That last line is what <b>Match the language of Windows</b> goes by.</li>
+<li><b>texts: <em>Section</em></b> holds the installer's own texts. The section says where a text is shown, and the name before the <code>=</code> says which one it is. Change what comes after the <code>=</code>, never what comes before.</li>
+<li>A word between percent signs, such as <code>%TITLE%</code>, is filled in by the installer when the text is shown. Keep it in your translation, wherever in the sentence it belongs.</li>
+<li>A text of several lines repeats its name, one line each.</li>
+<li>There are no quotes and no escapes. What you write after the <code>=</code> is what the user reads.</li>
+</ul>
+<p>All four shipped packs are yours to edit, the English one too. If you think "Do you want to cancel the installation?" should read differently in your installers, change that line in <code>English.uil</code> and tick English.</p>
+<p>To add a language, copy <code>English.uil</code> to a new name, such as <code>French.uil</code>, translate what comes after each <code>=</code>, and fill in the <code>language</code> lines. It appears on the Languages tab the next time you open Settings.</p>
+
+</section>
+<section id="uninstall">
+<h2>The uninstaller's language</h2>
+<p>The uninstaller speaks the language the installation ended in. If the user chose Spanish, the question "¿Desea quitar My App de este equipo?" comes in Spanish months later, on a computer that never had a <code>lang-packs</code> folder: the languages are inside <code>Uninstall.exe</code>, as they were inside the installer.</p>
+
+</section>
+<section id="english">
+<h2>What stays as it is</h2>
+<ul>
+<li><b>The buttons of a message box.</b> Yes, No, OK and Cancel in a <a href="../actions/display-message.html">Display Message</a>, and in the installer's own questions, are drawn by Windows in the language of Windows. A German installer on an English Windows asks "Möchten Sie die Installation abbrechen?" above buttons that say Yes and No.</li>
+<li><b>The reason inside an error message.</b> When a line fails, the frame around the message is in the user's language, and the reason itself ("The source file ... does not exist") is in English. It is written for you, the author, and for whoever your user forwards it to.</li>
+<li><b>The Windows folder and file choosers</b> are Windows' own, and so in its language.</li>
+<li><b>Studio</b>, and what a test run notes in Messages.</li>
+</ul>
+
+</section>
+<section id="testing">
+<h2>Trying it out</h2>
+<p>Run, Simulate and Preview in Studio use the languages you ticked, read fresh from the two folders each time, so you can edit a pack and run again. To see another language without changing Settings, put a line at the top for the moment:</p>
+<pre class="script"><code>Set Variable LANGUAGE to Spanish</code></pre>
+<p>Compile stops with a message when a ticked language has no file, or when a file is not a language pack; the message names the file and the line.</p>
+<p>Compile warns when one language lacks a text of your own that another has, and names the language and the texts. The installer is built all the same, but the line about it then starts <b>Built WITH 1 WARNING (read below)</b>, so that it is not taken for plain success.</p>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/select-language.html">Select Language</a><a href="../learn/settings.html">Settings</a><a href="../learn/variables.html">Variables</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/uninstall.html">Uninstall</a><a href="../learn/script-file.html">The script file</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/progress.html">&larr; The progress bar</a><a class="next" href="../learn/installing-files.html">Installing files &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

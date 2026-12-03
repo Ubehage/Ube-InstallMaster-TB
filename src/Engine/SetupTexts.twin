@@ -39,7 +39,7 @@ Module SetupTexts
         mBuiltIn.Name = "English"
         mBuiltIn.EnglishName = "English"
         mBuiltIn.WindowsLanguage = "en"
-        mBuiltIn.TranslatedBy = "Ube InstallMaster"
+        mBuiltIn.TranslatedBy = "Ube Hage"
 
         ' Window titles, where the script gives none.
         Define "Titles", "Setup", "Setup"

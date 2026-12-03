@@ -51,6 +51,8 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 <tr><td><code>RESTARTED</code></td><td><code>No</code>, and <code>Yes</code> in an installer that started itself again to get <a href="../learn/administrator-rights.html#restart">administrator rights</a>.</td></tr>
 <tr><td><code>INSTALLED</code></td><td><code>Yes</code> when your product is on the computer already, <code>No</code> when it is not. See below.</td></tr>
 <tr><td><code>INSTALLED_NAME</code>, <code>INSTALLED_VERSION</code>, <code>INSTALLED_DIR</code>, <code>INSTALLED_FOR</code></td><td>Of the installed product: its name, its version, the folder it is in, and <code>All Users</code> or <code>Current User</code>. Empty when nothing is installed.</td></tr>
+<tr><td><code>LANGUAGE</code>, <code>LANGUAGE_NAME</code></td><td>In an installer that carries <a href="../learn/languages.html">languages</a>: the name of the one in use, such as <code>German</code>, and what that language calls itself, <code>Deutsch</code>. Set <code>LANGUAGE</code> and the installer switches. An installer without languages sets neither.</td></tr>
+<tr><td><code>WINDOWS_LANGUAGE</code></td><td>The language Windows is shown in, as Windows writes it: <code>en-US</code>, <code>da-DK</code>.</td></tr>
 <tr><td><code>WIN</code>, <code>SYS</code>, <code>SYS32</code></td><td>The Windows directory and its system directory.</td></tr>
 <tr><td><code>TEMP</code></td><td>The user's temporary directory.</td></tr>
 <tr><td><code>INST</code></td><td>The directory the installer was started from.</td></tr>
@@ -91,7 +93,7 @@ End</code></pre>
 <p>With that pattern, the same installer works for a person clicking through the wizard and for an administrator rolling it out <a href="../learn/silent-installs.html">silently</a>.</p>
 
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/set-variable.html">Set Variable</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/upgrades.html">Installing a new version over an old one</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/set-variable.html">Set Variable</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/languages.html">Languages</a><a href="../learn/upgrades.html">Installing a new version over an old one</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../learn/results-and-errors.html">&larr; Results and errors</a><a class="next" href="../learn/expressions.html">Comparisons and expressions &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>

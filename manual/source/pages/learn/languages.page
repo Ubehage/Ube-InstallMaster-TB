@@ -72,7 +72,7 @@ language
   Name=Dansk
   English Name=Danish
   Windows Language=da
-  Translated By=Ube InstallMaster
+  Translated By=Ube Hage
 end
 texts: Cancelling
   Cancel Question=Vil du annullere installationen?
@@ -109,3 +109,4 @@ end
 Set Variable LANGUAGE to Spanish
 ~~~
 <p>Compile stops with a message when a ticked language has no file, or when a file is not a language pack; the message names the file and the line.</p>
+<p>Compile warns when one language lacks a text of your own that another has, and names the language and the texts. The installer is built all the same, but the line about it then starts <b>Built WITH 1 WARNING (read below)</b>, so that it is not taken for plain success.</p>

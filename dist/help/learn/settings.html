@@ -9,13 +9,13 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Installer</a><a href="#install-for">Install for</a><a href="#uninstall">Uninstall</a><a href="#product-id">Product ID</a><a href="#remove-earlier">Earlier version</a><a href="#compiler-variables">Compiler variables</a><a href="#version">Version</a><a href="#consent">Consent prompt</a><a href="#one-script-several">Several installers</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/settings.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Installer</a><a href="#install-for">Install for</a><a href="#uninstall">Uninstall</a><a href="#product-id">Product ID</a><a href="#remove-earlier">Earlier version</a><a href="#compiler-variables">Compiler variables</a><a href="#languages">Languages</a><a href="#version">Version</a><a href="#consent">Consent prompt</a><a href="#one-script-several">Several installers</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/settings.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Building / Settings</p>
 <section id="overview">
 <h1>Settings</h1>
 <p class="lede">Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.</p>
-<p>The window has three tabs: <b>Installer</b>, <b>Uninstall</b> and <b>Compiler variables</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
+<p>The window has four tabs: <b>Installer</b>, <b>Uninstall</b>, <b>Compiler variables</b> and <b>Languages</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
 
 </section>
 <section id="details">
@@ -87,6 +87,19 @@
 <section id="compiler-variables">
 <h2>The Compiler variables tab</h2>
 <p>Names and values that exist when the installer is built. A script that does not use them leaves the list empty. See <a href="../learn/compiler-variables.html">Compiler variables</a>.</p>
+
+</section>
+<section id="languages">
+<h2>The Languages tab</h2>
+<p>The languages the installer carries besides its built-in English. A script that needs only English leaves the tab alone. <a href="../learn/languages.html">Languages</a> explains what a language does and how its file is written.</p>
+<div class="table"><table>
+<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>The list</b></td><td>Every language that has a file in the <code>lang-packs</code> folder beside Studio or in the one beside the script, with what it calls itself in brackets. A tick means the installer carries it. Double-click a language, press the space bar, or use the button beside the list to tick it or take the tick away.</td></tr>
+<tr><td><b>Default language</b></td><td>The language an installation starts in. English when English is ticked, until you choose another.</td></tr>
+<tr><td><b>Match the language of Windows</b></td><td>Off unless you tick it. Ticked, the installer starts in the language Windows is shown in, when that is one of the ticked languages, and in the default language otherwise.</td></tr>
+</tbody></table></div>
+<p>A language that the script names and that has no file any more is listed with the words "no file". Compile will not build the installer until you put the file back or take the tick away.</p>
 
 </section>
 <section id="version">

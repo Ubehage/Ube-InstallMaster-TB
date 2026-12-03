@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-doc-path="actions/select-language.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Select Language - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Details</a><a href="#example">Example</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#actions/select-language.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Action reference / User Interface / Select Language</p>
+<section id="overview">
+<h1>Select Language</h1>
+<div class="metadata"><span class="badge group">User Interface</span></div>
+<p class="lede">Select Language lets the user pick the language of the installation. It shows a small window with a list of the languages the installer carries, each under the name it calls itself (Deutsch, Español, Dansk), and sets the variable <code>LANGUAGE</code> to the one chosen. From the next line on, everything is said in that language.</p>
+<p>Which languages there are to choose from is set on the <b>Languages</b> tab of <a href="../learn/settings.html#languages">Settings</a>. <a href="../learn/languages.html">Languages</a> tells the whole story.</p>
+<div class="reads"><h2>How the line reads in the script</h2><p class="listing-line">Select Language <span class="optional">result into <var>Variable</var></span></p><p class="listing-note">The words in colour are the line's fields, shown with what you filled in. The grey part appears when you name a variable for the result.</p></div>
+</section>
+<section id="details">
+<h2>Details</h2>
+<div class="table"><table class="fields"><thead><tr><th>Field</th><th>It takes</th><th>What it is for</th></tr></thead><tbody>
+<tr><td>Window title (empty: the language&#39;s own)<span class="key">In the file: <code>Title</code></span></td><td class="value">Text</td><td>The title of the window. Leave it empty and the language in use supplies its own word for "Language".</td></tr>
+<tr><td>Text above the list (empty: the language&#39;s own)<span class="key">In the file: <code>Text</code></span></td><td class="value">Text, several lines</td><td>The text above the list. Leave it empty for the language's own, "Select the language of the installation:" in English. Several lines are allowed.</td></tr>
+<tr><td>Variable for the result<span class="key">In the file: <code>Variable</code></span></td><td class="value">The name of a variable</td><td>Optional. Receives how the line ended: <code>Selected</code>, <code>Cancelled</code>, or <code>Nothing To Select</code>.</td></tr>
+</tbody></table></div>
+<p class="table-key"><b>Bold</b> is what a field holds when you leave it alone. "In the file" is the field's name in the <a href="../learn/script-file.html">script file</a>.</p>
+<p>The list opens on the language in use, so a user who presses OK without looking keeps it. The window's own words are in that language too.</p>
+<p><b>Fewer than two languages.</b> With one language or none there is nothing to choose, so no window is shown and the result is <code>Nothing To Select</code>. Compile tells you when that is the case.</p>
+<p><b>Cancel</b> depends on where the line is and whether it has a result variable:</p>
+<ul>
+<li>With a variable, outside a wizard: the variable receives <code>Cancelled</code>, the language stays as it was, and the script goes on. What happens next is up to you.</li>
+<li>Without a variable: Cancel asks "Do you want to cancel the installation?", as <a href="../actions/prompt-for-text.html">Prompt for Text</a> does. On No the window is shown again.</li>
+<li>Inside a <a href="../actions/wizard-loop.html">Wizard Loop</a> the window is a page like any other: it has Back, Next and Cancel, and Cancel asks whether to cancel the installation.</li>
+</ul>
+<p>In a silent installation no window is shown and the language stays the one in use. Start a silent installer in another language with <code>LANGUAGE=German</code> on its command line.</p>
+<div class="callout"><strong>Ask early.</strong><p>Put the line before your first dialog. What has been shown already stays in the language it was shown in.</p></div>
+<dl class="facts"><dt>In a test run</dt><dd>Shown in every kind of run.</dd></dl>
+</section>
+<section id="example">
+<h2>Example</h2>
+<p>The installer asks for the language first, and greets the user in it. <code>TEXT_WELCOME</code> is a text of the author's own, from the <code>variables</code> section of each language pack.</p>
+<pre class="script"><code>Select Language
+Display Message &quot;%APPTITLE%&quot;</code></pre>
+<h3>Result</h3>
+<p>The user picks Dansk, and the message that follows shows the Danish <code>TEXT_WELCOME</code>. Had the user pressed Cancel, the installer would have asked whether to cancel the installation.</p>
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/custom-dialog.html">Custom Dialog</a><a href="../actions/set-variable.html">Set Variable</a><a href="../learn/languages.html">Languages</a><a href="../learn/settings.html">Settings</a><a href="../learn/variables.html">Variables</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../actions/display-text-file.html">&larr; Display Text File</a><a class="next" href="../actions/display-progress-message.html">Display Progress Message &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

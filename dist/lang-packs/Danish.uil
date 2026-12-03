@@ -1,0 +1,68 @@
+Document Type: UIL
+language
+  Name=Dansk
+  English Name=Danish
+  Windows Language=da
+  Translated By=Ube Hage
+end
+texts: Titles
+  Setup=Installation
+  Uninstall=Afinstallation
+end
+texts: Buttons
+  OK=OK
+  Cancel=Annuller
+  Back=< Tilbage
+  Next=Næste >
+end
+texts: Dialogs
+  Must Be Filled In=Dette felt skal udfyldes.
+  All Files=Alle filer
+end
+texts: Select Language
+  Title=Sprog
+  Text=Vælg det sprog, installationen skal bruge:
+end
+texts: Cancelling
+  Cancel Question=Vil du annullere installationen?
+  Undoing=Fortryder de ændringer, der er foretaget indtil nu...
+  Rolled Back=Installationen blev annulleret. Alt, hvad den havde ændret, er fortrudt.
+end
+texts: Errors
+  Could Not Continue=Installationen kunne ikke fortsætte.
+  Script Line=Scriptlinje %LINE%: %TEXT%
+  Changes Undone=De ændringer, der var foretaget indtil da, er fortrudt.
+  Cannot Start=Installationen kan ikke starte: %REASON%
+  No Script=Dette installationsprogram indeholder intet installationsscript.
+  No Script=
+  No Script=Byg et installationsprogram med Ube InstallMaster Studio.
+end
+texts: Administrator Rights
+  Not Given=Der kræves administratorrettigheder, og de blev ikke givet. Intet er ændret.
+  Not Given For All Users=Installationen kræver administratorrettigheder for at installere for alle brugere, og de blev ikke givet. Intet er ændret.
+end
+texts: Restarting
+  Install Needs Restart=Computeren skal genstartes for at fuldføre installationen.
+  Uninstall Needs Restart=Computeren skal genstartes for at fuldføre fjernelsen af programmet.
+  Restart Question=Vil du genstarte nu?
+  Restart Later=Ellers kan du selv genstarte senere.
+end
+texts: Finishing
+  Uninstall Not Set Up=Afinstallationen kunne ikke sættes op: %REASON%
+  Not Listed=Selve installationen er fuldført. Programmet står ikke under Installerede apps og kan ikke fjernes automatisk.
+  Installation Complete=Selve installationen er fuldført.
+end
+texts: Upgrading
+  Removing Earlier Version=Fjerner den tidligere version...
+  Left In Place=Den tidligere version i %FOLDER% er ikke fjernet, fordi det kræver administratorrettigheder.
+  Not Removed Completely=Den tidligere version i %FOLDER% kunne ikke fjernes helt: %REASON%
+  Kept Files=Disse filer fra den tidligere version er ændret, efter at de blev installeret. De er bevaret, som dens installationsprogram var sat til:
+end
+texts: Uninstalling
+  Remove Question=Vil du fjerne %TITLE% fra denne computer?
+  Removed=%TITLE% er fjernet.
+  Kept Files=Disse filer er ændret, efter at de blev installeret. De er bevaret, som installationsprogrammet var sat til:
+  This Program=dette program
+  Log Missing=Installationsloggen '%FILE%' findes ikke. Programmet er måske allerede fjernet.
+  Not A Log='%FILE%' er ikke en installationslog.
+end

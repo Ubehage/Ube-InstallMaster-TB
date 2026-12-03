@@ -214,7 +214,60 @@ Class ScriptCompiler
                 AddWarning CLng(line), "Select Language shows nothing in this installer: Settings give it " & IIf(chosen.Count = 0, "no languages", "one language") & ", and there must be two to choose from."
             Next
         End If
+        CheckAuthorsTexts
     End Sub
+
+    ' Warns about each language that lacks a text of the author's own (the
+    ' variables section of a pack) which another of the languages has. The
+    ' installer is built all the same: where the text is missing it shows
+    ' the text of the language used before, or nothing.
+    Private Sub CheckAuthorsTexts()
+        Dim everyName As New Collection
+        Dim pack As LanguagePack
+        Dim name As Variant
+        For Each pack In mLanguages
+            For Each name In pack.VariableNames()
+                If Not HoldsName(everyName, CStr(name)) Then everyName.Add CStr(name), CStr(name)
+            Next
+        Next
+        Dim missing As String
+        Dim count As Long
+        For Each pack In mLanguages
+            missing = ""
+            count = 0
+            For Each name In everyName
+                If Not pack.HasVariable(CStr(name)) Then
+                    missing = missing & IIf(count > 0, ", ", "") & CStr(name)
+                    count = count + 1
+                End If
+            Next
+            If count > 0 Then
+                mWarnings.Add "Settings: the language " & pack.FileName & " has no text for " & missing & ", which another language of this installer has. In " & pack.FileName & " the installer shows the text of the language used before, or nothing. Add " & IIf(count = 1, "the line", "the lines") & " to the variables section of " & pack.FileName & PackExtension & "."
+                mWarningLines.Add 0
+            End If
+        Next
+    End Sub
+
+    Private Function HoldsName(ByVal names As Collection, ByVal name As String) As Boolean
+        On Error GoTo Missing
+        Dim found As String = names(name)
+        Return True
+    Missing:
+        Return False
+    End Function
+
+    ' What to say first about an installer that was built: with warnings
+    ' it must not read as plain success.
+    Public Function BuiltWord() As String
+        If mWarnings.Count = 0 Then Return "Built "
+        Return "Built WITH " & UCase$(CountOf(mWarnings.Count, "warning")) & " (read below): "
+    End Function
+
+    ' The last line about an installer built with warnings, or "".
+    Public Function WarningsSummary() As String
+        If mWarnings.Count = 0 Then Return ""
+        Return CountOf(mWarnings.Count, "warning") & ". The installer was built, but it may not do what you expect until " & IIf(mWarnings.Count = 1, "the warning is", "the warnings are") & " dealt with."
+    End Function
 
     Private Function IsChosen(ByVal chosen As Collection, ByVal name As String) As Boolean
         On Error GoTo Missing

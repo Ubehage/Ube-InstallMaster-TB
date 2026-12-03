@@ -728,7 +728,7 @@ language
   Name=Dansk
   English Name=Danish
   Windows Language=da
-  Translated By=Ube InstallMaster
+  Translated By=Ube Hage
 end
 texts: Cancelling
   Cancel Question=Vil du annullere installationen?
@@ -760,7 +760,7 @@ The programs look in two folders named `lang-packs`:
 
 A language may have a file in either folder or in both. With both, the file beside the script is laid over the program's: each text and each line of `language` that it has replaces the program's, a whole text at a time, and everything else stays. So a pack beside a script can hold nothing but a `variables` section.
 
-This happens when the script is compiled or test-run. Compile puts the chosen languages, merged, into the installer; Setup reads them from itself and never looks for a file. Compile fails when a chosen language has no file in either folder (`Settings: the language 'French' has no file. ...`), when a file is not a language pack (the message names the file and the line), and when `Default Language` is not one of `Languages`. It warns when `Match Windows Language` is on without languages, and about a `Select Language` line in a script with fewer than two.
+This happens when the script is compiled or test-run. Compile puts the chosen languages, merged, into the installer; Setup reads them from itself and never looks for a file. Compile warns about each language that lacks a name of the `variables` section which another chosen language has, and builds the installer all the same (owner, 2026-12-04: "Build the installer as it can be built, but make a clear warning that is not easily overlooked as \"success\""): with any warning, the line about the build starts `Built WITH n WARNINGS (read below):` and a last line says it again. Compile fails when a chosen language has no file in either folder (`Settings: the language 'French' has no file. ...`), when a file is not a language pack (the message names the file and the line), and when `Default Language` is not one of `Languages`. It warns when `Match Windows Language` is on without languages, and about a `Select Language` line in a script with fewer than two.
 
 ### English is built in
 

@@ -178,8 +178,9 @@ Module RunnerMain
                 Next
                 If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
                 WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts
-                PrintLine "Built " & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
+                PrintLine compiler.BuiltWord() & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
                 PrintAdministratorNeed compiler
+                If compiler.Warnings.Count > 0 Then PrintLine compiler.WarningsSummary()
                 Return 0
         End Select
         Return Usage()

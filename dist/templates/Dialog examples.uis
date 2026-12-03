@@ -119,14 +119,14 @@ item: Custom Dialog
     Top=24
     Width=120
     Height=20
-    Text=Language:
+    Text=Manual in:
   end
   control: Drop-down List
     Left=150
     Top=20
     Width=200
     Height=24
-    Variable=LANGUAGE
+    Variable=MANUAL_LANGUAGE
     Options=English
     Options=Dansk
     Options=Deutsch
@@ -188,6 +188,6 @@ item: Display Message
   Title=%APPTITLE%
   Text=Licence: %LICENCE%
   Text=Installation type: %INSTALLTYPE%
-  Text=Language: %LANGUAGE%
+  Text=Language of the manual: %MANUAL_LANGUAGE%
   Text=Desktop shortcut: %DESKTOP_SHORTCUT%
 end
