@@ -6,6 +6,10 @@ Module StudioMain
         Dim path As String = Trim$(Command$())
         If Len(path) > 1 And Left$(path, 1) = """" And Right$(path, 1) = """" Then path = Mid$(path, 2, Len(path) - 2)
         MainForm.Show
+        ' Once more now that the window is on the screen: the icon given
+        ' while the form loads does not always reach the taskbar. Setup's
+        ' windows get theirs at this point and always show it.
+        ShowProgramIcon MainForm.hWnd
         If Len(path) > 0 Then MainForm.OpenScript FullPath(path)
     End Sub
 End Module
