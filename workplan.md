@@ -38,8 +38,8 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | G-07 · Read/Write Binary File | Done |
 | G-08 · Changing a dialog while it is open | Done |
 | G-09 · Internet actions: check a connection, post, download | Done |
-| H-01 · The manual: HTML help shipped with the program | Rewritten after the owner rejected the first; waits for the owner's look, and F1 is not yet seen on screen |
-| W-10 · Test on Windows 10 | Open; the owner's |
+| H-01 · The manual: HTML help shipped with the program | Done; approved by the owner, released with 0.10.0 |
+| W-10 · Test on Windows 10 | Done by the owner on 2026-12-02, with 0.10.1 |
 
 ## How to build and test
 
