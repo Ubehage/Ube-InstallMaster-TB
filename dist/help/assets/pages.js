@@ -40,6 +40,7 @@ window.HELP_PAGES = [
 "learn/templates.html",
 "learn/testing.html",
 "learn/uninstall.html",
+"learn/upgrades.html",
 "learn/variables.html",
 "learn/wizards.html",
 "actions/group-flow.html",

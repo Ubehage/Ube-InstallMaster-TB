@@ -9,7 +9,7 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#two-ways">Name and value</a><a href="#standard">Standard variables</a><a href="#all-users">ALL_USERS</a><a href="#command-line">Command line</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/variables.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#two-ways">Name and value</a><a href="#standard">Standard variables</a><a href="#all-users">ALL_USERS</a><a href="#installed">INSTALLED</a><a href="#command-line">Command line</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/variables.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Variables / Variables</p>
 <section id="overview">
@@ -49,6 +49,8 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 <tr><td><code>APP_DESKTOP</code>, <code>APP_STARTMENU</code>, <code>APP_PROGRAMS</code></td><td>The same three again, for whomever the installer installs for: everyone's when <code>ALL_USERS</code> is <code>Yes</code>, the user's own when it is <code>No</code>. They change with it. These are the ones to put <a href="../learn/shortcuts.html">shortcuts</a> in.</td></tr>
 <tr><td><code>ALL_USERS</code></td><td><code>Yes</code> when the program is installed for all users of the computer, <code>No</code> when for the current user. It starts with <b>Install for</b> in <a href="../learn/settings.html#install-for">Settings</a>. See below.</td></tr>
 <tr><td><code>RESTARTED</code></td><td><code>No</code>, and <code>Yes</code> in an installer that started itself again to get <a href="../learn/administrator-rights.html#restart">administrator rights</a>.</td></tr>
+<tr><td><code>INSTALLED</code></td><td><code>Yes</code> when your product is on the computer already, <code>No</code> when it is not. See below.</td></tr>
+<tr><td><code>INSTALLED_NAME</code>, <code>INSTALLED_VERSION</code>, <code>INSTALLED_DIR</code>, <code>INSTALLED_FOR</code></td><td>Of the installed product: its name, its version, the folder it is in, and <code>All Users</code> or <code>Current User</code>. Empty when nothing is installed.</td></tr>
 <tr><td><code>WIN</code>, <code>SYS</code>, <code>SYS32</code></td><td>The Windows directory and its system directory.</td></tr>
 <tr><td><code>TEMP</code></td><td>The user's temporary directory.</td></tr>
 <tr><td><code>INST</code></td><td>The directory the installer was started from.</td></tr>
@@ -69,6 +71,15 @@ Install File(s) files\*.* to %MAINDIR%</code></pre>
 </ul>
 
 </section>
+<section id="installed">
+<h2>INSTALLED: is the product there already?</h2>
+<p>Before your first line, the installer looks whether the product is installed on this computer, by the <a href="../learn/settings.html#product-id">Product ID</a> of your script, and tells you in five variables. With them a new version can go where the old one is:</p>
+<pre class="script"><code>If INSTALLED Equals &quot;Yes&quot; then
+   Set Variable MAINDIR to %INSTALLED_DIR%
+End</code></pre>
+<p><code>INSTALLED_NAME</code> and <code>INSTALLED_VERSION</code> are what Windows lists, and <code>INSTALLED_FOR</code> says for whom. A script without a Product ID always has <code>INSTALLED</code> at <code>No</code>. They only tell you something: change them and nothing else changes. <a href="../learn/upgrades.html">Installing a new version over an old one</a> shows what to do with them.</p>
+
+</section>
 <section id="command-line">
 <h2>Variables from the command line</h2>
 <p>Whoever starts the installer can set variables too. Each argument written <code>NAME=value</code> becomes a variable before the first line runs:</p>
@@ -80,7 +91,7 @@ End</code></pre>
 <p>With that pattern, the same installer works for a person clicking through the wizard and for an administrator rolling it out <a href="../learn/silent-installs.html">silently</a>.</p>
 
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/set-variable.html">Set Variable</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../actions/set-variable.html">Set Variable</a><a href="../learn/expressions.html">Comparisons and expressions</a><a href="../learn/upgrades.html">Installing a new version over an old one</a><a href="../learn/silent-installs.html">Silent installs and exit codes</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../learn/administrator-rights.html">Administrator rights</a></div></section>
 <nav class="article-nav" aria-label="Previous and next page"><a href="../learn/results-and-errors.html">&larr; Results and errors</a><a class="next" href="../learn/expressions.html">Comparisons and expressions &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>

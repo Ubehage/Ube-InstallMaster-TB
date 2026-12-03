@@ -36,9 +36,10 @@
 <tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>What Installed apps shows. Leave them empty and the installer's own product name, company and version are used.</td></tr>
 <tr><td><b>Uninstall folder</b></td><td>Where <code>Uninstall.exe</code> and <code>Install.log</code> are put. Empty, it is <code>%MAINDIR%</code>.</td></tr>
 <tr><td><b>Product ID</b></td><td>The code Windows knows the entry by. Studio makes it; you only keep it. See <a href="../learn/settings.html#product-id">Settings</a>.</td></tr>
+<tr><td><b>Remove the earlier version when this one is installed</b></td><td>Off unless you tick it. See <a href="../learn/upgrades.html#remove">Installing a new version over an old one</a>.</td></tr>
 </tbody></table></div>
 <p>Whether the program is listed for everyone or for the user who installs it is not said here. It follows <b>Install for</b> on the Installer tab, or what your script has made of <code>ALL_USERS</code> by the time it finishes: see <a href="../learn/administrator-rights.html">Administrator rights</a>.</p>
-<p>All four texts may hold variables. They are filled in when the installation finishes, so <code>%MAINDIR%</code> is the directory the user chose in your wizard, and a name such as <code>%APPTITLE%</code> is whatever your script set it to.</p>
+<p>The four texts (name, publisher, version, folder) may hold variables. They are filled in when the installation finishes, so <code>%MAINDIR%</code> is the directory the user chose in your wizard, and a name such as <code>%APPTITLE%</code> is whatever your script set it to.</p>
 <div class="callout trap"><strong>The uninstall folder must be known by the end.</strong><p>If its variable was never set, the installer cannot tell where to put the uninstaller. It does not fail the installation over that: it says what is wrong, and ends as an installer without uninstall support would. Compile warns you when no line of the script sets the variable, so you hear of it first.</p></div>
 <p>You may change the name from version to version. Windows knows the entry by the Product ID and not by the name, so installing a new version under a new name replaces the old entry: name, publisher, version and all.</p>
 
@@ -102,7 +103,8 @@ Resume Recording</code></pre>
 <h2>Installing over an older version</h2>
 <p>When the uninstall folder already holds an <code>Install.log</code>, the new records are added to it. Installing a new version over an old one keeps the old records, and one uninstall removes both.</p>
 <p>The entry under Installed apps is the same one, because the <a href="../learn/settings.html#product-id">Product ID</a> is the same. The new installer writes its own name, publisher and version into it, so a renamed product shows its new name and is still listed once.</p>
-<div class="callout trap"><strong>Install the new version to the folder of the old one.</strong><p>The entry points to one uninstaller. If version 2 goes to another folder than version 1 did, the entry is version 2's from then on, and what version 1 left in its folder stays there with nothing to remove it. An installation directory that does not carry the version in its name avoids that.</p></div>
+<div class="callout trap"><strong>Install the new version to the folder of the old one.</strong><p>The entry points to one uninstaller. If version 2 goes to another folder than version 1 did, the entry is version 2's from then on, and what version 1 left in its folder stays there with nothing to remove it. Your script can ask where the old version is, through <code>%INSTALLED_DIR%</code>, and install there.</p></div>
+<p>That is what happens unless you ask for more. With <b>Remove the earlier version when this one is installed</b> ticked in Settings, the installer cleans up after the old version once the new one is in place, wherever the two are. <a href="../learn/upgrades.html">Installing a new version over an old one</a> tells all of it.</p>
 
 </section>
 <section id="without">
@@ -117,8 +119,8 @@ Resume Recording</code></pre>
 <p>The action that held <code>Open Log</code> was called Open/Close Install.log then, with <code>Stop Writing</code> and <code>Resume Writing</code>. It is <a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a> now. Studio shows the lines of an old script under the new names, and they do what they did.</p>
 
 </section>
-<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/cancelling.html">Cancelling and rolling back</a><a href="../learn/settings.html">Settings</a><a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a><a href="../actions/add-text-to-install-log.html">Add Text to Install.log</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/first-installer.html">Your first installer</a></div></section>
-<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/administrator-rights.html">&larr; Administrator rights</a><a class="next" href="../learn/cancelling.html">Cancelling and rolling back &rarr;</a></nav>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/upgrades.html">Installing a new version over an old one</a><a href="../learn/cancelling.html">Cancelling and rolling back</a><a href="../learn/settings.html">Settings</a><a href="../actions/stop-resume-recording.html">Stop/Resume Recording</a><a href="../actions/add-text-to-install-log.html">Add Text to Install.log</a><a href="../learn/restarts.html">Restarts</a><a href="../learn/replacing-files.html">Replacing files and files in use</a><a href="../learn/first-installer.html">Your first installer</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/administrator-rights.html">&larr; Administrator rights</a><a class="next" href="../learn/upgrades.html">Installing a new version over an old one &rarr;</a></nav>
 <footer class="article-footer">Ube InstallMaster help</footer>
 </main>
 </body>
