@@ -107,9 +107,19 @@ Module UninstallSetup
         End If
 
         runner.Host.ShowProgress "Removing the earlier version..."
-        Dim problem As String = RemoveEarlierInstallation(installation, productId, runner.Log.Path, details.LogFile, details.AllUsers, carried)
+        Dim keptFiles As New Collection
+        Dim problem As String = RemoveEarlierInstallation(installation, productId, runner.Log.Path, details.LogFile, details.AllUsers, carried, keptFiles)
         runner.Host.ShowProgress ""
         If Len(problem) > 0 Then AddSentence leftInPlace, "The earlier version in " & place & " could not be removed completely: " & problem
+        ' Said as uninstall says it.
+        If keptFiles.Count > 0 Then
+            Dim list As String = "These files of the earlier version were changed after they were installed. They were kept, as its installer was set to do:"
+            Dim path As Variant
+            For Each path In keptFiles
+                list = list & vbCrLf & path
+            Next
+            AddSentence leftInPlace, list
+        End If
         ' A file of it that was in use goes when Windows next starts.
         If RemovalNeedsRestart() Then runner.Variables.SetValue RestartVariable, "1"
         Return True

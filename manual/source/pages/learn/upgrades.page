@@ -55,7 +55,7 @@ End
 <tr><td>A file that version 2 installed too</td><td>Left alone. It is version 2's file now.</td></tr>
 <tr><td>A file version 2 was told to install but left as it was, because of its <a href="@/learn/replacing-files.html">Replace</a> rule</td><td>Left alone, and still removed when version 2 is uninstalled one day.</td></tr>
 <tr><td>A registry or INI value that version 2 gave new data</td><td>Left alone. Uninstalling version 2 later takes it back to what it was before version 1 came.</td></tr>
-<tr><td>A file with <b>When uninstalling</b> set to Keep, or to Keep If Changed and changed since</td><td>Kept, exactly as uninstall keeps it.</td></tr>
+<tr><td>A file with <b>When uninstalling</b> set to Keep, or to Keep If Changed and changed since</td><td>Kept, exactly as uninstall keeps it. When the installer has finished, it lists the files it kept because they were changed.</td></tr>
 <tr><td>A directory</td><td>Removed when it is empty. A directory with version 2's files in it, or the user's, stays.</td></tr>
 <tr><td>The old uninstaller and the old install log, in another folder</td><td>Removed.</td></tr>
 </tbody></table></div>

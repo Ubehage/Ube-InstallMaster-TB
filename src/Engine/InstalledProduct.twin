@@ -100,6 +100,16 @@ Module InstalledProduct
         SetUnlessGiven variables, InstalledForVariable, IIf(entry.AllUsers, InstallForAllUsers, InstallForCurrentUser)
     End Sub
 
+    ' True for the five variables, which every script has without a line
+    ' that sets them.
+    Public Function IsInstalledVariable(ByVal name As String) As Boolean
+        Select Case UCase$(name)
+            Case InstalledVariable, InstalledNameVariable, InstalledVersionVariable, InstalledDirVariable, InstalledForVariable
+                Return True
+        End Select
+        Return False
+    End Function
+
     Private Sub SetUnlessGiven(ByVal variables As ScriptVariables, ByVal name As String, ByVal value As String)
         If Not variables.Exists(name) Then variables.SetValue name, value
     End Sub

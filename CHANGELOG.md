@@ -8,6 +8,7 @@ What changed in each version of Ube InstallMaster, newest first. The text of a v
 - Added "Remove the earlier version when this one is installed" in Settings, under Uninstall, off unless ticked. Once the new version is completely installed, the installer undoes what the earlier version's installer recorded and the new version does not use. A cancelled or failed installation leaves the earlier version as it was.
 - Added a question at Save As: when a script with a Product ID is saved under another file name, Studio asks whether it is still the same product, and gives the new file an ID of its own when it is not.
 - Added a Compile warning for a script that is set to remove the earlier version and has no Product ID.
+- Changed the Standard installer template: a new version installs to the folder the old one is in.
 - Added a page to the manual: Installing a new version over an old one.
 
 ### 0.11.0 (3 December 2026)

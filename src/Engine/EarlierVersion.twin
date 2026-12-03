@@ -86,8 +86,10 @@ Module EarlierVersion
     ' it. 'recordPath' is the record of the new installation, complete
     ' with its uninstaller and its entry; 'newLogFile' is where its install
     ' log will be written. The records that must go into that log are
-    ' added to 'carried', in their order. Returns "" or what went wrong.
-    Public Function RemoveEarlierInstallation(ByVal earlier As InstalledEntry, ByVal productId As String, ByVal recordPath As String, ByVal newLogFile As String, ByVal newAllUsers As Boolean, ByVal carried As Collection) As String
+    ' added to 'carried', in their order, and the files that were kept
+    ' because they were changed since they were installed to 'keptFiles'.
+    ' Returns "" or what went wrong.
+    Public Function RemoveEarlierInstallation(ByVal earlier As InstalledEntry, ByVal productId As String, ByVal recordPath As String, ByVal newLogFile As String, ByVal newAllUsers As Boolean, ByVal carried As Collection, ByVal keptFiles As Collection) As String
         On Error GoTo Failed
         Dim lines() As String = Split(Replace(ReadTextFile(earlier.LogFile), vbCr, ""), vbLf)
         ReadNewInstallation recordPath
@@ -112,7 +114,7 @@ Module EarlierVersion
                     Case reCarry
                         isCarried(index) = True
                     Case reUndo
-                        UndoRecord fields, Nothing
+                        UndoRecord fields, keptFiles
                         ' A directory that is still there holds something:
                         ' the new version's files, or the user's. Uninstall
                         ' of the new version tries again.

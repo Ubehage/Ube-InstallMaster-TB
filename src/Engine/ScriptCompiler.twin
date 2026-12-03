@@ -340,7 +340,7 @@ Class ScriptCompiler
             If finish = 0 Then Exit Do
             name = Mid$(folder, start + 1, finish - start - 1)
             If known.IsValidName(name) Then
-                isSet = known.Exists(name) Or compilerVariables.Exists(name)
+                isSet = known.Exists(name) Or compilerVariables.Exists(name) Or IsInstalledVariable(name)
                 On Error Resume Next
                 If Not isSet Then isSet = mVariablesSet(UCase$(name))
                 On Error GoTo 0

@@ -32,6 +32,19 @@ item: Set Variable
   Variable=MAINDIR
   Value=%PROGRAM_FILES%\%APPTITLE%
 end
+item: Remark
+  Text=A new version goes where the old one is. INSTALLED is Yes when this product is already on the computer, and INSTALLED_DIR is its folder.
+end
+item: If Statement
+  Variable=INSTALLED
+  Value=Yes
+end
+item: Set Variable
+  Variable=MAINDIR
+  Value=%INSTALLED_DIR%
+end
+item: End Statement
+end
 item: Wizard Loop
 end
 item: Custom Dialog
