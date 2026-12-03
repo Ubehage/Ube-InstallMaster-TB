@@ -1,7 +1,7 @@
 title: Settings
-lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whether it asks for administrator rights. They are in Settings, behind the gear at the end of the toolbar.
-keywords: settings product name company version copyright icon installer file output name details properties gear
-see: learn/administrator-rights, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
+lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whether it asks for administrator rights, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.
+keywords: settings product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps
+see: learn/administrator-rights, learn/uninstall, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
 ---
 <p>Settings are saved in the script file, and changing them can be undone like any other edit.</p>
 
@@ -13,8 +13,21 @@ see: learn/administrator-rights, learn/compiler-variables, about/studio-and-setu
 <tr><td><b>Installer file</b></td><td>The file Compile writes: a name, or a path relative to the script, such as <code>out\MyApp-Setup</code>. <code>.exe</code> is added when it is missing. Without this setting, the installer is named after the script.</td></tr>
 <tr><td><b>Icon</b></td><td>An <code>.ico</code> file beside the script. It becomes the icon of the installer, of its windows, and of its uninstaller.</td></tr>
 <tr><td><b>Ask for administrator rights when the installer starts</b></td><td>On unless you turn it off. See <a href="@/learn/administrator-rights.html">Administrator rights</a> before you do.</td></tr>
+<tr><td><b>Uninstall</b></td><td>Whether a finished installation can be removed, and how it is listed in Windows. See below.</td></tr>
 <tr><td><b>Compiler variables</b></td><td>Names and values that exist when the installer is built. See <a href="@/learn/compiler-variables.html">Compiler variables</a>.</td></tr>
 </tbody></table></div>
+
+<h2 id="uninstall" data-nav="Uninstall">Uninstall</h2>
+<p>The right half of the window says what happens when an installation finishes.</p>
+<div class="table"><table>
+<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>Include uninstall support</b></td><td>On unless you turn it off. On, a finished installation gets an uninstaller and an entry under Installed apps, without a script line asking for it. Off, the installer throws its record away when it finishes: nothing is listed, and nothing can be removed automatically. Either way, an installation that is <a href="@/learn/cancelling.html">cancelled or fails</a> is put back as it was.</td></tr>
+<tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>How the program is listed under Installed apps. An empty box takes the product name, the company or the version from the left half.</td></tr>
+<tr><td><b>Uninstall folder</b></td><td>The folder that receives <code>Uninstall.exe</code> and <code>Install.log</code>. Empty, it is <code>%MAINDIR%</code>.</td></tr>
+<tr><td><b>List the program for all users of the computer</b></td><td>Unticked, the entry is the installing user's own. Ticked, it is everyone's, which needs administrator rights.</td></tr>
+</tbody></table></div>
+<p>The four texts may hold script variables, and are filled in when the installation finishes. That is how the uninstall folder can be the directory the user picked in your wizard. <a href="@/learn/uninstall.html">Uninstall</a> has the whole story.</p>
 
 <h2 id="version" data-nav="Version">Writing a version</h2>
 <p>A version is one to four numbers from 0 to 65535, with full stops between them: <code>2</code>, <code>2.1</code>, <code>2.1.0.37</code>.</p>

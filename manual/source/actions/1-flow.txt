@@ -152,15 +152,17 @@ overview:
 <p>Exit Installation stops the script at once and ends the installer. Use it when going on makes no sense: a requirement is not met, the user said no, a download failed.</p>
 <p>It shows no message of its own. If the user should know why the installer is ending, put a [[Display Message]] on the line before.</p>
 @Exit Code: The number the installer returns to whoever started it. <code>0</code> means success by convention. Give each way out a number of its own and a calling program or script can tell them apart.
+@Undo Changes: Whether everything the script has changed up to this line is put back. <code>If Exit Code Is Not 0</code>, the default, undoes when the code says the installation did not come about. <code>Always</code> undoes whatever the code, and <code>Never</code> leaves everything as it is.
 details:
-<p>An install log that is open stays as it is, so whatever was installed up to this line can still be uninstalled.</p>
+<p>An installer records what it changes from its first line. When this line ends the installation with an exit code other than <code>0</code>, all of it is undone, newest first: installed files go, files that were replaced come back, registry and INI values get what they held before. Nothing is asked, since it is your script that ends the installation and not the user. See <a href="@/learn/cancelling.html">Cancelling and rolling back</a>.</p>
+<p>Choose <code>Never</code> when the code is not a failure, for example when it tells a calling script which of several good ways the installation went. With exit code <code>0</code> the installation counts as finished: it stays, and can be uninstalled later.</p>
 <p>The codes <code>1</code> and <code>3010</code> have meanings of their own: see <a href="@/learn/silent-installs.html">Silent installs and exit codes</a>.</p>
 example: The installer refuses to go on when a requirement is missing.
 > Check If File Does Not Exist: %SYS%\vcruntime140.dll (start block)
 >    Display Message "The Visual C++ runtime is missing"
 >    Exit Installation with code 2
 > End
-result: When the file is missing, the user sees the message, and after OK the installer ends. A script or management tool that started the installer receives exit code 2.
+result: When the file is missing, the user sees the message, and after OK the installer ends. A script or management tool that started the installer receives exit code 2. Had the script already installed something, it would be undone, because 2 is not 0.
 see: Display Message, Jump To, learn/silent-installs, learn/results-and-errors
 
 == Include Script

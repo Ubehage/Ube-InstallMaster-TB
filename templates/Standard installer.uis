@@ -1,9 +1,18 @@
 Document Type: UIS
+settings
+  Uninstall Name=%APPTITLE%
+  Uninstall Publisher=%PUBLISHER%
+  Uninstall Version=%VERSION%
+  Uninstall Scope=All Users
+end
 item: Remark
   Text=A complete installer: a wizard asks where to install, the files are copied with a progress bar, and the program can be uninstalled from Windows.
 end
 item: Remark
   Text=1. Change APPTITLE and PUBLISHER below. 2. Put your program's files in a folder named "files" beside this script. 3. Change the shortcut near the end to point at your program.
+end
+item: Remark
+  Text=Nothing here sets up uninstall: the installer records what it does, undoes it if the installation is cancelled or fails, and lists the program under Installed apps when it finishes. The details are in Settings.
 end
 item: Set Variable
   Variable=APPTITLE
@@ -187,12 +196,6 @@ end
 item: Display Progress Message
   Text=Installing %APPTITLE%...
 end
-item: Remark
-  Text=From here on, everything the script creates is recorded, so that it can be uninstalled.
-end
-item: Open/Close Install.log
-  File=%MAINDIR%\Install.log
-end
 item: Install File(s)
   Source=files\*.*
   Destination=%MAINDIR%
@@ -210,14 +213,6 @@ item: Create Shortcut
   Target=%MAINDIR%\MyApplication.exe
 end
 item: End Statement
-end
-item: Register Uninstall
-  Title=%APPTITLE%
-  Registry Name=%APPTITLE%
-  Uninstaller=%MAINDIR%\Uninstall.exe
-  Publisher=%PUBLISHER%
-  Version=%VERSION%
-  Scope=All Users
 end
 item: Display Progress Message
 end

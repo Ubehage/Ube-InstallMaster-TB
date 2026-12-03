@@ -2,8 +2,14 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
-### 0.10.3 (2 December 2026)
+### 0.11.0 (3 December 2026)
 
+- Added rollback: an installation that is cancelled or fails is put back as it was. Installed files go, replaced and deleted files come back, and registry and INI values get what they held before.
+- Added a question before cancelling: Cancel in a wizard or a prompt asks "Do you want to cancel the installation?" first.
+- Added an option on Exit Installation for whether the changes made so far are undone: when the exit code is not 0, always, or never.
+- Changed uninstall to be set up by the installer itself. The name, publisher, version and folder are in Settings, under Uninstall, and a script no longer needs Open Install.log or Register Uninstall. Scripts that have those lines keep working.
+- Changed "Include uninstall support" in Settings to take effect: without it, a finished installation leaves no uninstaller and is not listed under Installed apps.
+- Changed uninstall to give a registry or INI value back what it held before, when it still holds what the installer wrote.
 - Added undoing of edits to files that were already on the computer: uninstall takes out a line the installer inserted, gives a replaced or updated line its old text back, and puts back bytes that were written over. Whatever was changed in the file since stays as it is.
 - Added a box "Undo this when uninstalling" to the actions that change something, for work that should stay when the program is uninstalled.
 - Fixed uninstall leaving behind the `.bak` copy made by Insert Line Into Text File.

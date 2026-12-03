@@ -385,7 +385,11 @@ Class MainForm
         Dim definition As ActionDef
         ActionsList.Clear
         For Each definition In Actions()
-            If Len(wanted) = 0 Or InStr(1, definition.Name, wanted, vbTextCompare) > 0 Then ActionsList.AddItem definition.Name
+            ' A retired action still runs in the scripts that have it, and
+            ' is not offered for new lines.
+            If Not definition.Retired Then
+                If Len(wanted) = 0 Or InStr(1, definition.Name, wanted, vbTextCompare) > 0 Then ActionsList.AddItem definition.Name
+            End If
         Next
         ' While filtering, the first match is selected so that Enter inserts it.
         If Len(wanted) > 0 And ActionsList.ListCount > 0 Then ActionsList.ListIndex = 0
@@ -447,6 +451,12 @@ Class MainForm
         If definition Is Nothing Then Exit Sub
         Dim item As New ScriptItem
         item.Action = definition.Name
+        ' A field whose default is a choice kept for older scripts starts
+        ' a new line with the first choice that is still offered.
+        Dim field As FieldDef
+        For Each field In definition.Fields
+            If field.NewLineValue() <> field.DefaultValue Then item.SetField field.Key, field.NewLineValue()
+        Next
         If Not EditLine(item, definition, True) Then Exit Sub
         Dim line As Long = mView.FirstSelectedLine
         RememberForUndo

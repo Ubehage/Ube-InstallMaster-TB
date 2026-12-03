@@ -30,7 +30,7 @@ overview:
 @Exit Code: The installer's exit code when the user cancels the wizard.
 details:
 <p>Other lines may stand between the pages and run on the way: an If that skips a page, a check that sends the user back with a message. Because Back makes the script continue from the earlier page again, those lines can run more than once. Keep lines that change the computer out of the wizard, and do the installing after its End.</p>
-<p>Cancel asks "are you sure" first. On Yes the script ends with the exit code of this line. Going on from the last page leaves the loop.</p>
+<p>Cancel asks "Do you want to cancel the installation?" first. On No the page is shown again. On Yes the script ends with the exit code of this line, and whatever it has changed by then is undone without a further question: see <a href="@/learn/cancelling.html">Cancelling and rolling back</a>. Going on from the last page leaves the loop.</p>
 <p>See <a href="@/learn/wizards.html">Wizards</a> for how to lay out the pages so the window stays still.</p>
 testrun: Shown in every kind of run, so <kbd>F8</kbd> is a quick way to click through your pages.
 example: A three-page wizard, with one page that only some users see.
@@ -99,7 +99,7 @@ overview:
 @Variable: The variable that receives what was typed.
 @Default: What the box holds to begin with.
 details:
-<p>Cancel ends the installation with exit code 1. If that is not what you want, ask with a [[Custom Dialog]], which has only the buttons you give it.</p>
+<p>Cancel asks "Do you want to cancel the installation?". On No the prompt is shown again. On Yes the installation ends with exit code 1, and whatever the script has changed by then is undone: see <a href="@/learn/cancelling.html">Cancelling and rolling back</a>. If that is not what you want, ask with a [[Custom Dialog]], which has only the buttons you give it.</p>
 <p>In a silent installation no window is shown and the answer is the default.</p>
 testrun: Shown in every kind of run.
 example: The installer asks for the address of the user's server and writes it to the settings.
@@ -117,7 +117,7 @@ overview:
 @Variable: The variable that receives the directory, without a trailing backslash.
 @Default: The directory the chooser starts with.
 details:
-<p>Cancel ends the installation with exit code 1. In a wizard, a Text Box with a [[control:Browse Button]] beside it does the same job on a page of your own and lets the user go back.</p>
+<p>Cancel asks "Do you want to cancel the installation?". On No the chooser is shown again; on Yes the installation ends with exit code 1 and what the script has changed is <a href="@/learn/cancelling.html">undone</a>. In a wizard, a Text Box with a [[control:Browse Button]] beside it does the same job on a page of your own and lets the user go back.</p>
 <p>In a silent installation the answer is the default.</p>
 testrun: Shown in every kind of run.
 example: The user chooses where to install, starting from a sensible suggestion.
@@ -136,7 +136,7 @@ overview:
 @Filter: The file types the chooser offers, as pairs of a name and a pattern with <code>|</code> between them: <code>Text files|*.txt|All files|*.*</code>.
 @Default: The file the chooser starts with.
 details:
-<p>Cancel ends the installation with exit code 1. In a silent installation the answer is the default.</p>
+<p>Cancel asks "Do you want to cancel the installation?". On No the chooser is shown again; on Yes the installation ends with exit code 1 and what the script has changed is <a href="@/learn/cancelling.html">undone</a>. In a silent installation the answer is the default.</p>
 <p>The chooser only gives you the name. What happens to the file is up to the next lines.</p>
 testrun: Shown in every kind of run.
 example: The user points at the licence file they were sent, and it is copied into the program's directory.

@@ -40,13 +40,15 @@ Module ActionsSystem
         Dim valueName As String = runner.Arg(item, "Value Name")
         Select Case LCase$(ItemValue(item, "Operation"))
             Case "set value"
-                SetLoggedRegistryValue runner, root, key, valueName, runner.Arg(item, "Data"), ItemValue(item, "Type")
+                WriteRecordedRegistryValue runner, root, key, valueName, runner.Arg(item, "Data"), ItemValue(item, "Type")
             Case "create key"
                 If Not SeenRegistryKey(root, key) Then runner.Log.RecordRegistryKey root, key
                 CreateRegistryKey RegistryRoot(root), RegistryKey(root, key)
             Case "delete value"
+                If Not SandboxActive() Then RecordValueForRollback runner, root, key, valueName
                 DeleteRegistryValue RegistryRoot(root), RegistryKey(root, key), valueName
             Case "delete key"
+                If Not SandboxActive() Then RecordKeyForRollback runner, root, key
                 DeleteRegistryKey RegistryRoot(root), RegistryKey(root, key)
             Case Else
                 Err.Raise vbObjectError + 1070, "Edit Registry", "Unknown operation '" & ItemValue(item, "Operation") & "'."
@@ -54,12 +56,59 @@ Module ActionsSystem
     End Sub
 
     ' Writes a registry value and records it, and the key when writing the
-    ' value creates it.
-    Private Sub SetLoggedRegistryValue(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
+    ' value creates it. A value that was not there is recorded as one to
+    ' delete. A value that was there is recorded with what it held, to be
+    ' given that back; the new data is recorded as it reads back from the
+    ' registry, which is how undoing will find it. A value of a type that
+    ' is not written here cannot be put back, and is not recorded at all:
+    ' better left changed than deleted.
+    Public Sub WriteRecordedRegistryValue(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
+        Dim diskRoot As String = RegistryRoot(root)
+        Dim diskKey As String = RegistryKey(root, key)
         Dim keyIsNew As Boolean = Not SeenRegistryKey(root, key)
-        WriteRegistryValue RegistryRoot(root), RegistryKey(root, key), valueName, data, typeName
+        Dim oldData As String
+        Dim oldType As String
+        Dim wasThere As Boolean = RegistryValueExists(diskRoot, diskKey, valueName)
+        Dim wasRead As Boolean
+        If wasThere Then wasRead = ReadRegistryValue(diskRoot, diskKey, valueName, oldData, True, oldType)
+
+        WriteRegistryValue diskRoot, diskKey, valueName, data, typeName
         If keyIsNew Then runner.Log.RecordRegistryKey root, key
-        runner.Log.RecordRegistryValue root, key, valueName
+        If Not wasThere Then
+            runner.Log.RecordRegistryValue root, key, valueName
+        ElseIf wasRead Then
+            Dim newData As String
+            Dim newType As String
+            ReadRegistryValue diskRoot, diskKey, valueName, newData, True, newType
+            runner.Log.RecordChangedRegistryValue root, key, valueName, oldType, oldData, newType, newData
+        End If
+    End Sub
+
+    ' Records a value that is about to be deleted with its data, so that
+    ' a rollback can write it back.
+    Private Sub RecordValueForRollback(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String, ByVal valueName As String)
+        Dim data As String
+        Dim typeName As String
+        If ReadRegistryValue(root, key, valueName, data, True, typeName) Then
+            runner.Log.RecordForRollback "RegDeleted", root, key, valueName, typeName, EscapedLogValue(data)
+        End If
+    End Sub
+
+    ' The same for a key that is about to be deleted: the key, its values,
+    ' and every key below it.
+    Private Sub RecordKeyForRollback(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String)
+        If Len(Trim$(key)) = 0 OrElse Not RegistryKeyExists(root, key) Then Exit Sub
+        runner.Log.RecordForRollback "RegKeyDeleted", root, key
+        Dim valueNames As New Collection
+        Dim keyNames As New Collection
+        ListRegistryKey root, key, valueNames, keyNames
+        Dim name As Variant
+        For Each name In valueNames
+            RecordValueForRollback runner, root, key, CStr(name)
+        Next
+        For Each name In keyNames
+            RecordKeyForRollback runner, root, key & "\" & CStr(name)
+        Next
     End Sub
 
     ' Adds a directory to the PATH environment variable of the user or of
@@ -140,18 +189,15 @@ Module ActionsSystem
         SendMessageTimeoutW BroadcastWindow, SettingChange, 0, StrPtr("Environment"), AbortIfHung, 2000, answer
     End Sub
 
+    ' Stop Writing and Resume Writing bracket lines whose work uninstall is
+    ' to leave. Open Log is from before the installer kept its record by
+    ' itself (0.11): there is nothing left to open. A script from then
+    ' still says with it where its install log is to be, and that is
+    ' honoured when the installation finishes (see UninstallSetup).
     Public Sub DoInstallLog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Select Case LCase$(ItemValue(item, "Operation"))
             Case "open log"
-                Dim path As String = runner.Arg(item, "File")
-                If Len(path) = 0 Then Err.Raise vbObjectError + 1072, "Open/Close Install.log", "A log file is required to open a log."
-                ' The log's own directory is created first, unrecorded: the
-                ' log cannot record anything before it exists.
-                Dim logFolderIsNew As Boolean = Not SeenDirectory(ParentPath(path))
-                EnsureDirectory DiskPath(ParentPath(path))
-                runner.Log.OpenLog path
-                If runner.NeedsAdministrator Then runner.Log.RecordAdministrator
-                If logFolderIsNew Then runner.Log.RecordDirectory ParentPath(path)
+                If Len(runner.Arg(item, "File")) > 0 Then runner.OpenedLogFile = runner.Arg(item, "File")
             Case "stop writing"
                 runner.Log.StopWriting
             Case "resume writing"
@@ -174,31 +220,20 @@ Module ActionsSystem
         runner.Log.RecordText runner.Arg(item, "Text")
     End Sub
 
-    ' Places the uninstaller and lists the program in Windows' installed
-    ' apps. Everything it writes is recorded, so uninstall removes it too.
+    ' From before uninstall was set up from Settings (0.11). The line writes
+    ' nothing any more. Its details, with the variables as they are now,
+    ' take the place of the ones in Settings when the installation
+    ' finishes, so that a script from then is listed once, under the
+    ' registry name it always had.
     Public Sub DoRegisterUninstall(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        If Not runner.Log.IsOpen Then Err.Raise vbObjectError + 1074, "Register Uninstall", "No install log is open. Use Open/Close Install.log before this line, because uninstall works from the log."
-        Dim title As String = runner.Arg(item, "Title")
-        Dim uninstaller As String = runner.Arg(item, "Uninstaller")
-        Dim root As String = "HKEY_CURRENT_USER"
-        If StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0 Then root = "HKEY_LOCAL_MACHINE"
-        Dim key As String = "Software\Microsoft\Windows\CurrentVersion\Uninstall\" & runner.Arg(item, "Registry Name")
-
-        PrepareDestination runner, uninstaller, "Always"
-        runner.Payload.WriteUninstaller DiskPath(uninstaller)
-        runner.Log.RecordFile uninstaller, "Remove"
-
-        Dim uninstallCommand As String = """" & uninstaller & """ /U """ & runner.Log.Path & """"
-        SetLoggedRegistryValue runner, root, key, "DisplayName", title, "String"
-        SetLoggedRegistryValue runner, root, key, "UninstallString", uninstallCommand, "String"
-        SetLoggedRegistryValue runner, root, key, "QuietUninstallString", uninstallCommand & " /S", "String"
-        SetLoggedRegistryValue runner, root, key, "DisplayIcon", uninstaller, "String"
-        SetLoggedRegistryValue runner, root, key, "InstallLocation", ParentPath(uninstaller), "String"
-        If Len(runner.Arg(item, "Publisher")) > 0 Then SetLoggedRegistryValue runner, root, key, "Publisher", runner.Arg(item, "Publisher"), "String"
-        If Len(runner.Arg(item, "Version")) > 0 Then SetLoggedRegistryValue runner, root, key, "DisplayVersion", runner.Arg(item, "Version"), "String"
-        SetLoggedRegistryValue runner, root, key, "NoModify", "1", "DWORD"
-        SetLoggedRegistryValue runner, root, key, "NoRepair", "1", "DWORD"
-        runner.Log.RecordTitle title
+        Dim details As New UninstallDetails
+        details.Title = runner.Arg(item, "Title")
+        details.RegistryName = runner.Arg(item, "Registry Name")
+        details.Uninstaller = runner.Arg(item, "Uninstaller")
+        details.Publisher = runner.Arg(item, "Publisher")
+        details.Version = runner.Arg(item, "Version")
+        details.AllUsers = StrComp(ItemValue(item, "Scope"), "All Users", vbTextCompare) = 0
+        Set runner.RegisteredUninstall = details
     End Sub
 
     Public Sub DoCreateShortcut(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
@@ -225,6 +260,7 @@ Module ActionsSystem
             shortcut.Hotkey = hotkey
             On Error GoTo 0
         End If
+        KeepFile runner.Log, path       ' a shortcut that was there, for a rollback
         shortcut.Save
         runner.Log.RecordFile path, "Remove"
         Exit Sub

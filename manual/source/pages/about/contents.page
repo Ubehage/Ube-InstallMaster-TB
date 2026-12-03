@@ -18,7 +18,7 @@ keywords: home start welcome manual help
 <ul>
 <li>A field that <em>names</em> a variable takes the bare name, <code>MAINDIR</code>. Everywhere else, <code>%MAINDIR%</code> stands for its value. See <a href="@/learn/variables.html">Variables</a>.</li>
 <li>The installer shows nothing of its own. Every message and window the user sees is a line of your script.</li>
-<li>Nothing can be uninstalled unless the script opens an install log. See <a href="@/learn/uninstall.html">Uninstall</a>.</li>
+<li>An installation that is cancelled or fails is put back as it was, and one that finishes can be uninstalled, without a script line asking for either. See <a href="@/learn/cancelling.html">Cancelling and rolling back</a> and <a href="@/learn/uninstall.html">Uninstall</a>.</li>
 <li>An installer asks for administrator rights when it starts, unless you turn that off. See <a href="@/learn/administrator-rights.html">Administrator rights</a>.</li>
 <li><kbd>F6</kbd> runs your whole script with every change sent to a sandbox. Try it before you run anything for real. See <a href="@/learn/testing.html">Testing</a>.</li>
 </ul>

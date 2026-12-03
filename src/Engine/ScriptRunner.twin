@@ -20,8 +20,15 @@ Class ScriptRunner
     Public ExitCode As Long
     Public LineNumber As Long       ' the line being run, from 1
 
+    ' Set by the lines of a script from before uninstall was set up from
+    ' Settings: the details a Register Uninstall line gave, and the file
+    ' an Open Log line named. UninstallSetup uses them for this run.
+    Public RegisteredUninstall As UninstallDetails
+    Public OpenedLogFile As String
+
     Private mStopped As Boolean
     Private mFailed As Boolean          ' True when an error stopped the script
+    Private mUndo As Boolean            ' True when the installation ended early and is to be put back as it was
     Private mLabels As Collection       ' the line of each Label, by upper-case name
     Private mJumpLine As Long           ' set by a line to say which line runs next, when it is not the one below
     Private mLayout As ScriptLayout
@@ -65,6 +72,9 @@ Class ScriptRunner
 
         mStopped = False
         mFailed = False
+        mUndo = False
+        Set RegisteredUninstall = Nothing
+        OpenedLogFile = ""
         ExitCode = 0
         Set mLayout = layout
         mWizardLine = 0
@@ -78,6 +88,9 @@ Class ScriptRunner
         FindLabels script
         ResetTextLoops
         If Mode = rmSimulate Then BeginSandbox
+        ' Everything the script changes is recorded from its first line,
+        ' without a line asking for it. A preview changes nothing.
+        If Mode <> rmPreview Then Log.OpenLog BeginWorkFolder() & "\" & RecordFileName
         Dim line As Long = 1
         Do While line <= script.Count And Not mStopped
             LineNumber = line
@@ -114,16 +127,40 @@ Class ScriptRunner
             End Select
         Loop
         LeaveWizard
+        ' An installation that ended early is put back as it was. One that
+        ' finished is made removable, or its record is thrown away.
+        If mUndo Then
+            UndoChanges
+        ElseIf Log.IsOpen Then
+            FinishInstallation Me, script.Settings
+        End If
         EndSandbox
         If Not Payload Is Nothing Then Payload.RemoveTemporaryFiles
         OfferRestart
         Return ExitCode
     End Function
 
+    ' Undoes everything the script has changed so far, newest first, and
+    ' deletes the record. Returns True when there was something to undo.
+    ' A simulation has nothing real to put back: its sandbox is deleted.
+    Private Function UndoChanges() As Boolean
+        If Not Log.IsOpen Then Return False
+        Dim recordPath As String = Log.Path
+        Dim hadRecords As Boolean = Log.HasRecords
+        Log.CloseLog
+        If Mode <> rmInstall Then
+            If hadRecords Then Host.Note SourceLine, "The installer would now undo the changes it has made."
+            Return False
+        End If
+        If hadRecords Then Host.ShowProgress "Undoing the changes made so far..."
+        RollBackInstallation recordPath
+        Return hadRecords
+    End Function
+
     ' When the script ended without an error and RESTART is set, asks the
     ' user whether to restart Windows now. A test run only notes it.
     Private Sub OfferRestart()
-        If mFailed Or Not RestartWanted(Variables) Then Exit Sub
+        If mFailed Or mUndo Or Not RestartWanted(Variables) Then Exit Sub
         If Mode <> rmInstall Then
             Host.Note SourceLine, "The installer would now ask to restart the computer, because RESTART is " & Variables.GetValue(RestartVariable) & "."
             Exit Sub
@@ -189,11 +226,8 @@ Class ScriptRunner
                     mJumpLine = LineNumber
                 End If
             Case "Cancel"
-                If Host.ShowMessage(Arg(item, "Title"), "Do you want to cancel the installation?", "Question", "Yes/No") = "Yes" Then
-                    StopScript mWizardExitCode
-                Else
-                    mJumpLine = LineNumber      ' show the page again
-                End If
+                If CancelConfirmed(Arg(item, "Title"), mWizardExitCode) Then Exit Sub
+                mJumpLine = LineNumber      ' show the page again
             Case Else
                 mPages.Add LineNumber
         End Select
@@ -220,11 +254,31 @@ Class ScriptRunner
         Err.Raise vbObjectError + 1031, "Jump To", "There is no label named '" & labelName & "'."
     End Sub
 
-    ' Ends the script after the current line.
+    ' Ends the script after the current line. An exit code other than 0
+    ' says that the installation did not come about, and what it has
+    ' changed so far is undone.
     Public Sub StopScript(ByVal code As Long)
+        EndScript code, code <> 0
+    End Sub
+
+    ' Ends the script after the current line, saying outright whether the
+    ' changes made so far are undone.
+    Public Sub EndScript(ByVal code As Long, ByVal undo As Boolean)
         ExitCode = code
         mStopped = True
+        mUndo = undo
     End Sub
+
+    ' The user chose Cancel on a wizard page or in a prompt. Asks whether
+    ' the installation is to be cancelled. On Yes the script ends with the
+    ' exit code given and its changes are undone, without a further
+    ' question, and True is returned. On No the caller shows its page or
+    ' prompt again.
+    Public Function CancelConfirmed(ByVal title As String, ByVal code As Long) As Boolean
+        If Host.ShowMessage(title, "Do you want to cancel the installation?", "Question", "Yes/No") <> "Yes" Then Return False
+        EndScript code, True
+        Return True
+    End Function
 
     ' A field's value with variables expanded.
     Public Function Arg(ByVal item As ScriptItem, ByVal key As String) As String
@@ -273,9 +327,12 @@ Class ScriptRunner
     Failed:
         Dim message As String = Err.Description
         On Error GoTo 0
-        Host.ReportError SourceLine, DescribeItem(item), IncludedPlace(mScript, LineNumber) & message
         mFailed = True
         StopScript 1
+        ' The changes are undone before the error is shown, so that the
+        ' message can say so, and nothing is left half done behind it.
+        If UndoChanges() Then message = message & " The changes made so far were undone."
+        Host.ReportError SourceLine, DescribeItem(item), IncludedPlace(mScript, LineNumber) & message
         Return False
     End Function
 

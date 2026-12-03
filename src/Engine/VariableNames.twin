@@ -35,6 +35,11 @@ Module VariableNames
                     If PutValue(settings, index, UCase$(Left$(entry, separator - 1)) & Mid$(entry, separator)) Then changed = True
                 End If
             End If
+            ' The uninstall details are texts with script variables.
+            Select Case LCase$(settings.FieldKey(index))
+                Case LCase$(UninstallNameField), LCase$(UninstallPublisherField), LCase$(UninstallVersionField), LCase$(UninstallFolderField)
+                    If PutValue(settings, index, UppercaseReferences(settings.FieldValue(index))) Then changed = True
+            End Select
         Next
         Return changed
     End Function

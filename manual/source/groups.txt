@@ -30,7 +30,7 @@ see: learn/internet, learn/results-and-errors
 
 == Uninstall
 overview:
-<p>The Uninstall actions make an installation removable. One opens the install log, which records what the script creates; one writes the uninstaller and lists the program in Windows. There is no uninstall script to write: uninstall is the log read backwards.</p>
+<p>An installer makes itself removable: it records what it changes, and when it finishes it writes the uninstaller and lists the program in Windows, from the details in Settings. The actions here only adjust that. One stops and resumes the recording, for work that uninstall should leave; one writes a note of your own into the log; and one is kept for scripts from before version 0.11, which had to ask for the uninstaller themselves.</p>
 result: The install log and the entry under Installed apps.
 see: learn/uninstall, learn/restarts, learn/first-installer
 

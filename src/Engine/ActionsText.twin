@@ -81,6 +81,7 @@ Module ActionsText
                 Else
                     If runner.Mode = rmSimulate Then runner.Host.Note runner.LineNumber, "Simulated: writing " & state.Path
                     MakeDirectory runner, ParentPath(state.Path)
+                    KeepFile runner.Log, state.Path
                     WriteLines DiskPath(state.Path), state.Lines, state.Encoding, state.LineEnd
                     RecordChangedLines runner, state
                 End If
@@ -217,7 +218,10 @@ Module ActionsText
         End If
 
         MakeDirectory runner, ParentPath(file)
+        ' For a rollback, the file as it is now, and a .bak that is replaced.
+        KeepFile runner.Log, file
         If existed And ItemFlag(item, "Make Backup") Then
+            KeepFile runner.Log, file & ".bak"
             If FileExists(DiskPath(file & ".bak")) Then
                 SetAttr DiskPath(file & ".bak"), vbNormal
                 Kill DiskPath(file & ".bak")

@@ -13,10 +13,23 @@ Class ConsoleHost
     ' dialog met after the list is used up gets its default button.
     Public Presses As Collection
 
+    ' True makes the next prompt for a text, a directory or a file end as
+    ' if the user had chosen Cancel. Only that one: the prompt is shown
+    ' again when the question that follows is answered with No.
+    Public CancelNextPrompt As Boolean
+
     Private Sub Class_Initialize()
         AnswerYes = True
         Set Presses = New Collection
     End Sub
+
+    ' Whether the prompt that is being shown is the one to cancel.
+    Private Function PromptCancelled() As Boolean
+        If Not CancelNextPrompt Then Return False
+        CancelNextPrompt = False
+        PrintLine "  -> Cancel"
+        Return True
+    End Function
 
     Private Function ISetupHost_ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
         Dim answer As String
@@ -33,17 +46,17 @@ Class ConsoleHost
 
     Private Function ISetupHost_PromptText(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
         PrintLine "[Prompt] " & title & ": " & description & " -> " & value
-        Return True
+        Return Not PromptCancelled()
     End Function
 
     Private Function ISetupHost_BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
         PrintLine "[Browse] " & title & ": " & description & " -> " & path
-        Return True
+        Return Not PromptCancelled()
     End Function
 
     Private Function ISetupHost_BrowseFile(ByVal title As String, ByVal filter As String, ByVal saving As Boolean, ByRef path As String) As Boolean
         PrintLine "[File] " & title & IIf(saving, " (save)", " (open)") & " " & filter & " -> " & path
-        Return True
+        Return Not PromptCancelled()
     End Function
 
     ' Prints the dialog: its inputs with their starting values, and the

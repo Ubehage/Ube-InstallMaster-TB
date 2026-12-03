@@ -1,7 +1,7 @@
 title: Results and errors
 lede: Some lines can end in more than one way. Each of them can tell your script which way it went, and that is how a script copes with a missing file or a server that does not answer.
 keywords: outcome result variable error failure stops exit code on error full path
-see: learn/lines-and-blocks, learn/variables, learn/silent-installs, learn/stepping, Exit Installation
+see: learn/lines-and-blocks, learn/variables, learn/cancelling, learn/silent-installs, learn/stepping, Exit Installation
 ---
 <h2 id="results" data-nav="Results">A result goes into a variable</h2>
 <p>An action that can end in more than one way has a field for a variable that receives the outcome: the button pressed on a message, <code>Yes</code> or <code>No</code> from a test, the exit code of a program, the answer of a web server. The next lines test that variable.</p>
@@ -17,7 +17,7 @@ End
 <h2 id="errors" data-nav="Failures">When a line fails</h2>
 <p>A line that cannot do its work stops the script. Setup shows a message with the reason and the script line, and ends with exit code 1. In a silent installation there is no message, only the exit code.</p>
 <p>There is no "on error resume next". Instead, look before you leap: test for the condition first (does the file exist, is the service there, is the server reachable), or use the action's result variable where it has one.</p>
-<p>What was installed before the failing line stays, and so does the install log, so a half-finished installation can still be uninstalled.</p>
+<p>Nothing is left half done. Before the message appears, the installer undoes what the script had changed up to the failing line, and the message ends with "The changes made so far were undone." See <a href="@/learn/cancelling.html">Cancelling and rolling back</a> for what that covers, and for the few things it cannot take back, such as what a program you started has done.</p>
 
 <h2 id="full-paths" data-nav="Full paths">Paths must be complete</h2>
 <div class="callout trap"><strong>A path that is not a full path stops the script.</strong><p>Every file action insists on a complete path such as <code>C:\Program Files\My App\app.exe</code>. This is deliberate. A variable that was never set is left in the text as written, so <code>Delete File(s) %MAINDIR%\*.*</code> with <code>MAINDIR</code> unset is not a full path, and the line is refused instead of deleting in whatever directory the installer was started from.</p></div>

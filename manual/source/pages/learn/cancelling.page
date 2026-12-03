@@ -1,0 +1,58 @@
+title: Cancelling and rolling back
+lede: An installation that does not reach its end leaves nothing behind. When the user cancels, a line fails, or your script gives up, the installer puts back everything it has changed, and the computer is as it was before.
+keywords: cancel rollback roll back undo abort failure restore half-finished interrupted exit
+see: learn/uninstall, Exit Installation, Wizard Loop, learn/results-and-errors, learn/silent-installs, learn/testing
+---
+<h2 id="when" data-nav="When">When an installation ends early</h2>
+<div class="table"><table>
+<thead><tr><th>What happens</th><th>What the installer does</th></tr></thead>
+<tbody>
+<tr><td>The user presses Cancel on a page of a [[Wizard Loop|wizard]], or in [[Prompt for Text]], [[Browse for Directory]] or [[Prompt for Filename]]</td><td>Asks "Do you want to cancel the installation?". On No, the page or prompt is shown again. On Yes, it undoes the changes and ends, without another question.</td></tr>
+<tr><td>A line fails</td><td>Undoes the changes, then shows the error, which ends with "The changes made so far were undone." The exit code is 1.</td></tr>
+<tr><td>[[Exit Installation]] with an exit code other than 0, or an action set to <b>Abort Installation</b></td><td>Undoes the changes and ends. Nothing is asked: it is your script that ends the installation, not the user.</td></tr>
+</tbody></table></div>
+<p>You do not have to do anything for this. An installer records every change it makes from its first line, whether or not it has <a href="@/learn/uninstall.html">uninstall support</a>, and the record is what the rollback reads, newest change first.</p>
+
+<h2 id="what" data-nav="What is put back">What is put back</h2>
+<p>Everything the installer itself did. That is more than <a href="@/learn/uninstall.html">uninstall</a> undoes later, because for as long as the installation runs, the installer keeps what it replaces:</p>
+<ul>
+<li><b>Files.</b> Installed files are deleted. A file that was replaced, changed or deleted comes back as it was, from a copy the installer kept. That goes for every file action: [[Install File(s)]], [[Copy Local File(s)]], [[Download File]], [[Delete File(s)]], and the actions that edit a file in place.</li>
+<li><b>Directories.</b> Created ones are removed when empty. One that [[Delete Directory]] deleted is moved back with all it held.</li>
+<li><b>The registry and INI files.</b> A value gets back what it held, or is deleted if it was not there. Deleted values and keys are written back.</li>
+<li><b>Names and attributes.</b> A [[Rename File/Directory|rename]] is turned round, and files get back the <a href="@/actions/set-file-attributes.html">attributes</a> they had.</li>
+<li><b>Everything uninstall would undo</b>: shortcuts, the PATH, registered libraries and fonts, a service that was created.</li>
+</ul>
+<p>Lines whose work uninstall is to leave (<b>When uninstalling</b> set to Keep, <b>Undo this when uninstalling</b> unticked, lines between Stop Writing and Resume Writing) are rolled back like the rest. Those settings are about a program that is removed later. An installation that never came about leaves nothing worth keeping.</p>
+<p>The copies are in a folder of the installer's own under <code>%TEMP%</code>, together with the record. Both are deleted when the installation ends, whichever way it ends.</p>
+
+<h2 id="not" data-nav="What is not">What cannot be put back</h2>
+<div class="callout trap"><strong>The installer undoes only what it did itself.</strong><p>What a program started with [[Execute Program]] did, what a function called with [[Call DLL Function]] did, and what a [[Post to HTTP Server]] changed on the server are not the installer's doing, and it cannot take them back. If a program you start has an undo of its own (a prerequisite's uninstaller, say), run it yourself before your script ends the installation.</p></div>
+<p>A few smaller things stay as well:</p>
+<ul>
+<li>A service that was only updated, started or stopped, and a library that was unregistered.</li>
+<li>A file in use that was set to be replaced <a href="@/learn/restarts.html">at the next restart</a>. Windows has been told to put the new file in place and cannot be told to forget it, so the rollback leaves that one file alone.</li>
+<li>A file the installer could not read to keep a copy of, and a directory that could not be moved aside because something in it was in use.</li>
+</ul>
+
+<h2 id="exit" data-nav="Exit Installation">Saying it yourself: Exit Installation</h2>
+<p>[[Exit Installation]] has a field <b>Undo the changes made so far</b>:</p>
+<div class="table"><table>
+<tbody>
+<tr><td><code>If Exit Code Is Not 0</code></td><td>The default. Exit code 0 means the installation is done and stays. Any other code means it did not come about, and it is undone.</td></tr>
+<tr><td><code>Always</code></td><td>Undoes whatever the exit code.</td></tr>
+<tr><td><code>Never</code></td><td>Leaves everything in place. Use it when your exit codes are not failures, for example when they tell a calling script which of several good ways the installation went.</td></tr>
+</tbody></table></div>
+~~~script
+Check HTTP Connection https://example.com/ into ONLINE
+If ONLINE Not Equal "200" then
+   Display Message "No connection"
+   Exit Installation with code 4
+End
+~~~
+<p>If files were installed before these lines, they are gone again when the installer ends with code 4.</p>
+
+<h2 id="silent" data-nav="Silently">In a silent installation</h2>
+<p>With <code>/S</code> nothing is ever asked, and nobody can cancel. A line that fails, or an Exit Installation that says so, rolls the installation back all the same. The <a href="@/learn/silent-installs.html#exit-codes">exit code</a> is how the caller learns of it.</p>
+
+<h2 id="testing" data-nav="In test runs">In test runs</h2>
+<p><b>Preview</b> changes nothing, so it has nothing to undo. <b>Simulate</b> writes to its sandbox, which is deleted anyway; where a real installer would roll back, Messages says so. A real <b>Run</b> from Studio rolls back exactly as the installer does, and so does <b>Stop</b> during one.</p>

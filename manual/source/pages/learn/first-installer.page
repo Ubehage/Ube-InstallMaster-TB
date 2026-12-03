@@ -31,24 +31,21 @@ Wizard Loop
    Custom Dialog "Ready"
 End
 Display Progress Message "Installing %APPTITLE%..."
-Install.log: Open Log %MAINDIR%\Install.log
 Install File(s) files\*.* to %MAINDIR%
 If STARTMENU_SHORTCUT Equals "Yes" then
    Create Shortcut %COMMON_PROGRAMS%\%APPTITLE%.lnk to %MAINDIR%\MyApplication.exe
 End
-Register Uninstall "%APPTITLE%"
 Display Progress Message ""
 Custom Dialog "Finished"
 ~~~
 <ul>
 <li>The [[Set Variable]] lines store the product's name, publisher and version once. <code>MAINDIR</code> is the suggested installation directory.</li>
 <li>[[Wizard Loop]] to its End is the wizard. Each [[Custom Dialog]] is one page. The Destination page has a box for <code>MAINDIR</code> and a tick box that sets <code>STARTMENU_SHORTCUT</code>. Double-click a page to open it in <a href="@/learn/designer.html">the designer</a>.</li>
-<li>[[Open/Close Install.log]] starts the record that uninstall works from. It comes after the wizard because it needs the directory the user chose.</li>
 <li>[[Install File(s)]] installs your <code>files</code> folder, subfolders included, with a progress bar.</li>
 <li>The [[If Statement|If]] block creates the shortcut only when the box on the Destination page was ticked.</li>
-<li>[[Register Uninstall]] writes the uninstaller and lists the program in Windows.</li>
 <li>The last Custom Dialog says the installation is finished.</li>
 </ul>
+<p>Two things are missing from that list because no line does them. The installer <b>records</b> everything it changes, by itself. If the user cancels the wizard half-way, or a line fails, it <a href="@/learn/cancelling.html">puts everything back</a>. And when the script reaches its end, it writes the uninstaller and lists the program under Installed apps, with the name, publisher and version the template has set under <b>Uninstall</b> in <a href="@/learn/settings.html">Settings</a>: there they are given as <code>%APPTITLE%</code>, <code>%PUBLISHER%</code> and <code>%VERSION%</code>, so the three lines you changed are all it takes. <a href="@/learn/uninstall.html">Uninstall</a> tells the rest.</p>
 
 <h2 id="next">Where to go next</h2>
 <p>Make it yours. Insert a [[Display Message]] or an [[Edit Registry]] line and simulate again. Open <a href="@/learn/settings.html">Settings</a> (the gear in the toolbar) to give the installer a name, an icon and a version. And when something behaves in a way you did not expect, select the line and press <kbd>F1</kbd>.</p>

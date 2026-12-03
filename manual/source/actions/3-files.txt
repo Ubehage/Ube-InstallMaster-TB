@@ -17,7 +17,7 @@ details:
 <p>Directories are created as needed. A file keeps the date it had on your machine. One line can install thousands of files, and a file named by several lines is packed only once.</p>
 <p>When a file in use is replaced, the variable <code>RESTART</code> becomes <code>1</code> and the user is asked about restarting when the script ends. See <a href="@/learn/restarts.html">Restarts</a>.</p>
 fails: Compile reports a source file that does not exist and a pattern that matches nothing. On the user's computer, a destination that is not a full path stops the script, and so does a file in use when both in-use options are off.
-uninstall: Each file written is recorded, and treated as <b>When uninstalling</b> says. Directories created for the files are removed when they are empty.
+uninstall: Each file written is recorded, and treated as <b>When uninstalling</b> says. Directories created for the files are removed when they are empty. A file that was replaced is not brought back by uninstall; it is brought back when the installation is <a href="@/learn/cancelling.html">cancelled or fails</a>.
 example: The first line installs one file under a new name. The second installs a whole folder with everything below it; Include subdirectories is ticked.
 > Install File(s) build\app-release.exe to %MAINDIR%\My App.exe
 > Install File(s) files\*.* to %MAINDIR%
@@ -36,7 +36,7 @@ details:
 <p><code>%INST%</code> is the folder the installer was started from, which makes it the way to reach files shipped beside it. Windows does not start a program of 4 GB or more, so this is also how very large products are installed.</p>
 <p>A copied file keeps the date of its source.</p>
 fails: A single source file that is not there stops the script. A pattern that matches nothing copies nothing and is not an error. A path that is not full stops the script.
-uninstall: Each file written is recorded, and treated as <b>When uninstalling</b> says. The source files are never touched.
+uninstall: Each file written is recorded, and treated as <b>When uninstalling</b> says. The source files are never touched. A file that was replaced comes back only when the installation is <a href="@/learn/cancelling.html">cancelled or fails</a>.
 example: The installer was shipped with a <code>data</code> folder beside it. Include subdirectories is ticked.
 > Copy Local File(s) %INST%\data\*.* to %MAINDIR%\data
 result: Everything below the <code>data</code> folder next to the installer is copied to the program's directory, with a progress bar.
@@ -67,7 +67,7 @@ details:
 <p>Be sure of the path. Because every file action insists on a full path, a line whose variable was never set is refused instead of deleting in whatever directory the installer happened to start from.</p>
 fails: A file in use stops the script. So does a path that is not full.
 testrun: Simulate does not delete a real file: it is left where it is, and later lines still find it. Preview skips the line.
-uninstall: Deletions are not recorded. Uninstall does not bring a deleted file back.
+uninstall: Uninstall does not bring a deleted file back. A <a href="@/learn/cancelling.html">cancelled installation</a> does: a copy of each deleted file is kept until the installation has finished.
 example: The temporary files of an earlier version are cleared before the new one is installed.
 > Delete File(s) %MAINDIR%\cache\*.tmp
 result: Every <code>.tmp</code> file directly in the <code>cache</code> folder is gone. Other files there, and anything in folders below it, stay.
@@ -85,7 +85,7 @@ details:
 <p>The root of a drive and the root of a network share are refused, whatever the path came from.</p>
 fails: Something in the directory that is in use stops the script, and what could be deleted before it is already gone by then. A path that is not full, a pattern and a drive's root stop the script before anything is deleted.
 testrun: Simulate does not delete a real directory: it is left where it is. Preview skips the line.
-uninstall: Deletions are not recorded and cannot be undone.
+uninstall: Uninstall does not bring a deleted directory back. A <a href="@/learn/cancelling.html">cancelled installation</a> does: until the installation has finished, the directory is only moved aside, under its own name with <code>.ube-kept-1</code> added, and deleted for good at the end. A directory that cannot be moved, because something in it is in use, is deleted at once and stays deleted.
 example: The program's cache is removed, and the script notes whether there was one.
 > Delete Directory %LOCALAPPDATA%\My App\cache result into CACHE
 > If CACHE Equals "Deleted" then
@@ -104,7 +104,7 @@ details:
 <p>It renames; it does not move. To move something to another directory, copy it with [[Copy Local File(s)]] and delete the original.</p>
 fails: The script stops when Windows cannot rename the file or directory, and when the path is not a full one.
 testrun: Simulate does not rename a real file: it is left under its old name. Preview skips the line.
-uninstall: Renames are not recorded. Uninstall does not change the name back.
+uninstall: Uninstall does not change the name back. A <a href="@/learn/cancelling.html">cancelled installation</a> does.
 example: The old settings are kept under another name before the new file is installed.
 > Check If File Exists: %MAINDIR%\settings.ini (start block)
 >    Rename %MAINDIR%\settings.ini to settings.old
@@ -126,7 +126,7 @@ overview:
 details:
 <p>Setting a value creates the file, and the directory for it, when they are not there. Deleting from a file that does not exist does nothing and creates no file.</p>
 fails: Compile reports a Set Value or Delete Key without a key. A file that cannot be written stops the script.
-uninstall: An INI file that this action created is removed. From a file that was already there, only the value that was set is taken out again; a value that was there before under the same key is not brought back. Deleted keys and sections are not brought back either. With <b>Undo this when uninstalling</b> unticked, nothing is recorded and everything stays.
+uninstall: An INI file that this action created is removed. In a file that was already there, a value that was set is taken out again when the key was new, and given back what it held when the key had a value before, as long as it still holds what this line wrote. Deleted keys and sections are not brought back by uninstall; a <a href="@/learn/cancelling.html">cancelled installation</a> gets the whole file back as it was. With <b>Undo this when uninstalling</b> unticked, nothing is recorded and everything stays.
 example: The port the user typed is written to the program's settings, and a section an old version used is removed.
 > Edit INI File %MAINDIR%\app.ini [Server] Port=%PORT%
 > Edit INI File %MAINDIR%\app.ini: delete section [Obsolete]
@@ -146,7 +146,7 @@ overview:
 details:
 <div class="callout trap"><strong>Every file gets exactly what is ticked.</strong><p>The attributes you do not tick are <em>cleared</em>. To make a file read-only and nothing else, tick only Read-only. To clear all four, tick nothing.</p></div>
 fails: A path that is not full stops the script.
-uninstall: Not recorded. Uninstall does not change the attributes back.
+uninstall: Uninstall does not change the attributes back. A <a href="@/learn/cancelling.html">cancelled installation</a> does.
 example: The licence text is made read-only after it has been installed. Only Read-only is ticked.
 > Install File(s) licence.txt to %MAINDIR%\licence.txt
 > Set File Attributes of %MAINDIR%\licence.txt

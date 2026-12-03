@@ -26,6 +26,9 @@ Class ScriptCompiler
     Private mWarnings As Collection
     Private mWarningLines As Collection
     Private mProtectedVariables As Collection   ' variables that hold a protected location, by upper-case name
+    Private mVariablesSet As Collection         ' variables that some line of the script sets, by upper-case name
+    Private mChangesComputer As Boolean         ' the script has a line that changes the computer
+    Private mHasOldUninstallLines As Boolean    ' a Register Uninstall or Open Log line gives the uninstall details
 
     Private Sub Class_Initialize()
         ClearResults
@@ -126,6 +129,7 @@ Class ScriptCompiler
                 CheckFields line, item, definition
                 CheckCondition line, item, definition
                 NoteAdministratorNeed line, item
+                NoteForUninstall line, item, definition
                 CheckControls line, item
                 CheckReplaceRule line, item, definition
                 CheckDllCall line, item
@@ -138,6 +142,7 @@ Class ScriptCompiler
         Next
         Set mCompiled.Settings = script.Settings.Clone()
         CheckSettings script.Settings
+        CheckUninstallFolder script
         FindIcon script, scriptFolder
         SettleAdministratorRights script.Settings
         Return mErrors.Count = 0
@@ -155,6 +160,85 @@ Class ScriptCompiler
         Set mWarnings = New Collection
         Set mWarningLines = New Collection
         Set mProtectedVariables = New Collection
+        Set mVariablesSet = New Collection
+        mChangesComputer = False
+        mHasOldUninstallLines = False
+    End Sub
+
+    ' What a line means for uninstall, which is set up from Settings when
+    ' the installation finishes. The two actions that used to do it get a
+    ' warning: they still work, in place of Settings, and are not needed.
+    ' Along the way this notes the variables the script sets and whether it
+    ' changes the computer at all, for CheckUninstallFolder.
+    Private Sub NoteForUninstall(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
+        If definition.ChangesComputer Then mChangesComputer = True
+        NoteVariablesSet item, definition
+        Dim control As ScriptItem
+        For Each control In item.Controls
+            If Not FindControlType(control.Action) Is Nothing Then NoteVariablesSet control, FindControlType(control.Action)
+        Next
+
+        Select Case LCase$(item.Action)
+            Case "register uninstall"
+                mHasOldUninstallLines = True
+                AddWarning line, "Register Uninstall is no longer needed: uninstall is set up from Settings when the installation finishes. This line's details are used in place of the ones in Settings."
+            Case "open/close install.log"
+                If StrComp(ItemValue(item, "Operation"), "Open Log", vbTextCompare) = 0 Then
+                    If Len(Trim$(ItemValue(item, "File"))) > 0 Then
+                        mHasOldUninstallLines = True
+                        AddWarning line, "Open/Close Install.log: Open Log is no longer needed, because the installer records what it does from its first line. The file this line names is used as the install log, in place of the uninstall folder in Settings."
+                    Else
+                        AddWarning line, "Open/Close Install.log: Open Log is no longer needed, because the installer records what it does from its first line. This line does nothing."
+                    End If
+                End If
+        End Select
+    End Sub
+
+    Private Sub NoteVariablesSet(ByVal item As ScriptItem, ByVal definition As ActionDef)
+        Dim field As FieldDef
+        For Each field In definition.Fields
+            If field.Kind = fkVariable And Len(ItemValue(item, field.Key)) > 0 Then
+                On Error Resume Next    ' the name may be listed already
+                mVariablesSet.Add True, UCase$(ItemValue(item, field.Key))
+                On Error GoTo 0
+            End If
+        Next
+    End Sub
+
+    ' The folder for the uninstaller and the install log is a text with
+    ' variables, filled in when the installation finishes. A variable in
+    ' it that nothing sets would leave the installation without uninstall,
+    ' with a message to the end user; better that the author hears of it
+    ' here. A value given on the installer's command line cannot be seen,
+    ' which is one reason this is a warning.
+    Private Sub CheckUninstallFolder(ByVal script As InstallScript)
+        If Not HasUninstallSupport(script.Settings) Or mHasOldUninstallLines Or Not mChangesComputer Then Exit Sub
+        Dim folder As String = UninstallFolderOf(script.Settings)
+        Dim known As New ScriptVariables
+        DefineStandardVariables known
+        Dim compilerVariables As ScriptVariables = CompilerVariablesOf(script, Overrides)
+
+        Dim start As Long = InStr(folder, "%")
+        Dim finish As Long
+        Dim name As String
+        Dim isSet As Boolean
+        Do While start > 0
+            finish = InStr(start + 1, folder, "%")
+            If finish = 0 Then Exit Do
+            name = Mid$(folder, start + 1, finish - start - 1)
+            If known.IsValidName(name) Then
+                isSet = known.Exists(name) Or compilerVariables.Exists(name)
+                On Error Resume Next
+                If Not isSet Then isSet = mVariablesSet(UCase$(name))
+                On Error GoTo 0
+                If Not isSet Then
+                    mWarnings.Add "Settings: the uninstall folder '" & folder & "' uses the variable " & UCase$(name) & ", which no line of this script sets. Without it the installer cannot set up uninstall when it finishes. Set the variable, change the folder in Settings, or turn uninstall support off there."
+                    mWarningLines.Add 0
+                    Exit Sub
+                End If
+            End If
+            start = InStr(finish + 1, folder, "%")
+        Loop
     End Sub
 
     Private Sub CheckFields(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
@@ -343,6 +427,20 @@ Class ScriptCompiler
             mWarnings.Add "Line " & MainLineOf(mExpanded, line) & ": " & IncludedPlace(mExpanded, line) & mRightsTexts(index) & ". That needs administrator rights, which this installer does not ask for (see Settings)."
             mWarningLines.Add MainLineOf(mExpanded, line)
         Next
+        ' Uninstall is set up from Settings when the installation finishes,
+        ' and that can need the rights as well.
+        If HasUninstallSupport(settings) And mChangesComputer And Not mHasOldUninstallLines Then
+            Dim why As String
+            If UninstallForAllUsers(settings) Then
+                why = "lists the program for all users"
+            ElseIf NamesProtectedLocation(UninstallFolderOf(settings)) Then
+                why = "writes the uninstaller to " & UninstallFolderOf(settings)
+            End If
+            If Len(why) > 0 Then
+                mWarnings.Add "Settings: uninstall " & why & ". That needs administrator rights, which this installer does not ask for."
+                mWarningLines.Add 0
+            End If
+        End If
     End Sub
 
     Private Sub CheckSettings(ByVal settings As ScriptItem)
@@ -477,6 +575,12 @@ Class ScriptCompiler
         mPayloadPositions.Add mPayloadFiles.Count, UCase$(fullPath)
         Return mPayloadFiles.Count
     End Function
+
+    ' Something the author should know about a line that does not stop the build.
+    Private Sub AddWarning(ByVal line As Long, ByVal message As String)
+        mWarnings.Add "Line " & MainLineOf(mExpanded, line) & ": " & IncludedPlace(mExpanded, line) & message
+        mWarningLines.Add MainLineOf(mExpanded, line)
+    End Sub
 
     Private Sub AddError(ByVal line As Long, ByVal message As String)
         ' A line from an included script is reported at the line that

@@ -4,7 +4,7 @@
 
 Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in twinBASIC, with a modern Windows look. An installer is a **script**: an ordered list of action lines with variables and control flow. The author writes the script in Studio. Studio compiles the script and the files it installs into one `Setup.exe`. Setup interprets the script.
 
-There is no Installation Expert and no built-in wizard. What the end user sees is whatever the script displays.
+There is no Installation Expert and no built-in wizard. What the end user sees is whatever the script displays, with one exception that follows from what Setup does by itself: it records its changes and undoes them when an installation ends early, and so it asks before cancelling and says when it has undone something. See [Recording, rolling back and uninstall](#recording-rolling-back-and-uninstall).
 
 ## Studio: the Script Editor
 
@@ -94,6 +94,10 @@ The three `.twinproj` files can be opened in the twinBASIC IDE to use the form d
 | `FileVersions` | Reads and compares the version numbers of program files, for the `Replace` rules of the file actions. |
 | `HttpRequest` | One request to a web server over WinHTTP, for the internet actions. |
 | `HexText` | Bytes written as hex text, for binary registry values and `Read/Write Binary File`. |
+| `InstallLog` | The record of what an installation changes, written as it happens. |
+| `Rollback` | The work folder of a run, the copies kept of what is replaced, and putting an installation that ends early back as it was. |
+| `UninstallSetup`, `UninstallDetails` | Making a finished installation removable from the script's Settings: the uninstaller, the entry under Installed apps, the install log. |
+| `Uninstaller` | Removing an installation from its install log, and the routine that undoes one record, which a rollback uses too. |
 | `RestartSupport` | The `RESTART` variable, replacing or deleting a file at the next start of Windows, and the restart itself. |
 | `ISetupHost`, `IPayloadSource` | The interfaces between the interpreter and its host. |
 
@@ -105,19 +109,59 @@ The installed files follow the program image, where Windows does not load them i
 
 The one limit left is Windows' own: it does not start a program file of 4 GB or more, and Compile refuses to build one. Larger products install their biggest files from beside the installer with `Copy Local File(s)` and `%INST%`.
 
-Sign the finished executable after packaging. The signature goes after the files and does not disturb them. The uninstaller written by `Register Uninstall` is a copy of the program image alone, without files or signature.
+Sign the finished executable after packaging. The signature goes after the files and does not disturb them. The uninstaller that a finished installation leaves is a copy of the program image alone, without files or signature.
 
 Until 2026-12-01 each file was one resource, compressed in memory. That took memory for the whole payload on both sides, and a build of 2.1 GB of files ended without a message.
 
-## Uninstall
+## Recording, rolling back and uninstall
 
-Uninstall follows Wise's model: the installation is recorded in a log, and removal replays the log backwards. As everywhere else, the script is in charge.
+This is the one thing Setup does without a script line asking for it (owner's decisions, 2026-12-02 and 2026-12-03; in the owner's words, "technically it only undoes what it did"). Every installer records what it changes, from its first line. The record serves two ends: an installation that ends early is put back as it was, and an installation that finishes can be uninstalled later. Until 0.10.x a script had to open the log and register the uninstaller itself, and nothing was rolled back.
 
-- `Open/Close Install.log` opens the log. From then on `InstallLog` records each file, directory, shortcut, registry value, and INI value the actions create, writing every record to disk as it happens.
-- `Register Uninstall` writes the uninstaller and lists the program under Installed apps. The uninstaller is the Setup program with its script and files removed, so there is no second program to build or ship.
-- `Setup.exe /U <log>` removes the installation. Windows cannot delete a running program, and the uninstaller is one of the files to remove, so it copies itself to the temporary directory, starts the copy, and ends. The copy waits for the uninstaller to end, replays the log, and has a command prompt delete it afterwards.
+### The record
 
-Each installed file is recorded with the uninstall rule of its script line: remove always (the default), keep when changed, or keep. A directory is removed only when empty, and a registry key only when it has no keys below it. `docs/script-format.md` lists exactly what is recorded.
+`ScriptRunner.Run` opens the record before the first line, in a real run and in a simulation. It is an `InstallLog` in a folder of the installer's own, the *work folder*: `%TEMP%\UbeInstall-<process>-<n>`, holding `Record.log` and a `Kept` folder. Every action writes a record as it changes something, to disk at once, as before.
+
+A record is one line: a kind and its values, separated by tabs (the comment at the top of `InstallLog.twin` lists the kinds). A record that begins with `~` is for rolling back only. There are two reasons for one:
+
+- The line's work is not to be undone by uninstall: its `Undo On Uninstall` is No, or the script has stopped writing (`Stop Writing`). The record that would not have been written before is now written with `~`, because a rollback undoes that line's work too.
+- The record says how to put back something that only a rollback puts back: `~Kept` (a file as it was, with the copy that was kept of it), `~KeptDir` (a deleted directory, moved aside), `~Renamed`, `~Attributes`, `~RegDeleted`, `~RegKeyDeleted`, `~AtRestart`.
+
+**Kept copies** (`Rollback.KeepFile`). Before an action overwrites, changes or deletes a file that is there, it copies the file to `Kept\<n>` in the work folder and records `~Kept <file> <copy>`. A file is copied once in a run, the first time, since that is the state to go back to. A copy that cannot be made (the file cannot be read) does not stop the installation; that file is then not put back. A directory that `Delete Directory` deletes is not copied: it is renamed beside itself (`<name>.ube-kept-<n>`), which takes no time or space whatever it holds, and deleted for good when the installation finishes. When it cannot be renamed, it is deleted as before and not put back. Nothing is kept in a simulation, which has nothing real to put back.
+
+**Earlier values.** `Edit Registry` and `Edit INI File` record a value they give a new value with what it held: `RegChanged <root> <key> <name> <old type> <old data> <type> <data>` and `IniChanged <file> <section> <key> <old value> <value>`. A value that was not there is recorded as before (`RegValue`, `Ini`), to be deleted. A registry value that is deleted is recorded with its data as `~RegDeleted`, and a deleted key with every value and key below it.
+
+### Ending early: rollback
+
+`ScriptRunner` keeps a flag that says the installation is to be undone. It is set when:
+
+- a line fails (`RunLine`);
+- the user cancels: a wizard's Cancel, or Cancel in `Prompt for Text`, `Browse for Directory` or `Prompt for Filename`. Each first asks "Do you want to cancel the installation?"; on No the page or prompt is shown again;
+- `Exit Installation` says so through its `Undo Changes` field: when the exit code is not 0 (the default), always, or never. An action that aborts (`Check If File/Dir Exists`, `Check Disk Space`, `Check Configuration` with Abort Installation) ends with code 1 and so undoes too. Stop in Studio does as well. None of these asks anything.
+
+`Rollback.RollBackInstallation` then reads the record backwards and undoes every line of it, the `~` ones included, with the routine uninstall uses (`Uninstaller.UndoRecord`). In a rollback that routine removes every file whatever its `On Uninstall` rule, and knows the kinds only a rollback has: it copies a kept file back, moves a directory back, renames back, and so on. The work folder is deleted last. After a failed line the error message ends with "The changes made so far were undone."; a cancelled or exited installation says nothing more. A silent installation never asks and reports through its exit code.
+
+A file that is in use and was set to be replaced at the next restart is the one thing a rollback leaves: Windows has been told to put the new file in place, and that cannot be taken back, so the record `~AtRestart` makes the rollback leave that file alone rather than delete it.
+
+Not undone, because the installer did not do it: what a program started by `Execute Program` did, what a function called by `Call DLL Function` did, and a `Post to HTTP Server`. Also not undone: a service that was only updated or started or stopped, and a library that was unregistered.
+
+### Finishing: uninstall set up, or the record thrown away
+
+When the script ends without a rollback, `UninstallSetup.FinishInstallation` runs.
+
+- With uninstall support off (`Uninstall Support=No` in Settings), or when nothing was recorded that uninstall would undo, the work folder is deleted, and the directories moved aside with it. Nothing is listed.
+- With it on, the details come from the Uninstall part of Settings (`ScriptSettings`): `Uninstall Name`, `Uninstall Publisher` and `Uninstall Version`, which fall back on `Product Name`, `Company` and `Version`; `Uninstall Folder` (default `%MAINDIR%`), a text with script variables that is expanded now; and `Uninstall Scope` (Current User unless it says All Users). The uninstaller is written to `<folder>\Uninstall.exe` and the entry under Installed apps is written, both recorded like anything else. Then the records without `~` are added to `<folder>\Install.log`, after what an earlier installation left there, and the work folder is deleted.
+- A folder that is not a full path when the installation finishes (its variable was never set) does not fail an installation that is otherwise complete: a message says what is wrong, and the run ends as one without uninstall support. Compile warns when the folder names a variable that no line of the script sets.
+
+A simulation finishes in its sandbox like everything else it does; a preview records and finishes nothing.
+
+**Old scripts.** `Open/Close Install.log` with `Open Log` has nothing left to open. When it names a file, that file is the install log for this run, and its folder the uninstall folder. `Register Uninstall` writes nothing when it runs: its fields take the place of the Settings details for this run, so an old script is listed once, under the registry name it always had. Both get a Compile warning that points to Settings. `Register Uninstall` is no longer in Studio's list of actions, and `Open Log` is no longer offered for a new line (`ActionDef.Retired`, `FieldDef.RetiredChoice`); `Stop Writing`, `Resume Writing` and `Add Text to Install.log` stay.
+
+### Uninstall
+
+- `Setup.exe /U <log>` removes the installation by reading the install log backwards. The uninstaller is the Setup program with its script and files removed, so there is no second program to build or ship. Windows cannot delete a running program, and the uninstaller is one of the files to remove, so it leaves its own file and the directories that file keeps from being empty to a command that runs once it has ended.
+- Each installed file is recorded with the uninstall rule of its script line: remove always (the default), keep when changed, or keep. A directory is removed only when empty, and a registry key only when it has no keys below it.
+- A registry or INI value recorded with an earlier value gets that value back, when it still holds what the installer wrote. An overwritten file is not brought back (owner: "Once fully installed, the old file is the old file"): the kept copies are gone by then.
+- Edits to a file that was already there are taken back one by one, never from a copy; see `docs/script-format.md`, which lists exactly what is recorded.
 
 ## Test runs
 

@@ -8,6 +8,9 @@ Module ProgramIcon
     Private Declare PtrSafe Function GetSystemMetrics Lib "user32" (ByVal index As Long) As Long
     Private Declare PtrSafe Function SendMessageW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
 
+    Private Declare PtrSafe Function GetWindow Lib "user32" (ByVal window As LongPtr, ByVal relation As Long) As LongPtr
+
+    Private Const OwnerOfWindow As Long = 4
     Private Const IconResourceName As Long = 1
     Private Const ImageIcon As Long = 1
     Private Const SetIconMessage As Long = &H80
@@ -24,7 +27,17 @@ Module ProgramIcon
         Dim small As LongPtr = LoadImageW(program, IconResourceName, ImageIcon, GetSystemMetrics(SmallIconWidth), GetSystemMetrics(SmallIconHeight), SharedImage)
         Dim big As LongPtr = LoadImageW(program, IconResourceName, ImageIcon, GetSystemMetrics(BigIconWidth), GetSystemMetrics(BigIconHeight), SharedImage)
         ' A program without the resource keeps the icon its window had.
-        If small <> 0 Then SendMessageW window, SetIconMessage, SmallIcon, small
-        If big <> 0 Then SendMessageW window, SetIconMessage, BigIcon, big
+        ' The button on the taskbar belongs to the window that owns this
+        ' one, which is not shown itself, so the owners get the icon too:
+        ' without that the taskbar shows the icon every twinBASIC form
+        ' starts with.
+        Dim target As LongPtr = window
+        Dim steps As Long
+        Do While target <> 0 And steps < 8
+            If small <> 0 Then SendMessageW target, SetIconMessage, SmallIcon, small
+            If big <> 0 Then SendMessageW target, SetIconMessage, BigIcon, big
+            target = GetWindow(target, OwnerOfWindow)
+            steps = steps + 1
+        Loop
     End Sub
 End Module

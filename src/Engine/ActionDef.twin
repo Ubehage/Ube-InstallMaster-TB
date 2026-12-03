@@ -22,6 +22,11 @@ Class ActionDef
     ' that a simulation leaves it out as well.
     Public OutsideSandbox As Boolean
 
+    ' True for an action that scripts written earlier still hold, and that
+    ' still runs, but that a new script has no use for. Studio does not
+    ' offer it in its list of actions.
+    Public Retired As Boolean
+
     ' Set when one of the action's fields can make it open a block.
     ' The action opens a block when BlockField holds BlockValue.
     Public BlockField As String

@@ -85,6 +85,7 @@ Module ActionsInternet
         End If
 
         If FileExists(disk) Then
+            KeepFile runner.Log, destination
             SetAttr disk, vbNormal
             Kill disk
         End If

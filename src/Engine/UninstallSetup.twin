@@ -1,0 +1,145 @@
+Module UninstallSetup
+    ' What happens to the record of an installation that has finished.
+    '
+    ' With uninstall support (Settings; on unless turned off) the program
+    ' is made removable without a script line asking for it: the uninstaller
+    ' is written, the program is listed under Installed apps, and the record
+    ' becomes the install log beside the uninstaller. Without it the record
+    ' is thrown away. Either way the copies kept for a rollback go: once an
+    ' installation has finished, the old file is the old file.
+
+    Private Const UninstallKey As String = "Software\Microsoft\Windows\CurrentVersion\Uninstall\"
+    Private Const UninstallerName As String = "Uninstall.exe"
+    Private Const LogName As String = "Install.log"
+
+    Public Sub FinishInstallation(ByVal runner As ScriptRunner, ByVal settings As ScriptItem)
+        Dim recordPath As String = runner.Log.Path
+        ' An installation that left nothing for uninstall to undo is not
+        ' worth listing.
+        If HasUninstallSupport(settings) And runner.Log.HasUninstallRecords Then SetUpUninstall runner, settings
+        runner.Log.CloseLog
+        DiscardKept recordPath
+    End Sub
+
+    ' A problem here does not fail an installation that is otherwise
+    ' complete. It is said, and the run ends as one without uninstall
+    ' support.
+    Private Sub SetUpUninstall(ByVal runner As ScriptRunner, ByVal settings As ScriptItem)
+        Dim details As UninstallDetails = SettledDetails(runner, settings)
+        Dim problem As String
+        If Not IsAbsolutePath(details.Uninstaller) Then
+            problem = "the folder for the uninstaller, '" & ParentPath(details.Uninstaller) & "', is not a full path. A variable in it may never have been set."
+        ElseIf Not IsAbsolutePath(details.LogFile) Then
+            problem = "the install log '" & details.LogFile & "' is not a full path."
+        End If
+
+        If Len(problem) = 0 Then problem = WrittenUninstall(runner, details)
+        If Len(problem) = 0 Then Exit Sub
+        runner.Host.ShowMessage details.Title, "Uninstall could not be set up: " & problem & vbCrLf & vbCrLf & _
+            "The installation itself is complete. The program is not listed under Installed apps, and it cannot be removed automatically.", "Warning", "OK"
+    End Sub
+
+    ' Writes the uninstaller, the entry in Windows and the install log.
+    ' Returns "" when all of it is in place, and otherwise what went wrong.
+    Private Function WrittenUninstall(ByVal runner As ScriptRunner, ByVal details As UninstallDetails) As String
+        On Error GoTo Failed
+        ' Whatever the last line of the script left the log set to, the
+        ' uninstaller and its entry are recorded.
+        runner.Log.ResumeWriting
+        runner.Log.LineIsRecorded = True
+        MakeDirectory runner, ParentPath(details.LogFile)
+        PrepareDestination runner, details.Uninstaller, "Always"
+        runner.Payload.WriteUninstaller DiskPath(details.Uninstaller)
+        runner.Log.RecordFile details.Uninstaller, "Remove"
+        ListUnderInstalledApps runner, details
+        runner.Log.RecordTitle details.Title
+        If runner.NeedsAdministrator Then runner.Log.RecordAdministrator
+        AddToInstallLog runner.Log.Path, details.LogFile
+        Return ""
+    Failed:
+        If Len(Err.Description) = 0 Then Return "error " & Err.Number & "."
+        Return Err.Description
+    End Function
+
+    ' The details for this run. A Register Uninstall line that ran gives
+    ' them in place of Settings, and an Open Log line that named a file
+    ' gives the install log, and with it the folder.
+    Private Function SettledDetails(ByVal runner As ScriptRunner, ByVal settings As ScriptItem) As UninstallDetails
+        Dim details As UninstallDetails = runner.RegisteredUninstall
+        If details Is Nothing Then
+            Set details = New UninstallDetails
+            Dim folder As String = WithoutTrailingBackslash(Trim$(runner.Variables.Expand(UninstallFolderOf(settings))))
+            If Len(runner.OpenedLogFile) > 0 Then folder = ParentPath(runner.OpenedLogFile)
+            details.Uninstaller = folder & "\" & UninstallerName
+            details.Title = Trim$(runner.Variables.Expand(FirstGiven(settings, UninstallNameField, ProductNameField)))
+            ' A program must be listed under some name.
+            If Len(details.Title) = 0 And IsAbsolutePath(folder) Then details.Title = FileNamePart(folder)
+            details.RegistryName = Replace(Replace(details.Title, "\", ""), "/", "")
+            details.Publisher = Trim$(runner.Variables.Expand(FirstGiven(settings, UninstallPublisherField, CompanyField)))
+            details.Version = Trim$(runner.Variables.Expand(FirstGiven(settings, UninstallVersionField, VersionField)))
+            details.AllUsers = UninstallForAllUsers(settings)
+        End If
+        details.LogFile = runner.OpenedLogFile
+        If Len(details.LogFile) = 0 Then details.LogFile = ParentPath(details.Uninstaller) & "\" & LogName
+        Return details
+    End Function
+
+    Private Function FirstGiven(ByVal settings As ScriptItem, ByVal key As String, ByVal otherwise As String) As String
+        If Len(Trim$(settings.GetField(key))) > 0 Then Return settings.GetField(key)
+        Return settings.GetField(otherwise)
+    End Function
+
+    ' The entry is the installer's own from first to last, so its values
+    ' are recorded as ones to delete, whatever an earlier installation of
+    ' the same program left in them.
+    Private Sub ListUnderInstalledApps(ByVal runner As ScriptRunner, ByVal details As UninstallDetails)
+        Dim root As String = "HKEY_CURRENT_USER"
+        If details.AllUsers Then root = "HKEY_LOCAL_MACHINE"
+        Dim key As String = UninstallKey & details.RegistryName
+        Dim uninstallCommand As String = """" & details.Uninstaller & """ /U """ & details.LogFile & """"
+
+        If Not SeenRegistryKey(root, key) Then runner.Log.RecordRegistryKey root, key
+        WriteEntryValue runner, root, key, "DisplayName", details.Title, "String"
+        WriteEntryValue runner, root, key, "UninstallString", uninstallCommand, "String"
+        WriteEntryValue runner, root, key, "QuietUninstallString", uninstallCommand & " /S", "String"
+        WriteEntryValue runner, root, key, "DisplayIcon", details.Uninstaller, "String"
+        WriteEntryValue runner, root, key, "InstallLocation", ParentPath(details.Uninstaller), "String"
+        If Len(details.Publisher) > 0 Then WriteEntryValue runner, root, key, "Publisher", details.Publisher, "String"
+        If Len(details.Version) > 0 Then WriteEntryValue runner, root, key, "DisplayVersion", details.Version, "String"
+        WriteEntryValue runner, root, key, "NoModify", "1", "DWORD"
+        WriteEntryValue runner, root, key, "NoRepair", "1", "DWORD"
+    End Sub
+
+    Private Sub WriteEntryValue(ByVal runner As ScriptRunner, ByVal root As String, ByVal key As String, ByVal valueName As String, ByVal data As String, ByVal typeName As String)
+        WriteRegistryValue RegistryRoot(root), RegistryKey(root, key), valueName, data, typeName
+        runner.Log.RecordRegistryValue root, key, valueName
+    End Sub
+
+    ' Adds the records that uninstall acts on to the install log. A log
+    ' that an earlier installation left is continued, so that installing a
+    ' new version over an old one keeps the old records, and one uninstall
+    ' removes both. Records for a rollback only are left out.
+    Private Sub AddToInstallLog(ByVal recordPath As String, ByVal logPath As String)
+        Dim records() As String = Split(Replace(ReadTextFile(DiskPath(recordPath)), vbCr, ""), vbLf)
+        Dim earlier As String
+        If FileExists(DiskPath(logPath)) Then earlier = Replace(ReadTextFile(DiskPath(logPath)), vbCr, "")
+        ' A file of that name that is not an install log is replaced.
+        If Left$(earlier, Len(InstallLogHeader) + 1) <> InstallLogHeader & vbLf Then earlier = InstallLogHeader & vbLf
+        If Right$(earlier, 1) <> vbLf Then earlier = earlier & vbLf
+
+        ' Joined in one go: an installation of thousands of files has as
+        ' many records, and adding them one by one would take long.
+        Dim kept() As String
+        ReDim kept(0 To UBound(records) + 1)
+        Dim count As Long
+        Dim index As Long
+        For index = 1 To UBound(records)
+            If Len(records(index)) > 0 And Left$(records(index), 1) <> "~" Then
+                kept(count) = records(index)
+                count = count + 1
+            End If
+        Next
+        ReDim Preserve kept(0 To count)     ' the last one is empty, for the final line end
+        WriteTextFile DiskPath(logPath), Replace(earlier, vbLf, vbCrLf) & Join(kept, vbCrLf)
+    End Sub
+End Module

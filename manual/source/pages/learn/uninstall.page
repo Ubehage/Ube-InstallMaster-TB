@@ -1,24 +1,32 @@
 title: Uninstall
-lede: You do not write an uninstaller. The installer keeps a log of what it creates, and uninstall is that log read backwards. The one thing to remember: what the log does not record, uninstall does not undo.
-keywords: uninstall remove install log installed apps add remove programs uninstaller record
-see: Open/Close Install.log, Register Uninstall, Add Text to Install.log, learn/restarts, learn/replacing-files, learn/first-installer
+lede: You do not write an uninstaller, and you do not ask for one either. Every installer records what it changes, and when it finishes it leaves an uninstaller and an entry under Installed apps. Uninstall is that record read backwards.
+keywords: uninstall remove install log installed apps add remove programs uninstaller record settings
+see: learn/cancelling, learn/settings, Open/Close Install.log, Add Text to Install.log, learn/restarts, learn/replacing-files, learn/first-installer
 ---
-<h2 id="two-lines" data-nav="Two lines">Two lines make it work</h2>
-~~~script
-Install.log: Open Log %MAINDIR%\Install.log
-Install File(s) files\*.* to %MAINDIR%
-Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
-Register Uninstall "My App"
-~~~
+<h2 id="by-itself" data-nav="By itself">It happens by itself</h2>
+<p>An installer writes down every change it makes, from its first line. No line of your script has to ask for that. What becomes of the record depends on how the installation ends:</p>
 <ul>
-<li>[[Open/Close Install.log]] starts the log. Put it as soon as the destination is known, and before the first line whose work should be undone.</li>
-<li>[[Register Uninstall]] writes the uninstaller and lists your program under <b>Installed apps</b> in Windows, with its name, publisher and version. Put it after the files.</li>
+<li>It <b>finishes</b>: the uninstaller is written, the program is listed under <b>Installed apps</b> in Windows, and the record is kept beside the uninstaller as <code>Install.log</code>. That is this page.</li>
+<li>It <b>ends early</b>, because the user cancelled or a line failed: everything is put back as it was, and nothing is listed. That is <a href="@/learn/cancelling.html">Cancelling and rolling back</a>.</li>
 </ul>
-<p>Give Register Uninstall a <b>Registry name</b> that is unique and stays the same from version to version, or every version gets an entry of its own in Windows.</p>
+<p>An installation that changed nothing uninstall could undo is not listed: there would be nothing to remove.</p>
+
+<h2 id="settings" data-nav="The details">The details are in Settings</h2>
+<p>How the program is listed, and where the uninstaller goes, is said once for the whole installer, under <b>Uninstall</b> in <a href="@/learn/settings.html">Settings</a>:</p>
+<div class="table"><table>
+<thead><tr><th>Setting</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>What Installed apps shows. Leave them empty and the installer's own product name, company and version are used.</td></tr>
+<tr><td><b>Uninstall folder</b></td><td>Where <code>Uninstall.exe</code> and <code>Install.log</code> are put. Empty, it is <code>%MAINDIR%</code>.</td></tr>
+<tr><td><b>List the program for all users of the computer</b></td><td>Unticked, the program is listed for the user who installs it. Ticked, for everyone, which needs <a href="@/learn/administrator-rights.html">administrator rights</a>. Match it to where the files go.</td></tr>
+</tbody></table></div>
+<p>All four texts may hold variables. They are filled in when the installation finishes, so <code>%MAINDIR%</code> is the directory the user chose in your wizard, and a name such as <code>%APPTITLE%</code> is whatever your script set it to.</p>
+<div class="callout trap"><strong>The uninstall folder must be known by the end.</strong><p>If its variable was never set, the installer cannot tell where to put the uninstaller. It does not fail the installation over that: it says what is wrong, and ends as an installer without uninstall support would. Compile warns you when no line of the script sets the variable, so you hear of it first.</p></div>
+<p>Keep the name the same from version to version. Windows knows the entry by it, and a new name gets a second entry.</p>
 
 <h2 id="recorded">What is recorded</h2>
 <div class="table"><table>
-<thead><tr><th>While the log is open, this is recorded</th><th>and undone like this</th></tr></thead>
+<thead><tr><th>This is recorded</th><th>and uninstall undoes it like this</th></tr></thead>
 <tbody>
 <tr><td>Each file written by [[Install File(s)]], [[Copy Local File(s)]] or [[Download File]]</td><td>Deleted, kept, or kept if changed, as the line's <a href="@/learn/replacing-files.html#on-uninstall">When uninstalling</a> says.</td></tr>
 <tr><td>A shortcut; the uninstaller itself</td><td>Deleted.</td></tr>
@@ -27,28 +35,37 @@ Register Uninstall "My App"
 <tr><td>Each line that [[Read/Update Text File]] changed with Update Lines</td><td>Given its old text back.</td></tr>
 <tr><td>Bytes that [[Read/Write Binary File]] wrote into a file that was already there, up to 64 KB a line</td><td>The bytes that were there are put back.</td></tr>
 <tr><td>Each directory that was created, asked for or needed</td><td>Removed when it is empty.</td></tr>
-<tr><td>A registry value that was set; a key that was created</td><td>The value is deleted; the key when no key is left below it.</td></tr>
-<tr><td>An INI value that was set</td><td>Deleted.</td></tr>
+<tr><td>A registry value or an INI value that was not there before</td><td>Deleted. A registry key that was created goes when no key is left below it.</td></tr>
+<tr><td>A registry value or an INI value that held something else before</td><td>Given back what it held, as long as it still holds what the installer wrote.</td></tr>
 <tr><td>A library or font that was registered; a service that was created</td><td>Unregistered; taken out of use; stopped and removed.</td></tr>
 <tr><td>A directory added to the PATH</td><td>Taken out again.</td></tr>
 </tbody></table></div>
-<p><b>Not recorded</b>, and so not undone: anything done before the log was opened; deletions and renames; file attributes; and whatever a program started with [[Execute Program]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found. And a registry or INI value is deleted, not set back: if the key held another value before your installer wrote its own, that older value does not return.</p>
+<p><b>Not undone by uninstall:</b> deletions and renames; file attributes; and whatever a program started with [[Execute Program]] or a function called with [[Call DLL Function]] did. A service that was only updated, and a PATH that already held the directory, are left as they were found.</p>
+<div class="callout"><strong>Once fully installed, the old file is the old file.</strong><p>A file your installer replaced is not brought back by uninstall. The copy that was kept of it is there for a <a href="@/learn/cancelling.html">cancelled installation</a>, and is deleted when the installation finishes. By the time somebody uninstalls, months may have passed, and nobody wants a program from then back.</p></div>
 
 <h2 id="edited-files" data-nav="Edited files">A file your installer only edited</h2>
 <p>A file that was on the computer before your installer came is not yours, and by the time of the uninstall its owner may have changed it again. So uninstall never puts back an old copy of such a file. It takes out what your installer put in, and nothing more:</p>
 <ul>
 <li>An inserted line is looked for by its exact text, and the first line that still reads that way is removed. A replaced line gets its old text back in the same way.</li>
 <li>Written bytes are put back as they were only when the bytes at that place are still exactly the ones your installer wrote.</li>
+<li>A registry or INI value gets its earlier value back only when it still holds the one your installer wrote.</li>
 <li>Whatever no longer matches, because somebody changed it since, is left alone. So is everything else in the file. A text file keeps its encoding and its line ends.</li>
 </ul>
 
 <h2 id="keeping" data-nav="Keeping something">Keeping something on purpose</h2>
-<p>Every action that records its work can be told not to, one line at a time:</p>
+<p>Every action that records its work can be told that uninstall is to leave it, one line at a time:</p>
 <ul>
 <li>The file actions have <b>When uninstalling</b>: <code>Keep</code> leaves the file where it is.</li>
-<li>The others have a box <b>Undo this when uninstalling</b>, ticked unless you untick it: [[Create Directory]], [[Edit INI File]], [[Insert Line Into Text File]], [[Read/Update Text File]], [[Read/Write Binary File]], [[Edit Registry]], [[Create Shortcut]], [[Self-Register OCXs/DLLs]], [[Register Font]], [[Create Service]] and [[Add Directory to Path]]. Unticked, the line does its work and records none of it, so uninstall passes it by.</li>
+<li>The others have a box <b>Undo this when uninstalling</b>, ticked unless you untick it: [[Create Directory]], [[Edit INI File]], [[Insert Line Into Text File]], [[Read/Update Text File]], [[Read/Write Binary File]], [[Edit Registry]], [[Create Shortcut]], [[Self-Register OCXs/DLLs]], [[Register Font]], [[Create Service]] and [[Add Directory to Path]].</li>
 </ul>
-<p>For a whole stretch of lines, bracket them with the log's <code>Stop Writing</code> and <code>Resume Writing</code> instead.</p>
+<p>For a whole stretch of lines, bracket them with [[Open/Close Install.log]]:</p>
+~~~script
+Install File(s) files\*.* to %MAINDIR%
+Install.log: Stop Writing
+Install File(s) defaults.ini to %MAINDIR%\settings.ini
+Install.log: Resume Writing
+~~~
+<p>All three are about uninstall, later. A <a href="@/learn/cancelling.html">cancelled installation</a> is put back whole, these lines included: it never came about, so nothing of it is worth keeping.</p>
 
 <h2 id="the-user">What the user sees</h2>
 <p>The uninstaller asks "Do you want to remove <em>name</em>?", removes what the log records, and reports. Files it kept because they had been changed are listed. It can also be run from a command line, and <code>/S</code> skips the question and the report:</p>
@@ -59,4 +76,11 @@ Uninstall.exe /U "C:\Program Files\My App\Install.log" /S
 <div class="callout trap"><strong>Uninstall never empties a directory.</strong><p>A directory that still holds a file the log does not know (one your program wrote, or one the user saved) stays. That is the safe choice. It also means that a program which writes into its own installation directory leaves that directory behind, so have your program keep its data elsewhere.</p></div>
 
 <h2 id="updates" data-nav="Over an older version">Installing over an older version</h2>
-<p>Opening a log that already exists continues it. Installing a new version over an old one keeps the old records, and one uninstall removes both. The log is plain text, written line by line as things happen, so even an installation that stopped half way can be removed.</p>
+<p>When the uninstall folder already holds an <code>Install.log</code>, the new records are added to it. Installing a new version over an old one keeps the old records, and one uninstall removes both.</p>
+
+<h2 id="without" data-nav="Without uninstall">An installer without uninstall</h2>
+<p>Some installers have nothing to take back later: a one-off tool, a patch, files copied to a folder the user chose. For those, untick <b>Include uninstall support</b> in Settings. Such an installer still undoes an installation that is cancelled or fails. But when it finishes, it throws its record away: no uninstaller, no install log, no entry under Installed apps.</p>
+
+<h2 id="older-scripts" data-nav="Older scripts">Scripts from before version 0.11</h2>
+<p>Until version 0.11 a script had to ask for all this itself, with an <code>Open Log</code> line and a [[Register Uninstall]] line. Such a script still works, and is listed once, as before: a Register Uninstall line gives the details in place of Settings, and the file an Open Log line names is used as the install log. Compile gives a warning for each of the two lines. To bring a script up to date, put the details in Settings and delete both.</p>
+<p>One thing is different for such a script: what it does <em>before</em> its Open Log line is now recorded too.</p>

@@ -1,6 +1,7 @@
 Module Uninstaller
     ' Removes an installation by replaying its install log backwards.
-    ' InstallLog describes the log.
+    ' InstallLog describes the log. Rollback replays the same records, with
+    ' UndoRecord, when an installation ends early.
 
     Public Const InstallLogHeader As String = "Ube InstallMaster Install Log 1"
     Public Const AdministratorRecord As String = "Administrator"
@@ -88,7 +89,7 @@ Module Uninstaller
         For index = UBound(lines) To 1 Step -1
             If Len(lines(index)) > 0 Then
                 fields = Split(lines(index), vbTab)
-                RemoveRecord fields, kept
+                UndoRecord fields, kept
             End If
         Next
 
@@ -139,12 +140,19 @@ Module Uninstaller
 
     ' Undoes one record. Something that is already gone, or cannot be
     ' removed, is skipped: uninstall removes what it can and carries on.
-    Private Sub RemoveRecord(ByRef fields() As String, ByVal kept As Collection)
+    '
+    ' A rollback undoes its records with this routine too. It differs in
+    ' two ways: every file goes, whatever its uninstall rule, because the
+    ' installation it belongs to never came about; and there are kinds of
+    ' record that only a rollback has, which Rollback puts back.
+    Public Sub UndoRecord(ByRef fields() As String, ByVal kept As Collection, Optional ByVal rollingBack As Boolean = False)
         On Error GoTo Skip
         Select Case fields(0)
             Case "File"
+                If rollingBack Then
+                    If UBound(fields) >= 1 AndAlso Not LeftForRestart(fields(1)) Then RemoveFile fields(1), "", "", "Remove", kept
                 ' A log written before files had an uninstall rule has no fifth value.
-                If UBound(fields) >= 4 Then
+                ElseIf UBound(fields) >= 4 Then
                     RemoveFile fields(1), fields(2), fields(3), fields(4), kept
                 ElseIf UBound(fields) = 3 Then
                     RemoveFile fields(1), fields(2), fields(3), "Remove", kept
@@ -183,8 +191,34 @@ Module Uninstaller
                 If UBound(fields) >= 3 Then
                     If FileExists(fields(1)) Then WritePrivateProfileStringW StrPtr(fields(2)), StrPtr(fields(3)), 0, StrPtr(fields(1))
                 End If
+            Case "RegChanged"
+                If UBound(fields) >= 7 Then RestoreRegistryValue fields(1), fields(2), fields(3), fields(4), UnescapedLogValue(fields(5)), fields(6), UnescapedLogValue(fields(7))
+            Case "IniChanged"
+                If UBound(fields) >= 5 Then RestoreIniValue fields(1), fields(2), fields(3), UnescapedLogValue(fields(4)), UnescapedLogValue(fields(5))
+            Case Else
+                If rollingBack Then PutBack fields
         End Select
     Skip:
+    End Sub
+
+    ' Gives a registry value the data it had before the installer wrote
+    ' its own, when it still holds what the installer wrote. A value that
+    ' was changed since is somebody's choice, and stays.
+    Private Sub RestoreRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByVal oldType As String, ByVal oldData As String, ByVal writtenType As String, ByVal writtenData As String)
+        Dim data As String
+        Dim typeName As String
+        If Not ReadRegistryValue(rootName, subKey, valueName, data, True, typeName) Then Exit Sub
+        If typeName <> writtenType Or StrComp(data, writtenData, vbBinaryCompare) <> 0 Then Exit Sub
+        WriteRegistryValue rootName, subKey, valueName, oldData, oldType
+    End Sub
+
+    ' The same for a value in an INI file.
+    Private Sub RestoreIniValue(ByVal fileName As String, ByVal section As String, ByVal key As String, ByVal oldValue As String, ByVal writtenValue As String)
+        If Not FileExists(fileName) Then Exit Sub
+        Dim value As String
+        If Not ReadIniValue(fileName, section, key, value) Then Exit Sub
+        If StrComp(value, writtenValue, vbBinaryCompare) <> 0 Then Exit Sub
+        WritePrivateProfileStringW StrPtr(section), StrPtr(key), StrPtr(oldValue), StrPtr(fileName)
     End Sub
 
     ' Removes an installed file according to its uninstall rule. A file kept
@@ -201,7 +235,7 @@ Module Uninstaller
                 Exit Sub
             Case "keep if changed"
                 If CStr(FileSizeOf(path)) <> sizeText Or FileTimeText(path) <> timeText Then
-                    kept.Add path
+                    If Not kept Is Nothing Then kept.Add path
                     Exit Sub
                 End If
         End Select

@@ -1,7 +1,7 @@
 title: Replacing files and files in use
 lede: The second time your installer runs, every file is already there. These settings decide which ones are replaced, and what happens when Windows will not let go of one.
 keywords: replace overwrite existing version date size newer older locked in use running restart update upgrade
-see: Install File(s), Copy Local File(s), Check In-use File, learn/restarts, learn/installing-files, learn/uninstall
+see: Install File(s), Copy Local File(s), Check In-use File, learn/restarts, learn/installing-files, learn/uninstall, learn/cancelling
 ---
 <h2 id="replace" data-nav="Already there">When a file is already there</h2>
 <p><b>Replace an existing file</b> is a field of [[Install File(s)]] and [[Copy Local File(s)]]. It is applied to each file on its own. A file that is not there yet is always installed.</p>
@@ -42,4 +42,5 @@ Install File(s) files\*.* to %MAINDIR%
 <p>For a service, stop it before installing and start it afterwards: see <a href="@/learn/services.html">Services</a>.</p>
 
 <h2 id="on-uninstall" data-nav="On uninstall">And when the program is uninstalled</h2>
-<p>Each file line also has <b>When uninstalling</b>: <code>Remove</code> (the default, whatever has happened to the file), <code>Keep If Changed</code> (kept, and reported, when its size or date differs from what was installed), or <code>Keep</code>. It matters only when an <a href="@/learn/uninstall.html">install log</a> is open.</p>
+<p>Each file line also has <b>When uninstalling</b>: <code>Remove</code> (the default, whatever has happened to the file), <code>Keep If Changed</code> (kept, and reported, when its size or date differs from what was installed), or <code>Keep</code>. See <a href="@/learn/uninstall.html">Uninstall</a>.</p>
+<p>A file that your installer replaced is not brought back when the program is uninstalled: by then the old file is long gone. It <em>is</em> brought back when the installation itself is cancelled or fails, from a copy the installer keeps until it has finished. See <a href="@/learn/cancelling.html">Cancelling and rolling back</a>.</p>

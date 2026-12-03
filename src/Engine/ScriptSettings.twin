@@ -45,16 +45,42 @@ Module ScriptSettings
 
     ' Whether the installer has uninstall support. It has unless this
     ' field says No; the field is stored only then, so every script that
-    ' says nothing has it. The compiled script carries the field.
-    '
-    ' So far the field is only stored and shown in Settings: nothing reads
-    ' HasUninstallSupport yet, and an installer behaves the same either
-    ' way. What turning it off will do is being decided by the owner
-    ' (2026-12-02).
+    ' says nothing has it. With it, an installation that finishes gets an
+    ' uninstaller and an entry under Installed apps (UninstallSetup);
+    ' without it, the record of what was installed is thrown away then.
+    ' An installation that ends early is rolled back either way. The
+    ' compiled script carries these fields, which is how Setup knows.
     Public Const UninstallSupportField As String = "Uninstall Support"
 
     Public Function HasUninstallSupport(ByVal settings As ScriptItem) As Boolean
         Return StrComp(Trim$(settings.GetField(UninstallSupportField)), "No", vbTextCompare) <> 0
+    End Function
+
+    ' How the program is listed under Installed apps. Each of the three
+    ' may be left out; the installer's own details are then used: Product
+    ' Name, Company and Version.
+    Public Const UninstallNameField As String = "Uninstall Name"
+    Public Const UninstallPublisherField As String = "Uninstall Publisher"
+    Public Const UninstallVersionField As String = "Uninstall Version"
+
+    ' The folder that receives the uninstaller and the install log. It is a
+    ' text with script variables, filled in when the installation finishes.
+    ' Stored only when it is not the default.
+    Public Const UninstallFolderField As String = "Uninstall Folder"
+    Public Const DefaultUninstallFolder As String = "%MAINDIR%"
+
+    Public Function UninstallFolderOf(ByVal settings As ScriptItem) As String
+        If Len(Trim$(settings.GetField(UninstallFolderField))) = 0 Then Return DefaultUninstallFolder
+        Return Trim$(settings.GetField(UninstallFolderField))
+    End Function
+
+    ' Whether the program is listed for every user of the computer, which
+    ' needs administrator rights, or for the one who installs it. For that
+    ' one user unless this field says All Users; stored only then.
+    Public Const UninstallScopeField As String = "Uninstall Scope"
+
+    Public Function UninstallForAllUsers(ByVal settings As ScriptItem) As Boolean
+        Return StrComp(Trim$(settings.GetField(UninstallScopeField)), "All Users", vbTextCompare) = 0
     End Function
 
     ' One field per compiler variable, holding NAME=value.

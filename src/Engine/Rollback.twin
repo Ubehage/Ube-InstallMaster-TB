@@ -1,0 +1,171 @@
+Module Rollback
+    ' Putting an installation that ends early back as it was.
+    '
+    ' Every run of a script has a work folder of its own under %TEMP%. It
+    ' holds the record of what the script changes (see InstallLog) and, in
+    ' a folder Kept, a copy of every file as it was before the script
+    ' replaced, changed or deleted it. When the installation ends early,
+    ' RollBackInstallation reads the record backwards and undoes it all.
+    ' When it finishes, the copies are no longer needed and the folder goes.
+    '
+    ' A simulation keeps nothing: what it writes is in its sandbox, and the
+    ' real machine has nothing to be put back.
+
+    Public Const RecordFileName As String = "Record.log"
+
+    Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
+
+    Private mWorkFolder As String           ' "" while no run has one
+    Private mKeptCount As Long
+    Private mKeptPaths As Collection        ' the files kept so far, by path in capitals
+    Private mLeftForRestart As Collection   ' during a rollback: the files it must leave alone
+
+    ' Makes the work folder of a run that is starting, and returns it.
+    Public Function BeginWorkFolder() As String
+        Dim base As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeInstall-" & GetCurrentProcessId() & "-"
+        Dim number As Long
+        Do
+            number = number + 1
+        Loop While DirectoryExists(DiskPath(base & number))
+        mWorkFolder = base & number
+        EnsureDirectory DiskPath(mWorkFolder)
+        mKeptCount = 0
+        Set mKeptPaths = New Collection
+        Return mWorkFolder
+    End Function
+
+    ' Keeps a copy of a file that is about to be replaced, changed or
+    ' deleted, and records where. A file is kept once in a run, the first
+    ' time: that is the state a rollback goes back to. A file that cannot
+    ' be copied is not kept, and the installation goes on without it.
+    Public Sub KeepFile(ByVal log As InstallLog, ByVal path As String)
+        If Len(mWorkFolder) = 0 Or SandboxActive() Then Exit Sub
+        If Not log.IsOpen Or Not FileExists(path) Then Exit Sub
+        On Error GoTo NotKept
+        mKeptPaths.Add True, UCase$(path)       ' fails for a file kept before
+        Dim copy As String = mWorkFolder & "\Kept\" & (mKeptCount + 1)
+        EnsureDirectory mWorkFolder & "\Kept"
+        FileCopy path, copy
+        mKeptCount = mKeptCount + 1
+        log.RecordForRollback "Kept", path, copy
+    NotKept:
+    End Sub
+
+    ' Moves a directory that is to be deleted out of the way, under a name
+    ' beside its own, and records where. That takes no time and no room,
+    ' whatever the directory holds, which copying it would. Returns False
+    ' when the directory cannot be moved; the caller then deletes it, and
+    ' a rollback does not bring it back.
+    Public Function MoveDirectoryAside(ByVal log As InstallLog, ByVal path As String) As Boolean
+        If Len(mWorkFolder) = 0 Or SandboxActive() Or Not log.IsOpen Then Return False
+        On Error GoTo Stays
+        Dim aside As String
+        Dim number As Long
+        Do
+            number = number + 1
+            aside = path & ".ube-kept-" & number
+        Loop While DirectoryExists(aside) Or FileExists(aside)
+        Name path As aside
+        log.RecordForRollback "KeptDir", path, aside
+        Return True
+    Stays:
+        Return False
+    End Function
+
+    ' Undoes everything a record holds, newest first, and deletes the work
+    ' folder with the record and the copies. Nothing is asked and nothing
+    ' is reported: what cannot be put back is passed over.
+    Public Sub RollBackInstallation(ByVal recordPath As String)
+        Set mLeftForRestart = New Collection
+        Dim lines() As String
+        Dim fields() As String
+        Dim line As String
+        Dim index As Long
+        On Error GoTo Unreadable
+        lines = Split(Replace(ReadTextFile(recordPath), vbCr, ""), vbLf)
+        On Error GoTo 0
+        For index = UBound(lines) To 1 Step -1
+            line = lines(index)
+            If Left$(line, 1) = "~" Then line = Mid$(line, 2)
+            If Len(line) > 0 Then
+                fields = Split(line, vbTab)
+                UndoRecord fields, Nothing, True
+            End If
+        Next
+    Unreadable:
+        DeleteWorkFolder
+    End Sub
+
+    ' Puts back what a record of a kind that only a rollback has describes.
+    ' Called by Uninstaller.UndoRecord, which skips whatever fails here.
+    Public Sub PutBack(ByRef fields() As String)
+        Select Case fields(0)
+            Case "Kept"
+                If UBound(fields) >= 2 Then RestoreKeptFile fields(1), fields(2)
+            Case "KeptDir"
+                If UBound(fields) >= 2 Then
+                    If Not DirectoryExists(fields(1)) And Not FileExists(fields(1)) Then Name fields(2) As fields(1)
+                End If
+            Case "Renamed"
+                If UBound(fields) >= 2 Then
+                    If Not DirectoryExists(fields(2)) And Not FileExists(fields(2)) Then Name fields(1) As fields(2)
+                End If
+            Case "Attributes"
+                If UBound(fields) >= 2 Then
+                    If FileExists(fields(1)) Then SetAttr fields(1), CLng(fields(2))
+                End If
+            Case "RegDeleted"
+                If UBound(fields) >= 5 Then WriteRegistryValue fields(1), fields(2), fields(3), UnescapedLogValue(fields(5)), fields(4)
+            Case "RegKeyDeleted"
+                If UBound(fields) >= 2 Then CreateRegistryKey fields(1), fields(2)
+            Case "AtRestart"
+                If UBound(fields) >= 1 Then mLeftForRestart.Add True, UCase$(fields(1))
+        End Select
+    End Sub
+
+    ' True for a file that Windows has been told to replace at its next
+    ' start. That cannot be taken back, so a rollback neither deletes the
+    ' file that is there nor puts the old copy over it.
+    Public Function LeftForRestart(ByVal path As String) As Boolean
+        Dim found As Boolean
+        On Error Resume Next
+        found = mLeftForRestart(UCase$(path))
+        Return found
+    End Function
+
+    Private Sub RestoreKeptFile(ByVal path As String, ByVal copy As String)
+        If LeftForRestart(path) Or Not FileExists(copy) Then Exit Sub
+        If FileExists(path) Then
+            SetAttr path, vbNormal
+            Kill path
+        End If
+        EnsureDirectory ParentPath(path)
+        FileCopy copy, path
+    End Sub
+
+    ' For an installation that has finished: deletes the directories that
+    ' were moved aside, which nothing will ask for any more, and the work
+    ' folder with the record and the copies.
+    Public Sub DiscardKept(ByVal recordPath As String)
+        Dim lines() As String
+        Dim fields() As String
+        Dim index As Long
+        On Error Resume Next    ' what cannot be deleted is left where it is
+        lines = Split(Replace(ReadTextFile(DiskPath(recordPath)), vbCr, ""), vbLf)
+        For index = 1 To UBound(lines)
+            If Left$(lines(index), 9) = "~KeptDir" & vbTab Then
+                fields = Split(lines(index), vbTab)
+                If UBound(fields) >= 2 Then CreateObject("Scripting.FileSystemObject").DeleteFolder fields(2), True
+            End If
+        Next
+        DeleteWorkFolder
+    End Sub
+
+    Private Sub DeleteWorkFolder()
+        If Len(mWorkFolder) = 0 Then Exit Sub
+        Dim folder As String = DiskPath(mWorkFolder)
+        mWorkFolder = ""
+        On Error Resume Next    ' what cannot be deleted is left in %TEMP%
+        CreateObject("Scripting.FileSystemObject").DeleteFolder folder, True
+    End Sub
+End Module

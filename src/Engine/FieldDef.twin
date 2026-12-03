@@ -8,6 +8,22 @@ Class FieldDef
     Public Choices As String        ' fkChoice: the allowed values, separated by |
     Public Required As Boolean
 
+    ' fkChoice: a value that scripts written earlier hold and that still
+    ' works, but that a new line has no use for. Studio does not offer it,
+    ' except in a line that has it.
+    Public RetiredChoice As String
+
+    ' The value a new line starts with: the default, or when that is the
+    ' retired choice, the first of the others.
+    Public Function NewLineValue() As String
+        If Len(RetiredChoice) = 0 Or StrComp(DefaultValue, RetiredChoice, vbTextCompare) <> 0 Then Return DefaultValue
+        Dim choice As Variant
+        For Each choice In ChoiceList()
+            If StrComp(CStr(choice), RetiredChoice, vbTextCompare) <> 0 Then Return CStr(choice)
+        Next
+        Return DefaultValue
+    End Function
+
     Public Function ChoiceList() As String()
         Return Split(Choices, "|")
     End Function

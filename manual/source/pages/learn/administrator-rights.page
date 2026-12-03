@@ -20,7 +20,7 @@ see: Require Administrator, learn/settings, learn/variables, learn/shortcuts, le
 <ul>
 <li>writes, deletes or renames below Program Files, Common Files, the Windows directories, or a <code>COMMON_</code> folder;</li>
 <li>edits <code>HKEY_LOCAL_MACHINE</code> or <code>HKEY_CLASSES_ROOT</code>;</li>
-<li>registers something for all users: [[Register Uninstall]], [[Add Directory to Path]], [[Register Font]];</li>
+<li>registers something for all users: [[Add Directory to Path]], [[Register Font]], or the uninstall entry when Settings lists the program for all users;</li>
 <li>registers a library, or creates, starts or stops a service.</li>
 </ul>
 <p>Variables are followed. After <code>Set Variable MAINDIR to %PROGRAM_FILES%\My App</code>, a line that writes to <code>%MAINDIR%</code> counts, and so does a [[Browse for Directory]] whose default is such a place.</p>

@@ -22,19 +22,31 @@ Module RegistryAccess
     Private Declare PtrSafe Function RegDeleteTreeW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr) As Long
     Private Declare PtrSafe Function RegDeleteKeyW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr) As Long
     Private Declare PtrSafe Function RegCloseKey Lib "advapi32" (ByVal key As LongPtr) As Long
+    Private Declare PtrSafe Function RegEnumValueW Lib "advapi32" (ByVal key As LongPtr, ByVal index As Long, ByVal valueName As LongPtr, ByRef nameChars As Long, ByVal reserved As LongPtr, ByVal valueType As LongPtr, ByVal data As LongPtr, ByVal dataBytes As LongPtr) As Long
+    Private Declare PtrSafe Function RegEnumKeyExW Lib "advapi32" (ByVal key As LongPtr, ByVal index As Long, ByVal keyName As LongPtr, ByRef nameChars As Long, ByVal reserved As LongPtr, ByVal className As LongPtr, ByVal classChars As LongPtr, ByVal lastWrite As LongPtr) As Long
 
     ' Reads a value as text. Returns False when it does not exist or has a
     ' type not written here. The environment variables in an expandable
     ' string are replaced by their values, unless asStored is True. The
     ' strings of a multi-string come with a line break between them, and
-    ' binary data as hex, such as "4D 5A".
-    Public Function ReadRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String, Optional ByVal asStored As Boolean = False) As Boolean
+    ' binary data as hex, such as "4D 5A". typeName receives the value's
+    ' type as WriteRegistryValue names it, so that what is read asStored
+    ' can be written back exactly.
+    Public Function ReadRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByRef value As String, Optional ByVal asStored As Boolean = False, Optional ByRef typeName As String) As Boolean
         Dim root As LongPtr = RootHandle(rootName)
         Dim valueType As Long
         Dim dataBytes As Long
         Dim wanted As Long = AnyTypeExpanded
         If asStored Then wanted = AnyTypeExpanded Or DoNotExpand
         If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, 0, dataBytes) <> 0 Then Return False
+        Select Case valueType
+            Case TypeString: typeName = "String"
+            Case TypeExpandString: typeName = "Expandable String"
+            Case TypeDword: typeName = "DWORD"
+            Case TypeQword: typeName = "QWORD"
+            Case TypeMultiString: typeName = "Multi-String"
+            Case TypeBinary: typeName = "Binary"
+        End Select
 
         Select Case valueType
             Case TypeString, TypeExpandString
@@ -164,6 +176,41 @@ Module RegistryAccess
         RegCloseKey key
         Return True
     End Function
+
+    ' Whether a value is there, of whatever type.
+    Public Function RegistryValueExists(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String) As Boolean
+        Dim valueType As Long
+        Dim dataBytes As Long
+        Dim status As Long = RegGetValueW(RootHandle(rootName), StrPtr(subKey), StrPtr(valueName), AnyTypeExpanded Or DoNotExpand, valueType, 0, dataBytes)
+        Return status <> ErrorFileNotFound
+    End Function
+
+    ' The names of the values of a key and of the keys directly below it.
+    ' A key that is not there, or may not be read, has neither.
+    Public Sub ListRegistryKey(ByVal rootName As String, ByVal subKey As String, ByVal valueNames As Collection, ByVal keyNames As Collection)
+        Dim key As LongPtr
+        If RegOpenKeyExW(RootHandle(rootName), StrPtr(subKey), 0, KeyRead, key) <> 0 Then Exit Sub
+        Dim buffer As String
+        Dim length As Long
+        Dim index As Long
+        Do
+            ' A value name is at most 16383 characters long.
+            buffer = String$(16384, vbNullChar)
+            length = Len(buffer)
+            If RegEnumValueW(key, index, StrPtr(buffer), length, 0, 0, 0, 0) <> 0 Then Exit Do
+            valueNames.Add Left$(buffer, length)
+            index = index + 1
+        Loop
+        index = 0
+        Do
+            buffer = String$(256, vbNullChar)
+            length = Len(buffer)
+            If RegEnumKeyExW(key, index, StrPtr(buffer), length, 0, 0, 0, 0) <> 0 Then Exit Do
+            keyNames.Add Left$(buffer, length)
+            index = index + 1
+        Loop
+        RegCloseKey key
+    End Sub
 
     ' Deletes a key that has no keys below it, with its values. A key with
     ' keys below it is left alone, because something else has used it.

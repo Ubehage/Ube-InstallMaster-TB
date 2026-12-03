@@ -1,9 +1,15 @@
 Document Type: UIS
 settings
   Administrator Rights=No
+  Uninstall Name=%APPTITLE%
+  Uninstall Publisher=Ube
+  Uninstall Version=1.0
 end
 item: Remark
   Text=Demo installer: installs one file for the current user and adds a Start menu shortcut.
+end
+item: Remark
+  Text=The installer records what it does without being asked. It undoes it all if the installation ends early, and lists the program under Installed apps when it finishes: see Uninstall in Settings.
 end
 item: Set Variable
   Variable=APPTITLE
@@ -63,12 +69,6 @@ end
 item: Display Progress Message
   Text=Installing %APPTITLE%...
 end
-item: Remark
-  Text=From here on, everything the script creates is recorded for uninstall.
-end
-item: Open/Close Install.log
-  File=%MAINDIR%\Install.log
-end
 item: Install File(s)
   Source=Readme.txt
   Destination=%MAINDIR%\Readme.txt
@@ -82,16 +82,6 @@ item: Edit Registry
   Key=Software\UbeDemo
   Value Name=InstallDir
   Data=%MAINDIR%
-end
-item: Remark
-  Text=Lists the program under Installed apps in Windows, with its uninstaller.
-end
-item: Register Uninstall
-  Title=%APPTITLE%
-  Registry Name=UbeDemo
-  Uninstaller=%MAINDIR%\Uninstall.exe
-  Publisher=Ube
-  Version=1.0
 end
 item: Display Progress Message
 end

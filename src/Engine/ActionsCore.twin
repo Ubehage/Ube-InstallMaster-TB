@@ -17,8 +17,16 @@ Module ActionsCore
         Return Compare(current, ItemValue(item, "Comparison"), runner.Arg(item, "Value"))
     End Function
 
+    ' Ends the script. Whether what it has changed so far is undone is the
+    ' line's to say: when the exit code is not 0 (which is how a script
+    ' says that the installation did not come about), always, or never.
     Public Sub DoExitInstallation(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
-        runner.StopScript CLng(ToNumber(runner.Arg(item, "Exit Code")))
+        Dim code As Long = CLng(ToNumber(runner.Arg(item, "Exit Code")))
+        Select Case LCase$(ItemValue(item, UndoChangesField))
+            Case "always": runner.EndScript code, True
+            Case "never": runner.EndScript code, False
+            Case Else: runner.EndScript code, code <> 0
+        End Select
     End Sub
 
     Public Sub DoPause(ByVal runner As ScriptRunner, ByVal item As ScriptItem)

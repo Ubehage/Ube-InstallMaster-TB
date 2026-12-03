@@ -116,8 +116,7 @@ Module ActionsRegistration
 
         If AddFontResourceW(StrPtr(path)) = 0 Then Err.Raise vbObjectError + 1136, item.Action, "'" & path & "' is not a font file that Windows can use."
         runner.Log.RecordFont path
-        WriteRegistryValue root, FontsKey, name, listed, "String"
-        runner.Log.RecordRegistryValue root, FontsKey, name
+        WriteRecordedRegistryValue runner, root, FontsKey, name, listed, "String"
         TellProgramsAboutFonts
     End Sub
 

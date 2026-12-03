@@ -108,7 +108,11 @@ Class ItemForm
                     FieldChoice(row).Clear
                     choices = field.ChoiceList()
                     For index = 0 To UBound(choices)
-                        FieldChoice(row).AddItem choices(index)
+                        ' A choice kept for older scripts is offered only
+                        ' in a line that has it.
+                        If StrComp(choices(index), field.RetiredChoice, vbTextCompare) <> 0 Or StrComp(ItemValue(item, field.Key), field.RetiredChoice, vbTextCompare) = 0 Then
+                            FieldChoice(row).AddItem choices(index)
+                        End If
                     Next
                     SelectChoice FieldChoice(row), ItemValue(item, field.Key)
                     FieldChoice(row).Move EditorLeft, top, EditorWidth

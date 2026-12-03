@@ -2,6 +2,7 @@ Module ActionsFiles
     ' Handlers for the file actions.
 
     Private Declare PtrSafe Function WritePrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal value As LongPtr, ByVal fileName As LongPtr) As Long
+    Private Declare PtrSafe Function GetPrivateProfileStringW Lib "kernel32" (ByVal section As LongPtr, ByVal key As LongPtr, ByVal defaultValue As LongPtr, ByVal buffer As LongPtr, ByVal bufferChars As Long, ByVal fileName As LongPtr) As Long
 
     ' Installs the packed files of this line. With a single source file the
     ' destination names the installed file; with a pattern it names the
@@ -121,6 +122,9 @@ Module ActionsFiles
 
         MakeDirectory runner, ParentPath(target)
         If FileExists(disk) Then
+            ' The file that is there is kept until the installation has
+            ' finished, in case it ends early and must be put back.
+            KeepFile runner.Log, target
             If Not TryDelete(disk) Then
                 ' The file is in use.
                 If ItemFlag(item, "Force Locked Files") AndAlso TryMoveAside(runner, disk) Then
@@ -135,6 +139,9 @@ Module ActionsFiles
                         ' The target is recorded although the new file arrives
                         ' later: after the restart it is this installer's file.
                         runner.Log.RecordFile target, ItemValue(item, "On Uninstall")
+                        ' Windows cannot be told to forget the swap, so a
+                        ' rollback must leave this file as it is.
+                        runner.Log.RecordForRollback "AtRestart", target
                         Exit Sub
                     End If
                     ' Windows takes that request only from an administrator.
@@ -240,7 +247,7 @@ Module ActionsFiles
         Dim path As String = DiskPath(runner.Arg(item, "Path"))
         Dim folder As String = ParentPath(path)
         If InStr(FileNamePart(path), "*") = 0 And InStr(FileNamePart(path), "?") = 0 Then
-            If FileExists(path) Then DeleteOneFile path
+            If FileExists(path) Then DeleteKeptFile runner, path
             Exit Sub
         End If
 
@@ -253,8 +260,15 @@ Module ActionsFiles
         Loop
         Dim match As Variant
         For Each match In matches
-            DeleteOneFile CStr(match)
+            DeleteKeptFile runner, CStr(match)
         Next
+    End Sub
+
+    ' Deletes a file the script asks to have deleted. A copy is kept until
+    ' the installation has finished, so that a rollback can bring it back.
+    Private Sub DeleteKeptFile(ByVal runner As ScriptRunner, ByVal path As String)
+        KeepFile runner.Log, path
+        DeleteOneFile path
     End Sub
 
     ' Deletes a directory, with what is in it or only when it is empty.
@@ -277,7 +291,12 @@ Module ActionsFiles
             If ItemFlag(item, "Only If Empty") AndAlso Not DirectoryIsEmpty(examined) Then
                 result = "Not Empty"
             Else
-                If Not realOnly Then RemoveDirectoryTree item, disk
+                ' The directory is moved aside and deleted for good when
+                ' the installation finishes, so that a rollback can move
+                ' it back. One that will not move is deleted at once.
+                If Not realOnly Then
+                    If Not MoveDirectoryAside(runner.Log, disk) Then RemoveDirectoryTree item, disk
+                End If
                 result = "Deleted"
             End If
         End If
@@ -320,8 +339,13 @@ Module ActionsFiles
         Dim path As String = runner.Arg(item, "Path")
         RequireFullPath item, path
         Dim entry As Variant
+        Dim file As String
         For Each entry In ExpandSource("", DiskPath(path), ItemFlag(item, "Include Subdirectories"))
-            If FileExists(EntryToken(CStr(entry))) Then SetAttr EntryToken(CStr(entry)), attributes
+            file = EntryToken(CStr(entry))
+            If FileExists(file) Then
+                runner.Log.RecordForRollback "Attributes", file, CStr(GetAttr(file) And (vbReadOnly Or vbHidden Or vbSystem Or vbArchive))
+                SetAttr file, attributes
+            End If
         Next
     End Sub
 
@@ -333,6 +357,7 @@ Module ActionsFiles
         Dim renamed As String = ParentPath(path) & "\" & newName
         If Not SandboxActive() Then
             Name path As renamed
+            runner.Log.RecordForRollback "Renamed", renamed, path
         ElseIf FileExists(DiskPath(path)) Or DirectoryExists(DiskPath(path)) Then
             Name DiskPath(path) As DiskPath(renamed)
         ElseIf FileExists(path) Then
@@ -366,6 +391,12 @@ Module ActionsFiles
         If SandboxActive() Then
             If Not FileExists(target) And FileExists(fileName) Then FileCopy fileName, target
         End If
+        ' A rollback puts the whole file back as it was, which also brings
+        ' back a key or a section that this line deletes.
+        KeepFile runner.Log, fileName
+        Dim oldValue As String
+        Dim hadValue As Boolean
+        If operation = "set value" Then hadValue = ReadIniValue(target, section, key, oldValue)
 
         ' Windows deletes a key that is given no value, and a section that
         ' is given no key.
@@ -376,11 +407,36 @@ Module ActionsFiles
             Case Else: written = WritePrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(value), StrPtr(target))
         End Select
         If written = 0 Then Err.Raise vbObjectError + 1052, "Edit INI File", "Cannot write to '" & fileName & "'."
-        If operation = "set value" Then runner.Log.RecordIniValue fileName, section, key
+        ' A value that was not there is taken out again by uninstall. One
+        ' that was there gets back what it held; the value is recorded as
+        ' Windows reads it back, which is how uninstall will find it.
+        If operation = "set value" Then
+            If hadValue Then
+                Dim valueNow As String
+                ReadIniValue target, section, key, valueNow
+                runner.Log.RecordChangedIniValue fileName, section, key, oldValue, valueNow
+            Else
+                runner.Log.RecordIniValue fileName, section, key
+            End If
+        End If
         ' An INI file this line created is the installer's own: uninstall
-        ' removes the file. From one that was there it takes out the value.
+        ' removes the file.
         If isNew Then runner.Log.RecordFile fileName, "Remove"
     End Sub
+
+    ' Reads a value of an INI file. Returns False when the file has no such
+    ' key, which is not the same as a key without a value.
+    Public Function ReadIniValue(ByVal fileName As String, ByVal section As String, ByVal key As String, ByRef value As String) As Boolean
+        Const NoSuchKey As String = "<Ube:no such key>"
+        Dim buffer As String = String$(32767, vbNullChar)
+        Dim length As Long = GetPrivateProfileStringW(StrPtr(section), StrPtr(key), StrPtr(NoSuchKey), StrPtr(buffer), Len(buffer), StrPtr(fileName))
+        value = Left$(buffer, length)
+        If value = NoSuchKey Then
+            value = ""
+            Return False
+        End If
+        Return True
+    End Function
 
     ' Creates a directory and any missing parents, and records each one it
     ' creates, so that uninstall can remove the ones it leaves empty.
@@ -405,7 +461,10 @@ Module ActionsFiles
         If Not IsAbsolutePath(destination) Then Err.Raise vbObjectError + 1053, "Install File(s)", "The destination '" & destination & "' is not a full path."
         If SeenFile(destination) And StrComp(replacePolicy, "Never", vbTextCompare) = 0 Then Return False
         MakeDirectory runner, ParentPath(destination)
-        If FileExists(DiskPath(destination)) Then RemoveForReplacement runner, DiskPath(destination)
+        If FileExists(DiskPath(destination)) Then
+            KeepFile runner.Log, destination
+            RemoveForReplacement runner, DiskPath(destination)
+        End If
         Return True
     End Function
 

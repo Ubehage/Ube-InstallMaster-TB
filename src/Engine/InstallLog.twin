@@ -1,17 +1,25 @@
 Class InstallLog
-    ' The record of what an installation changed, which uninstall replays
-    ' backwards. The script opens it with Open/Close Install.log; while it is
-    ' open and writing, the file, registry and INI actions add to it.
+    ' The record of what an installation changes. A rollback replays it
+    ' backwards when the installation ends early, and uninstall replays
+    ' what is left of it when the program is removed later.
     '
-    ' The log is a UTF-8 text file. The first line identifies it. Every other
-    ' line is one record: a kind and its values, separated by tabs.
+    ' ScriptRunner opens the record before the first line of a script, in
+    ' a folder of the installer's own. When the installation finishes,
+    ' UninstallSetup adds its records to the install log beside the
+    ' uninstaller, or throws them away. docs/design.md tells the whole of it.
+    '
+    ' The record is a UTF-8 text file. The first line identifies it. Every
+    ' other line is one record: a kind and its values, separated by tabs.
     '
     '   Title     <name shown when uninstalling>
     '   File      <path>  <size>  <time last written>  <Remove, Keep If Changed or Keep>
     '   Dir       <path>
     '   RegKey    <root>  <key>
-    '   RegValue  <root>  <key>  <value name>
-    '   Ini       <file>  <section>  <key>
+    '   RegValue  <root>  <key>  <value name>                 a value that was not there
+    '   RegChanged  <root>  <key>  <value name>  <type it had>  <data it had>
+    '               <type>  <data>                            a value given another value
+    '   Ini       <file>  <section>  <key>                    a value that was not there
+    '   IniChanged  <file>  <section>  <key>  <value it had>  <value>
     '   Service   <name>
     '   Registered  <path of the DLL or OCX>
     '   Font      <path>
@@ -24,29 +32,48 @@ Class InstallLog
     '   Administrator         the installation needed administrator rights,
     '                         so removing it needs them too
     '
-    ' The lines of LineAdded and LineChanged are text from a file, which may
-    ' hold anything. They are written with \\ for a backslash, \t for a tab,
-    ' and \r and \n for the two characters of a line break (EscapedLogValue).
-    ' Every other value is written as it is, with a tab or line break in it
-    ' turned into a space.
+    ' A record that begins with ~ is for a rollback only, and is left out of
+    ' the install log. It is either one of the kinds above, written by a
+    ' line whose work uninstall is to leave (Undo On Uninstall is No, or the
+    ' script has stopped writing), or one of the kinds only a rollback has:
     '
-    ' Each record is written to disk as it happens, so an installation that
-    ' stops half way can still be removed.
+    '   ~Kept       <file>  <the copy kept of it>     a file as it was before it
+    '                                                 was replaced, changed or deleted
+    '   ~KeptDir    <directory>  <where it was moved>  a deleted directory
+    '   ~Renamed    <the new path>  <the old path>
+    '   ~Attributes <file>  <the attributes it had, as a number>
+    '   ~RegDeleted <root>  <key>  <value name>  <type>  <data>
+    '   ~RegKeyDeleted  <root>  <key>
+    '   ~AtRestart  <file>            Windows will replace it at the next
+    '                                 restart: a rollback leaves it alone
+    '
+    ' Text that may hold anything (the lines of LineAdded and LineChanged,
+    ' registry data, INI values) is written with \\ for a backslash, \t for a
+    ' tab, and \r and \n for the two characters of a line break
+    ' (EscapedLogValue). Every other value is written as it is, with a tab
+    ' or line break in it turned into a space.
+    '
+    ' Each record is written to disk as it happens, so that an installation
+    ' that stops half way can still be put back.
 
     Private mPath As String
     Private mWriting As Boolean
+    Private mRecords As Long
+    Private mUninstallRecords As Long
 
     ' False while the script runs a line whose Undo On Uninstall is No:
-    ' nothing that line does is recorded. ScriptRunner sets it for every
-    ' line. It is kept apart from Stop Writing and Resume Writing, which
-    ' are the script's own and last until the script says otherwise.
+    ' what that line does is recorded for a rollback only. ScriptRunner sets
+    ' it for every line. It is kept apart from Stop Writing and Resume
+    ' Writing, which are the script's own and last until the script says
+    ' otherwise.
     Public LineIsRecorded As Boolean
 
     Private Sub Class_Initialize()
         LineIsRecorded = True
+        mWriting = True
     End Sub
 
-    ' "" while no log is open.
+    ' "" while no record is open.
     Public Property Get Path() As String
         Return mPath
     End Property
@@ -55,13 +82,28 @@ Class InstallLog
         Return Len(mPath) > 0
     End Property
 
-    ' Starts logging to a file. An existing log is continued, so installing
-    ' again over an earlier installation keeps the earlier records.
+    ' True when anything at all was recorded: there is something to undo.
+    Public Property Get HasRecords() As Boolean
+        Return mRecords > 0
+    End Property
+
+    ' True when something was recorded that uninstall would undo. An
+    ' installation that left nothing of the kind is not worth listing.
+    Public Property Get HasUninstallRecords() As Boolean
+        Return mUninstallRecords > 0
+    End Property
+
+    ' Starts a new record in a file.
     Public Sub OpenLog(ByVal path As String)
-        If Not IsAbsolutePath(path) Then Err.Raise vbObjectError + 1100, "Install log", "The install log '" & path & "' is not a full path."
         mPath = path
-        mWriting = True
-        If Not FileExists(DiskPath(path)) Then AppendTextFile DiskPath(path), InstallLogHeader & vbCrLf
+        mRecords = 0
+        mUninstallRecords = 0
+        WriteTextFile DiskPath(path), InstallLogHeader & vbCrLf
+    End Sub
+
+    ' From here on the record is no longer written to.
+    Public Sub CloseLog()
+        mPath = ""
     End Sub
 
     Public Sub StopWriting()
@@ -69,7 +111,6 @@ Class InstallLog
     End Sub
 
     Public Sub ResumeWriting()
-        If Not IsOpen Then Err.Raise vbObjectError + 1101, "Install log", "No install log is open."
         mWriting = True
     End Sub
 
@@ -85,7 +126,7 @@ Class InstallLog
     ' recognises a file that was changed afterwards. uninstallRule says what
     ' uninstall does with the file: Remove, Keep If Changed or Keep.
     Public Sub RecordFile(ByVal path As String, ByVal uninstallRule As String)
-        If Not Recording() Then Exit Sub
+        If Not IsOpen Then Exit Sub
         Record "File", path, CStr(FileSizeOf(DiskPath(path))), FileTimeText(DiskPath(path)), uninstallRule
     End Sub
 
@@ -97,43 +138,56 @@ Class InstallLog
         Record "RegKey", rootName, subKey
     End Sub
 
+    ' A registry value that was not there before: undoing deletes it.
     Public Sub RecordRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String)
         Record "RegValue", rootName, subKey, valueName
     End Sub
 
+    ' A registry value that was given another value: undoing gives it the
+    ' old one back, when it still holds the new one.
+    Public Sub RecordChangedRegistryValue(ByVal rootName As String, ByVal subKey As String, ByVal valueName As String, ByVal oldType As String, ByVal oldData As String, ByVal newType As String, ByVal newData As String)
+        Record "RegChanged", rootName, subKey, valueName, oldType, EscapedLogValue(oldData), newType, EscapedLogValue(newData)
+    End Sub
+
+    ' An INI value that was not there before: undoing deletes it.
     Public Sub RecordIniValue(ByVal fileName As String, ByVal section As String, ByVal key As String)
         Record "Ini", fileName, section, key
     End Sub
 
-    ' A service the script created: uninstall stops and removes it.
+    ' An INI value that was given another value.
+    Public Sub RecordChangedIniValue(ByVal fileName As String, ByVal section As String, ByVal key As String, ByVal oldValue As String, ByVal newValue As String)
+        Record "IniChanged", fileName, section, key, EscapedLogValue(oldValue), EscapedLogValue(newValue)
+    End Sub
+
+    ' A service the script created: undoing stops and removes it.
     Public Sub RecordService(ByVal name As String)
         Record "Service", name
     End Sub
 
-    ' A DLL or OCX file the script registered: uninstall unregisters it
+    ' A DLL or OCX file the script registered: undoing unregisters it
     ' before the file itself, recorded earlier, is deleted.
     Public Sub RecordRegistered(ByVal path As String)
         Record "Registered", path
     End Sub
 
-    ' A font the script brought into use: uninstall takes it out of use.
+    ' A font the script brought into use: undoing takes it out of use.
     Public Sub RecordFont(ByVal path As String)
         Record "Font", path
     End Sub
 
     ' A directory the script added to the PATH of the user or of all
-    ' users: uninstall takes it out again.
+    ' users: undoing takes it out again.
     Public Sub RecordPath(ByVal scope As String, ByVal directory As String)
         Record "Path", scope, directory
     End Sub
 
     ' A line the script put into a text file that was already there:
-    ' uninstall takes the line out again and leaves the rest of the file.
+    ' undoing takes the line out again and leaves the rest of the file.
     Public Sub RecordInsertedLine(ByVal path As String, ByVal text As String)
         Record "LineAdded", path, EscapedLogValue(text)
     End Sub
 
-    ' A line of a text file that the script gave another text: uninstall
+    ' A line of a text file that the script gave another text: undoing
     ' puts the old text back, unless the line was changed again since.
     Public Sub RecordReplacedLine(ByVal path As String, ByVal text As String, ByVal oldText As String)
         Record "LineChanged", path, EscapedLogValue(text), EscapedLogValue(oldText)
@@ -151,18 +205,43 @@ Class InstallLog
         Record "Text", text
     End Sub
 
-    Private Function Recording() As Boolean
-        Return IsOpen And mWriting And LineIsRecorded
-    End Function
+    ' A record of one of the kinds that only a rollback acts on. A value
+    ' that may hold anything is escaped by the caller.
+    Public Sub RecordForRollback(ByVal kind As String, ParamArray values() As Variant)
+        Dim line As String = "~" & kind
+        Dim value As Variant
+        For Each value In values
+            line = line & vbTab & Plain(CStr(value))
+        Next
+        Append line
+    End Sub
 
+    ' Writes a record. One that uninstall is to leave alone, because of the
+    ' line it comes from or because the script has stopped writing, is
+    ' marked as being for a rollback only.
     Private Sub Record(ByVal kind As String, ParamArray values() As Variant)
-        If Not Recording() Then Exit Sub
         Dim line As String = kind
         Dim value As Variant
         For Each value In values
-            ' A tab or line break inside a value would break the record apart.
-            line = line & vbTab & Replace(Replace(Replace(CStr(value), vbTab, " "), vbCr, " "), vbLf, " ")
+            line = line & vbTab & Plain(CStr(value))
         Next
+        If mWriting And LineIsRecorded Then
+            ' A note of the script's own gives uninstall nothing to do.
+            If kind <> "Text" And kind <> AdministratorRecord And IsOpen Then mUninstallRecords = mUninstallRecords + 1
+            Append line
+        Else
+            Append "~" & line
+        End If
+    End Sub
+
+    ' A tab or line break inside a value would break the record apart.
+    Private Function Plain(ByVal value As String) As String
+        Return Replace(Replace(Replace(value, vbTab, " "), vbCr, " "), vbLf, " ")
+    End Function
+
+    Private Sub Append(ByVal line As String)
+        If Not IsOpen Then Exit Sub
+        mRecords = mRecords + 1
         AppendTextFile DiskPath(mPath), line & vbCrLf
     End Sub
 End Class

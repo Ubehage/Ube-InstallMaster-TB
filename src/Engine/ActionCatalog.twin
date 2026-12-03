@@ -43,6 +43,8 @@ Module ActionCatalog
     ' install log. With No, nothing the line does is recorded, so uninstall
     ' leaves it as it is. ScriptRunner sees to that for all of them.
     Public Const UndoOnUninstallField As String = "Undo On Uninstall"
+    ' Exit Installation's say on whether the changes made so far are undone.
+    Public Const UndoChangesField As String = "Undo Changes"
     ' When an existing file is replaced. The version rules compare the
     ' version numbers of the existing and the new file; the date rules
     ' compare the times the two were last changed; the size rules compare
@@ -225,8 +227,9 @@ Module ActionCatalog
         Set action = Define("Jump To", Category, "Jump To {Label}", "Continues the script at a label, wherever it is. The label may be above or below this line.")
         action.AddField "Label", "Label to jump to", fkVariable, , , True
 
-        Set action = Define("Exit Installation", Category, "Exit Installation with code {Exit Code}", "Stops the script and ends Setup.")
+        Set action = Define("Exit Installation", Category, "Exit Installation with code {Exit Code}", "Stops the script and ends Setup. With an exit code other than 0, what the script has changed so far is undone, unless this line says otherwise.")
         action.AddField "Exit Code", "Exit code", fkText, "0"
+        action.AddField UndoChangesField, "Undo the changes made so far", fkChoice, "If Exit Code Is Not 0", "If Exit Code Is Not 0|Always|Never"
 
         Set action = Define("Include Script", Category, "Include Script {File}", "Runs the lines of another script file at this place. The file is read when the script is compiled or test-run. Files that its lines install are looked for beside it.")
         action.AddField "File", "Script file", fkSourceFile, , , True
@@ -572,14 +575,21 @@ Module ActionCatalog
         Const Category As String = "Uninstall"
         Dim action As ActionDef
 
-        Set action = Define("Open/Close Install.log", Category, "Install.log: {Operation} {File}", "Starts, pauses or resumes the install log. While the log is writing, the files, directories, shortcuts, registry and INI values the script creates are recorded for uninstall.")
-        action.AddField "Operation", "Operation", fkChoice, "Open Log", "Open Log|Stop Writing|Resume Writing"
-        action.AddField "File", "Log file (to open a log)", fkPath
+        ' The installer keeps its record without being asked, so Open Log
+        ' has nothing to open. It is still the default, because a script
+        ' from before then has lines that hold no Operation and mean it.
+        Set action = Define("Open/Close Install.log", Category, "Install.log: {Operation} {File}", "Stops and resumes recording for uninstall. What the script does between Stop Writing and Resume Writing is left in place when the program is uninstalled. An installer records everything else by itself.")
+        action.AddField("Operation", "Operation", fkChoice, "Open Log", "Open Log|Stop Writing|Resume Writing").RetiredChoice = "Open Log"
+        action.AddField "File", "Log file (Open Log, in older scripts)", fkPath
 
         Set action = Define("Add Text to Install.log", Category, "Add Text to Install.log ""{Text}""", "Writes a line of your own to the install log. It has no effect on uninstall.")
         action.AddField "Text", "Text", fkText
 
-        Set action = Define("Register Uninstall", Category, "Register Uninstall ""{Title}""", "Places the uninstaller and lists the program under Installed apps in Windows. Needs an open install log.")
+        ' Uninstall is set up from Settings when an installation finishes.
+        ' The action stays for scripts from before then, and is no longer
+        ' offered in Studio.
+        Set action = Define("Register Uninstall", Category, "Register Uninstall ""{Title}""", "No longer needed: uninstall is set up from Settings. In a script that still has this line, its details are used in place of the ones in Settings.")
+        action.Retired = True
         action.AddField "Title", "Name shown in Windows", fkText, , , True
         action.AddField "Registry Name", "Registry name (unique, no backslash)", fkText, , , True
         action.AddField "Uninstaller", "Uninstaller file", fkPath, , , True

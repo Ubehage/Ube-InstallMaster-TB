@@ -1,0 +1,14 @@
+Class UninstallDetails
+    ' What it takes to make a finished installation removable: how the
+    ' program is listed under Installed apps, and where its uninstaller and
+    ' its install log are. UninstallSetup works them out from the script's
+    ' Settings; a Register Uninstall line of an old script gives its own.
+
+    Public Title As String          ' the name shown in Windows
+    Public RegistryName As String   ' the name of the entry's key
+    Public Publisher As String
+    Public Version As String
+    Public AllUsers As Boolean      ' listed for every user, or for this one
+    Public Uninstaller As String    ' full path of the uninstaller
+    Public LogFile As String        ' full path of the install log
+End Class

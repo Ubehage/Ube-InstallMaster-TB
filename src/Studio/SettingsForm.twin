@@ -28,8 +28,15 @@ Class SettingsForm
         InstallerText.Text = settings.GetField(InstallerFileField)
         mAskedBefore = AsksForAdministrator(settings)
         AdministratorCheck.Value = IIf(mAskedBefore, vbChecked, vbUnchecked)
+        UninstallHeader.FontBold = True
         mSupportedBefore = HasUninstallSupport(settings)
         UninstallCheck.Value = IIf(mSupportedBefore, vbChecked, vbUnchecked)
+        UninstallNameText.Text = settings.GetField(UninstallNameField)
+        UninstallPublisherText.Text = settings.GetField(UninstallPublisherField)
+        UninstallVersionText.Text = settings.GetField(UninstallVersionField)
+        UninstallFolderText.Text = settings.GetField(UninstallFolderField)
+        UninstallAllUsersCheck.Value = IIf(UninstallForAllUsers(settings), vbChecked, vbUnchecked)
+        ShowUninstallDetails
 
         Set mNames = New Collection
         Set mValues = New Collection
@@ -56,6 +63,28 @@ Class SettingsForm
         Dim prefix As String = WithoutTrailingBackslash(mScriptFolder) & "\"
         If Len(mScriptFolder) > 0 And StrComp(Left$(path, Len(prefix)), prefix, vbTextCompare) = 0 Then path = Mid$(path, Len(prefix) + 1)
         IconText.Text = path
+    End Sub
+
+    ' ------------------------------------------------------------ uninstall
+
+    Private Sub UninstallCheck_Click()
+        ShowUninstallDetails
+    End Sub
+
+    ' The uninstall details are of use only with uninstall support. They
+    ' are greyed out without it, and kept, in case it is turned on again.
+    Private Sub ShowUninstallDetails()
+        Dim wanted As Boolean = (UninstallCheck.Value = vbChecked)
+        UninstallNameLabel.Enabled = wanted
+        UninstallNameText.Enabled = wanted
+        UninstallPublisherLabel.Enabled = wanted
+        UninstallPublisherText.Enabled = wanted
+        UninstallVersionLabel.Enabled = wanted
+        UninstallVersionText.Enabled = wanted
+        UninstallFolderLabel.Enabled = wanted
+        UninstallFolderText.Enabled = wanted
+        UninstallAllUsersCheck.Enabled = wanted
+        UninstallFolderNote.Enabled = wanted
     End Sub
 
     ' ------------------------------------------------------------ compiler variables
@@ -140,12 +169,11 @@ Class SettingsForm
             mAskedBefore = False
         End If
         ' The same for uninstall support: allowed, once it is clear what goes
-        ' with it. The text says what the switch is meant to do. The
-        ' programs do not act on it yet (see ScriptSettings).
+        ' with it.
         If mSupportedBefore And UninstallCheck.Value = vbUnchecked Then
-            If MsgBox("Without uninstall support:" & vbCrLf & vbCrLf & _
-                      "  - no install log is kept" & vbCrLf & _
+            If MsgBox("Without uninstall support the installer still undoes an installation that is cancelled or fails part-way. But once an installation has finished:" & vbCrLf & vbCrLf & _
                       "  - the program is not listed under Installed apps in Windows" & vbCrLf & _
+                      "  - no uninstaller and no install log are left on the computer" & vbCrLf & _
                       "  - nothing the installer did can be removed automatically" & vbCrLf & vbCrLf & _
                       "Turn uninstall support off?", vbExclamation Or vbOKCancel, Me.Caption) <> vbOK Then
                 UninstallCheck.Value = vbChecked
@@ -181,6 +209,12 @@ Class SettingsForm
         StoreDetail settings, InstallerFileField, InstallerText.Text
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
         StoreDetail settings, UninstallSupportField, IIf(UninstallCheck.Value = vbChecked, "", "No")
+        StoreDetail settings, UninstallNameField, UninstallNameText.Text
+        StoreDetail settings, UninstallPublisherField, UninstallPublisherText.Text
+        StoreDetail settings, UninstallVersionField, UninstallVersionText.Text
+        ' The default folder is not stored, like every other default.
+        StoreDetail settings, UninstallFolderField, IIf(StrComp(Trim$(UninstallFolderText.Text), DefaultUninstallFolder, vbTextCompare) = 0, "", UninstallFolderText.Text)
+        StoreDetail settings, UninstallScopeField, IIf(UninstallAllUsersCheck.Value = vbChecked, "All Users", "")
 
         Dim variables As New ScriptVariables
         Dim name As Variant

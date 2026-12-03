@@ -85,6 +85,7 @@ Module ActionsBinary
         If isNew Then
             file.Create disk
         Else
+            KeepFile runner.Log, path
             file.OpenForChanging disk
             isRecorded = count > 0 And count <= MostBytesRecorded
             If isRecorded Then

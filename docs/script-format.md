@@ -96,6 +96,17 @@ item: Remark
 
 **Administrator rights.** `Administrator Rights=No` builds an installer that does not ask for them; see [Administrator rights](#administrator-rights). Without the field the installer asks.
 
+**Uninstall.** An installer sets up uninstall by itself when an installation finishes; see [Uninstall](#uninstall). These fields say how:
+
+| Field | Meaning |
+| --- | --- |
+| `Uninstall Support` | `No` builds an installer that throws its record away when it finishes: no uninstaller, no install log, nothing listed. Without the field the installer has uninstall support. An installation that ends early is rolled back either way. |
+| `Uninstall Name`, `Uninstall Publisher`, `Uninstall Version` | How the program is listed under Installed apps. Each falls back on `Product Name`, `Company`, and `Version` when it is absent. When there is no name at all, the last part of the uninstall folder is used. The name, with any backslash or slash taken out, is also the name of the entry's registry key. |
+| `Uninstall Folder` | The folder that receives `Uninstall.exe` and `Install.log`. `%MAINDIR%` when absent. |
+| `Uninstall Scope` | `All Users` lists the program for every user, in `HKEY_LOCAL_MACHINE`, which needs administrator rights. Without the field it is listed for the current user. |
+
+The four texts may contain script variables, which are replaced when the installation finishes, so the folder can be the one the user chose. Studio puts their variable names in capitals like any other.
+
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
 - `Compiler Variable If` keeps or leaves out the lines up to its `Compiler Variable Else` or `Compiler Variable End`. Lines that are left out are not in the installer at all, and neither are the files they would have installed. A normal `If` ships both branches and chooses on the user's machine.
@@ -162,7 +173,7 @@ The left side of an `If`, `ElseIf`, or `While` is the *name* of a variable. Fiel
 | While Statement | `Variable`, `Comparison`, `Value` |
 | Label | `Name` |
 | Jump To | `Label` |
-| Exit Installation | `Exit Code` (default `0`) |
+| Exit Installation | `Exit Code` (default `0`), `Undo Changes` (`If Exit Code Is Not 0`, `Always`, `Never`): whether what the script has changed so far is undone. See [Ending early](#ending-early-rollback). |
 | Include Script | `File` (another script, relative to this one). See below. |
 | Compiler Variable If | `Variable` (a compiler variable), `Comparison`, `Value`. See [Settings](#settings) and below. |
 | Compiler Variable Else | none |
@@ -338,7 +349,7 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 | `QWORD` | A whole number of up to 64 bits. |
 | `Binary` | The bytes as hex, two digits each: `01 00 FF`. Spaces and commas between bytes are allowed and not needed. |
 
-Data that does not fit its type stops the script before anything is written. Uninstall deletes a value whatever its type.
+Data that does not fit its type stops the script before anything is written. Uninstall deletes a value that was not there before, whatever its type, and gives one that was there its earlier type and data back.
 
 #### Call DLL Function
 
@@ -406,6 +417,7 @@ An installer that only writes to the user's own folders and registry works witho
 - writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, `%SYS32%`, or one of the three `COMMON_` folders: the destination of `Install File(s)`, `Copy Local File(s)`, or `Download File`, the path of `Create Directory`, `Delete File(s)`, `Delete Directory`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, a `Read/Write Binary File` that writes, or the install log, a shortcut, or the uninstaller;
 - uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
 - uses `Register Uninstall`, `Add Directory to Path`, or `Register Font` with `Scope=All Users`;
+- and, for the installer as a whole, Settings with `Uninstall Scope=All Users`, or an `Uninstall Folder` in one of those places;
 - is `Self-Register OCXs/DLLs`, `Create Service`, or `Start/Stop Service` (a library that registers itself for the current user alone does work without the rights, but Compile cannot know that);
 - is `Require Administrator`.
 
@@ -415,53 +427,77 @@ What Compile cannot foresee is a location the end user chooses when the default 
 
 `Require Administrator` stops the script with a message when the rights are missing. In an installer that asks for them it never does; it is of use in a script with the switch off that must still refuse to go on without them, and in a script run from Studio or the console runner, which has the rights of that program.
 
-When an installer that asked for the rights opens an install log, the log records it, and the uninstaller asks for the rights in the same way.
+The install log of an installer that asked for the rights records it, and the uninstaller asks for the rights in the same way.
 
 ### Uninstall
 
 | Action | Fields |
 | --- | --- |
-| Open/Close Install.log | `Operation` (`Open Log`, `Stop Writing`, `Resume Writing`), `File` (full path of the log; needed for `Open Log`) |
+| Open/Close Install.log | `Operation` (`Stop Writing`, `Resume Writing`, and `Open Log` in scripts from before 0.11), `File` (for `Open Log` only) |
 | Add Text to Install.log | `Text`. Writes a line of the author's own. It does not affect uninstall. |
-| Register Uninstall | `Title` (the name Windows shows), `Registry Name` (a unique name for the entry, without backslashes), `Uninstaller` (full path of the uninstaller to write), `Publisher`, `Version`, `Scope` (`Current User`, `All Users`) |
+| Register Uninstall | Only in scripts from before 0.11. `Title` (the name Windows shows), `Registry Name` (a unique name for the entry, without backslashes), `Uninstaller` (full path of the uninstaller to write), `Publisher`, `Version`, `Scope` (`Current User`, `All Users`) |
 
-An installation can be removed when its script keeps an install log. Open the log once the destination directory is known, usually as `%MAINDIR%\Install.log`. While the log is open and writing, these actions record what they create:
+An installer records what it changes from its first line, without a line asking for it (owner's decision, 2026-12-02). The record serves two ends. An installation that ends early is rolled back from it: see [Ending early](#ending-early-rollback). An installation that finishes is made removable from it, as this section describes, unless Settings turn uninstall support off.
+
+#### When an installation finishes
+
+A script finishes when it runs off its end, or ends with `Exit Installation` and nothing is undone. With uninstall support, and when something was recorded that uninstall would undo, the installer then:
+
+1. works out the uninstall folder from the `Uninstall Folder` setting, with the variables as they are now;
+2. writes the uninstaller there as `Uninstall.exe`. It is Setup without a script or files;
+3. lists the program under Installed apps, with the name, publisher and version from [Settings](#settings), for the current user or for all users;
+4. adds its records to `Install.log` in the same folder. A log that is there already is continued, so installing over an earlier installation keeps the earlier records.
+
+The uninstaller and the entry are recorded like everything else, so uninstall removes them too. Without uninstall support the record is deleted and nothing is listed. In both cases the copies kept for a rollback are deleted.
+
+When the uninstall folder is not a full path at that moment, because a variable in it was never set, the installation is not failed over it: a message says "Uninstall could not be set up" with the reason, and the run ends as one without uninstall support. Compile warns when the folder uses a variable that no line of the script sets, that is not a compiler variable, and that is not one Setup defines.
+
+#### Scripts from before 0.11
+
+Until 0.11 a script opened the log and registered the uninstaller itself. Those two lines are accepted, with a Compile warning each:
+
+- `Open/Close Install.log` with `Operation=Open Log` (the default, so that a line without the field still means it) has nothing to open. When it names a `File`, that file is the install log for this run and its folder the uninstall folder.
+- `Register Uninstall` writes nothing when it runs. Its fields take the place of the Settings details for this run, so the program is listed once, under the `Registry Name` it always had, with its uninstaller where the line says.
+
+Studio does not offer `Register Uninstall` in its list of actions, nor `Open Log` for a new line. One thing differs for such a script: what it does before its `Open Log` line is now recorded too.
+
+#### What is recorded
+
+These actions record what they create or change:
 
 - `Install File(s)`, `Copy Local File(s)`, and `Download File`: each file written.
 - `Create Shortcut`: the shortcut file.
 - `Add Directory to Path`: the directory, when it was added and not there already.
 - `Self-Register OCXs/DLLs`: the registration. `Register Font`: the font. `Create Service`: the service, when it was created and not only updated.
 - Any action that creates a directory, whether asked to or to hold a file: each directory created.
-- `Edit Registry`: a value that is set, and the key when setting the value or `Create Key` creates it.
-- `Edit INI File`: the value written.
+- `Edit Registry`: a value that is set, with the type and data it had when it was there already, and the key when setting the value or `Create Key` creates it. A value that was there with a type this action does not write is not recorded, and so left as it was set.
+- `Edit INI File`: the value written, with the value the key had when it had one.
 - `Edit INI File`, `Insert Line Into Text File`, and `Read/Write Binary File`: the file itself, when the action created it because it was not there. Uninstall removes such a file, as the installer's own (owner's rule, 2026-12-02: uninstall removes anything the installer left behind).
 - `Insert Line Into Text File`, in a file that was already there: the line put in, or with `Insert=Replace` the new line and the one it replaced; and the `.bak` copy made by `Make Backup`, as a file.
 - `Read/Update Text File` with `Update Lines`: each line the block really changed, with the text it had.
 - `Read/Write Binary File` writing into a file that was already there: the offset, the bytes written, the bytes that were there, and the file's length. Not when more than 64 KB is written in one line.
 
-Nothing done before the log is opened, or while writing is stopped, is recorded. Deletions, renames, file attributes, and what a program started with `Execute Program` does are not recorded either.
+What is done while writing is stopped (`Stop Writing` to `Resume Writing`) is not recorded for uninstall. Deletions, renames, and file attributes are recorded for a rollback only, and uninstall does not undo them. What a program started with `Execute Program` or a function called with `Call DLL Function` does is not recorded at all.
 
 #### A line that is not to be undone
 
 Every action in the list above says for itself whether its work is recorded. `Install File(s)`, `Copy Local File(s)`, and `Download File` have `On Uninstall`, where `Keep` leaves the file. The others have the yes/no field `Undo On Uninstall`, shown in Studio as **Undo this when uninstalling** and on unless turned off: `Create Directory`, `Edit INI File`, `Insert Line Into Text File`, `Read/Update Text File`, `Read/Write Binary File`, `Edit Registry`, `Create Shortcut`, `Self-Register OCXs/DLLs`, `Register Font`, `Create Service`, and `Add Directory to Path`.
 
-With `Undo On Uninstall=No` the line does its work and nothing of it is recorded: not the file, value or line, and not a directory or registry key it created on the way. Uninstall then leaves all of it. The field has nothing to do when the line records nothing anyway, as for a deletion or a read, and it does not touch `Stop Writing` and `Resume Writing`: a line with the field on is still not recorded while writing is stopped.
+With `Undo On Uninstall=No` the line does its work and nothing of it is recorded for uninstall: not the file, value or line, and not a directory or registry key it created on the way. Uninstall then leaves all of it. A rollback does not: an installation that ends early is undone whole, these lines and the ones between `Stop Writing` and `Resume Writing` included. The field has nothing to do when the line records nothing anyway, as for a deletion or a read, and it does not touch `Stop Writing` and `Resume Writing`: a line with the field on is still not recorded while writing is stopped.
 
-`Register Uninstall` writes the uninstaller, which is Setup without a script or files, and adds the program to Installed apps in Windows. It needs an open log, and what it writes is recorded too. `Scope=All Users` writes to `HKEY_LOCAL_MACHINE`, which needs administrator rights.
+#### What uninstall does
 
 The uninstaller is started as `Uninstall.exe /U "<log>"`, with `/S` to skip the question and the report. It reads the log backwards and undoes each record:
 
 - A file is treated as its line's `On Uninstall` says. `Remove`, the default, deletes it whatever has happened to it. `Keep If Changed` deletes it unless its size or time differs from what was recorded; a file kept for that reason is named in the report. `Keep` leaves it. Shortcuts and the uninstaller are always removed.
 - A directory is removed when it is empty.
-- A registry value is deleted. A registry key is deleted when it has no keys below it.
-- An INI value is deleted.
+- A registry value that was not there before is deleted. One that was there gets back the type and data it had, when it still holds exactly what the installer wrote; changed since, it is left alone. A registry key is deleted when it has no keys below it.
+- An INI value is treated the same way: deleted when the key was new, given its earlier value back when it still holds the installer's.
 - A registered library is unregistered, a font is taken out of use, and a service is stopped and removed.
 - A directory is taken out of the PATH it was added to.
 - An inserted line is taken out of its file, a replaced or updated line gets its old text back, and written bytes are replaced by the ones that were there, as described below.
 
-A registry or INI value is deleted, not set back to what it held before the installer wrote it.
-
-Reopening an existing log continues it, so installing over an earlier installation keeps the earlier records.
+A file the installer replaced is not brought back by uninstall (owner: "Once fully installed, the old file is the old file"). The copy kept of it is for a rollback, and is deleted when the installation finishes.
 
 #### Edits to a file that was already there
 
@@ -475,21 +511,60 @@ When the line or the bytes are no longer found as the installer left them, nothi
 
 #### The install log
 
-The log is a UTF-8 text file. Its first line is `Ube InstallMaster Install Log 1`; every other line is one record, a kind and its values separated by tabs. The comment at the top of `src/Engine/InstallLog.twin` lists every kind. The three that undo edits to a file that was already there:
+The log is a UTF-8 text file. Its first line is `Ube InstallMaster Install Log 1`; every other line is one record, a kind and its values separated by tabs. The comment at the top of `src/Engine/InstallLog.twin` lists every kind. The ones added since 0.10.2:
 
 | Record | Values |
 | --- | --- |
 | `LineAdded` | the file, the line put into it |
 | `LineChanged` | the file, the line as it is now, the line as it was |
 | `BytesWritten` | the file, the offset, the bytes written and the bytes that were there (hex, such as `AA BB CC`), the length the file had |
+| `RegChanged` | the root, the key, the value name, the type and data the value had, the type and data it was given |
+| `IniChanged` | the file, the section, the key, the value it had, the value it was given |
 
 ```
 LineAdded	C:\App\server.cfg	port=9000
 LineChanged	C:\App\server.cfg	port=9000	port=80
 BytesWritten	C:\App\data.bin	4	AA BB CC	04 05 06	16
+RegChanged	HKEY_CURRENT_USER	Software\App	Port	DWORD	80	DWORD	9000
+IniChanged	C:\App\app.ini	Server	Port	80	9000
 ```
 
-The lines of `LineAdded` and `LineChanged` come from a file and may hold anything, so they are written with `\\` for a backslash, `\t` for a tab, and `\r` and `\n` for the characters of a line break. Every other value of every record is written as it is, with a tab or line break in it turned into a space, as before. A log written by an earlier version holds none of the three kinds and uninstalls as it always did; a log with them is not understood by an uninstaller older than 0.10.3, which passes over records it does not know.
+Text that may hold anything (the lines of `LineAdded` and `LineChanged`, registry data, INI values) is written with `\\` for a backslash, `\t` for a tab, and `\r` and `\n` for the characters of a line break. Every other value of every record is written as it is, with a tab or line break in it turned into a space, as before. A log written by an earlier version holds none of these kinds and uninstalls as it always did; an uninstaller older than the kind passes over records it does not know.
+
+### Ending early: rollback
+
+An installation that does not reach its end is put back as it was (owner's decision, 2026-12-02: "technically it only undoes what it did"). The installer reads its record backwards and undoes every change, then deletes the record. This happens with or without uninstall support.
+
+An installation ends early when:
+
+- **A line fails.** The changes are undone, and the error message ends with "The changes made so far were undone." The exit code is 1.
+- **The user cancels**: Cancel on a page of a `Wizard Loop`, or in `Prompt for Text`, `Browse for Directory`, or `Prompt for Filename`. The installer asks "Do you want to cancel the installation?". On No, the page or prompt is shown again. On Yes, the changes are undone without a further question, and the exit code is the wizard's `Exit Code`, or 1 for a prompt.
+- **`Exit Installation` says so.** Its `Undo Changes` field is `If Exit Code Is Not 0` (the default), `Always`, or `Never`. Nothing is asked. An action set to `Abort Installation` ends with exit code 1 and undoes too, and so does Stop in Studio.
+
+A silent installation (`/S`) never asks and cannot be cancelled; it rolls back on a failing line or an `Exit Installation` that says so, and reports through its exit code.
+
+A rollback undoes more than uninstall does, because until an installation has ended the installer keeps what it replaces, in a folder of its own under `%TEMP%` (`UbeInstall-<process>-<n>`, with the record). It is deleted when the installation ends, whichever way.
+
+| Changed | Put back by a rollback |
+| --- | --- |
+| A file written by any action | Deleted, whatever its `On Uninstall`. |
+| A file that was replaced, edited or deleted (`Install File(s)`, `Copy Local File(s)`, `Download File`, `Delete File(s)`, `Edit INI File`, `Insert Line Into Text File` and its `.bak`, `Read/Update Text File`, `Read/Write Binary File`, `Create Shortcut`) | Copied back from the copy kept of it, as it was before the script first touched it. |
+| A directory deleted by `Delete Directory` | Moved back. Until the installation ends it is only moved aside, as `<name>.ube-kept-<n>` beside its old place, which costs neither time nor room. |
+| A registry or INI value that was set | Given back what it held, or deleted when it was not there. |
+| A registry value or key that was deleted | Written back, a key with every value and key below it. |
+| A rename; file attributes | Renamed back; the attributes it had. |
+| Directories, shortcuts, the PATH, registered libraries and fonts, a created service | As uninstall undoes them. |
+
+Lines with `Undo On Uninstall=No`, files with `On Uninstall=Keep`, and lines between `Stop Writing` and `Resume Writing` are rolled back like the rest. In the record their lines begin with `~`, which marks a record as one for a rollback only; such records, and the kinds that only a rollback has (`~Kept`, `~KeptDir`, `~Renamed`, `~Attributes`, `~RegDeleted`, `~RegKeyDeleted`, `~AtRestart`), never reach the install log.
+
+Not put back:
+
+- What a program started with `Execute Program` did, what a function called with `Call DLL Function` did, and what a `Post to HTTP Server` changed on the server. The installer undoes only what it did itself.
+- A service that was only updated, started or stopped, and a library that was unregistered.
+- A file in use that was set to be replaced at the next restart. Windows cannot be told to forget that, so the rollback leaves this one file alone.
+- A file that could not be read to keep a copy of, a directory that could not be moved aside because something in it was in use, and a registry value of a type `Edit Registry` does not write.
+
+In a test run: a preview changes nothing and has nothing to undo; a simulation writes to its sandbox, which is deleted, and notes where a real installer would have undone its changes; a real Run from Studio rolls back as an installer does.
 
 ### User interface
 

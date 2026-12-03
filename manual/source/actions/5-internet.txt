@@ -31,7 +31,7 @@ details:
 <p>Leaving out the variable is a decision. It says "this installer cannot go on without the server". Give a variable when it can, and test it.</p>
 fails: With a variable, the variable holds the answer and the script goes on. Without one, an answer other than success stops the script with a message that names the address and the reason.
 testrun: Simulate and Preview send nothing, and say so in Messages: what a post changes is on the server, where no sandbox reaches. The variables are not set.
-uninstall: Nothing is recorded: what was sent stays sent.
+uninstall: Nothing is recorded: what was sent stays sent. Neither uninstall nor a <a href="@/learn/cancelling.html#not">cancelled installation</a> can take it back, so post a registration last, when nothing can fail any more.
 example: The installer checks a licence key with the vendor's server and reads the reply.
 > Post to HTTP Server https://example.com/licence/check answer into SENT
 > If SENT Not Equal "200" then

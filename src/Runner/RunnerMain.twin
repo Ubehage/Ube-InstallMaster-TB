@@ -1,7 +1,7 @@
 Module RunnerMain
     ' UbeRunner: runs, lists, checks or builds a script from the command line.
     '
-    '   UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [NAME=value ...]
+    '   UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [NAME=value ...]
     '   UbeRunner list  <script.uis>
     '   UbeRunner check <script.uis>
     '   UbeRunner format <script.uis>
@@ -18,6 +18,8 @@ Module RunnerMain
     ' --preview skips the actions that change the computer (--dry-run and --walk
     ' are its old spellings and still work). --press names the
     ' button to press on each dialog in turn, such as --press=Next,Back,Next.
+    ' --cancel-prompt ends the first prompt for a text, a directory or a
+    ' file with Cancel, which asks whether to cancel the installation.
     '
     ' Exit codes: the script's own exit code for "run"; otherwise 0 for
     ' success, 1 when the script has errors, 2 for a bad command line.
@@ -172,6 +174,8 @@ Module RunnerMain
             separator = InStr(argument, "=")
             If argument = "--no" Then
                 host.AnswerYes = False
+            ElseIf argument = "--cancel-prompt" Then
+                host.CancelNextPrompt = True
             ElseIf argument = "--simulate" Then
                 runner.Mode = rmSimulate
             ElseIf argument = "--preview" Or argument = "--dry-run" Or argument = "--walk" Then
@@ -228,7 +232,7 @@ Module RunnerMain
 
     Private Function Usage() As Long
         PrintLine "Usage:"
-        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [NAME=value ...]"
+        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [NAME=value ...]"
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner format <script.uis>"
