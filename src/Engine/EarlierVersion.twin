@@ -1,0 +1,310 @@
+Module EarlierVersion
+    ' Removing the earlier version of a product when a new one has been
+    ' installed. It is an option of the script's Settings (Remove Earlier
+    ' Version), off unless the author turns it on.
+    '
+    ' UninstallSetup calls this when an installation has finished, never
+    ' before: an installation that is cancelled or fails is rolled back,
+    ' and the earlier version is then exactly as it was.
+    '
+    ' The earlier version is the one listed under Installed apps with the
+    ' script's Product ID. "Removing" it means undoing what its install
+    ' log recorded, with the routine uninstall uses (UndoRecord) and so
+    ' with the same care: a file is treated by its uninstall rule, a
+    ' directory goes only when it is empty, a registry value gets its old
+    ' data back only when it still holds what was written. Nothing is
+    ' touched that the earlier installer did not record.
+    '
+    ' What the new installation has made its own is not undone. Each
+    ' record of the earlier log meets one of three ends:
+    '
+    '   undone    nothing of the new installation has to do with it
+    '   dropped   the new installation wrote the same thing afresh, and
+    '             its own record says how to undo it
+    '   carried   the new installation uses what the record made, without
+    '             a record of its own that removes it: a file its Replace
+    '             rule kept or that it only edited, a value it gave new
+    '             data, a registry key it wrote into, a directory that is
+    '             still there. The record goes into the new install log,
+    '             before the new records, so that uninstalling the new
+    '             version leads all the way back.
+    '
+    ' The new installation's side of it is read from its record, the ~
+    ' records and the ~Uses notes included (see InstallLog).
+
+    ' What the new installation did, by key in capitals. A key is a letter
+    ' for the kind and the values that say which thing is meant.
+    Private mOwned As Collection        ' written afresh: the new record removes it
+    Private mChained As Collection      ' given a new value: the new record leads back to the old one
+    Private mUsed As Collection         ' used or changed without a record that removes it
+
+    Private Enum RecordEnd
+        reUndo
+        reDrop
+        reCarry
+    End Enum
+
+    ' The earlier installations of a product that can be removed: those
+    ' listed under its ID, for all users and for the current user, whose
+    ' entry leads to an install log that can be read. Without an ID, an
+    ' entry or a log there are none.
+    Public Function EarlierInstallations(ByVal productId As String) As Collection
+        Dim found As New Collection
+        Dim entry As InstalledEntry
+        Dim scope As Variant
+        For Each scope In Array(False, True)
+            Set entry = InstalledEntryOf(productId, CBool(scope))
+            If Not entry Is Nothing Then
+                If IsInstallLog(entry.LogFile) Then
+                    ' Two entries that lead to one log are one installation.
+                    On Error Resume Next
+                    found.Add entry, UCase$(entry.LogFile)
+                    On Error GoTo 0
+                End If
+            End If
+        Next
+        Return found
+    End Function
+
+    Private Function IsInstallLog(ByVal path As String) As Boolean
+        On Error GoTo Unreadable
+        If Not IsAbsolutePath(path) OrElse Not FileExists(path) Then Return False
+        Dim text As String = Replace(ReadTextFile(path), vbCr, "")
+        Return Left$(text, Len(InstallLogHeader) + 1) = InstallLogHeader & vbLf
+    Unreadable:
+        Return False
+    End Function
+
+    ' True when removing this installation needs administrator rights
+    ' that the running program does not have.
+    Public Function LacksRightsToRemove(ByVal earlier As InstalledEntry) As Boolean
+        If IsElevated() Then Return False
+        Return earlier.AllUsers Or InstallLogNeedsAdministrator(earlier.LogFile)
+    End Function
+
+    ' Removes an earlier installation, as far as the new one does not use
+    ' it. 'recordPath' is the record of the new installation, complete
+    ' with its uninstaller and its entry; 'newLogFile' is where its install
+    ' log will be written. The records that must go into that log are
+    ' added to 'carried', in their order. Returns "" or what went wrong.
+    Public Function RemoveEarlierInstallation(ByVal earlier As InstalledEntry, ByVal productId As String, ByVal recordPath As String, ByVal newLogFile As String, ByVal newAllUsers As Boolean, ByVal carried As Collection) As String
+        On Error GoTo Failed
+        Dim lines() As String = Split(Replace(ReadTextFile(earlier.LogFile), vbCr, ""), vbLf)
+        ReadNewInstallation recordPath
+
+        BeginRemovalByInstaller
+        ' The log sits in a directory it recorded, which could not be
+        ' removed with the log in it. Where the new log takes its place,
+        ' it is written over afterwards.
+        If StrComp(earlier.LogFile, newLogFile, vbTextCompare) <> 0 Then Kill earlier.LogFile
+
+        Dim isCarried() As Boolean
+        ReDim isCarried(0 To UBound(lines))
+        Dim anyCarried As Boolean
+        Dim needsAdministrator As Boolean
+        Dim fields() As String
+        Dim index As Long
+        For index = UBound(lines) To 1 Step -1
+            If Len(lines(index)) > 0 And Left$(lines(index), 1) <> "~" Then
+                fields = Split(lines(index), vbTab)
+                If fields(0) = AdministratorRecord Then needsAdministrator = True
+                Select Case EndOf(fields)
+                    Case reCarry
+                        isCarried(index) = True
+                    Case reUndo
+                        UndoRecord fields, Nothing
+                        ' A directory that is still there holds something:
+                        ' the new version's files, or the user's. Uninstall
+                        ' of the new version tries again.
+                        If fields(0) = "Dir" AndAlso UBound(fields) >= 1 AndAlso DirectoryExists(fields(1)) Then isCarried(index) = True
+                End Select
+            End If
+        Next
+        For index = 1 To UBound(lines)
+            If isCarried(index) Then
+                carried.Add lines(index)
+                anyCarried = True
+            End If
+        Next
+        ' What was installed with administrator rights needs them to be
+        ' removed, also as part of the new installation.
+        If anyCarried And needsAdministrator Then carried.Add AdministratorRecord
+
+        ' An entry among those of all users is not replaced by a new one
+        ' of the current user, nor the other way round. The log's records
+        ' have removed it; this is for a log that did not record it.
+        If earlier.AllUsers <> newAllUsers Then DeleteRegistryKey EntriesRoot(earlier.AllUsers), UninstallEntriesKey & productId
+        Return ""
+    Failed:
+        If Len(Err.Description) = 0 Then Return "error " & Err.Number & "."
+        Return Err.Description
+    End Function
+
+    ' What becomes of one record of the earlier log.
+    Private Function EndOf(ByRef fields() As String) As RecordEnd
+        Dim count As Long = UBound(fields)
+        Select Case fields(0)
+            Case "File"
+                If count < 1 Then Return reDrop
+                If Has(mOwned, FileKey(fields(1))) Then Return reDrop
+                If Has(mUsed, FileKey(fields(1))) Then Return reCarry
+            Case "Dir"
+                If count < 1 Then Return reDrop
+                If Has(mOwned, "D|" & fields(1)) Then Return reDrop
+            Case "RegValue", "RegChanged"
+                If count < 3 Then Return reDrop
+                If Has(mOwned, ValueKey(fields)) Then Return reDrop
+                If Has(mChained, ValueKey(fields)) Then Return reCarry
+            Case "RegKey"
+                If count < 2 Then Return reDrop
+                If Has(mOwned, RegistryKeyKey(fields(1), fields(2))) Then Return reDrop
+                If Has(mUsed, RegistryKeyKey(fields(1), fields(2))) Then Return reCarry
+            Case "Ini", "IniChanged"
+                If count < 3 Then Return reDrop
+                ' A file the new installation wrote as a whole holds nothing
+                ' of the earlier one any more.
+                If Has(mOwned, FileKey(fields(1))) Then Return reDrop
+                If Has(mOwned, IniKey(fields)) Then Return reDrop
+                If Has(mChained, IniKey(fields)) Then Return reCarry
+            Case "LineAdded", "LineChanged", "BytesWritten"
+                If count < 1 Then Return reDrop
+                If Has(mOwned, FileKey(fields(1))) Then Return reDrop
+            Case "Service"
+                If count < 1 Then Return reDrop
+                If Has(mOwned, "S|" & fields(1)) Then Return reDrop
+                If Has(mUsed, "S|" & fields(1)) Then Return reCarry
+            Case "Path"
+                If count < 2 Then Return reDrop
+                If Has(mOwned, PathKey(fields(1), fields(2))) Then Return reDrop
+                If Has(mUsed, PathKey(fields(1), fields(2))) Then Return reCarry
+            Case "Registered"
+                If count < 1 Then Return reDrop
+                If Has(mOwned, "G|" & fields(1)) Then Return reDrop
+            Case "Font"
+                If count < 1 Then Return reDrop
+                If Has(mOwned, "N|" & fields(1)) Then Return reDrop
+            Case Else
+                ' The title, a note of the script's, the need for rights:
+                ' they go with the log they were in.
+                Return reDrop
+        End Select
+        Return reUndo
+    End Function
+
+    ' Reads the record of the new installation into the three lists.
+    Private Sub ReadNewInstallation(ByVal recordPath As String)
+        Set mOwned = New Collection
+        Set mChained = New Collection
+        Set mUsed = New Collection
+        Dim lines() As String = Split(Replace(ReadTextFile(recordPath), vbCr, ""), vbLf)
+        Dim fields() As String
+        Dim line As String
+        Dim count As Long
+        Dim index As Long
+        For index = 1 To UBound(lines)
+            line = lines(index)
+            ' A record for a rollback only is still something this
+            ' installation did.
+            If Left$(line, 1) = "~" Then line = Mid$(line, 2)
+            fields = Split(line, vbTab)
+            count = UBound(fields)
+            If count >= 1 Then
+                Select Case fields(0)
+                    Case "File"
+                        Mark mOwned, FileKey(fields(1))
+                    Case "Dir"
+                        Mark mOwned, "D|" & fields(1)
+                    Case "LineAdded", "LineChanged", "BytesWritten", "Attributes", "Renamed"
+                        Mark mUsed, FileKey(fields(1))
+                    Case "Font"
+                        Mark mOwned, "N|" & fields(1)
+                        Mark mUsed, FileKey(fields(1))
+                    Case "Registered"
+                        Mark mOwned, "G|" & fields(1)
+                        Mark mUsed, FileKey(fields(1))
+                    Case "Service"
+                        Mark mOwned, "S|" & fields(1)
+                    Case "Path"
+                        If count >= 2 Then Mark mOwned, PathKey(fields(1), fields(2))
+                    Case "Ini", "IniChanged"
+                        If count >= 3 Then
+                            If fields(0) = "Ini" Then Mark mOwned, IniKey(fields) Else Mark mChained, IniKey(fields)
+                            Mark mUsed, FileKey(fields(1))
+                        End If
+                    Case "RegValue", "RegChanged"
+                        If count >= 3 Then
+                            If fields(0) = "RegValue" Then Mark mOwned, ValueKey(fields) Else Mark mChained, ValueKey(fields)
+                            NoteRegistryKeyUsed fields(1), fields(2)
+                        End If
+                    Case "RegKey"
+                        If count >= 2 Then
+                            Mark mOwned, RegistryKeyKey(fields(1), fields(2))
+                            NoteRegistryKeyUsed fields(1), ParentPath(fields(2))
+                        End If
+                    Case UsedRecord
+                        If count >= 2 Then
+                            Select Case fields(1)
+                                Case "File": Mark mUsed, FileKey(fields(2))
+                                Case "Service": Mark mUsed, "S|" & fields(2)
+                                Case "Path": If count >= 3 Then Mark mUsed, PathKey(fields(2), fields(3))
+                            End Select
+                        End If
+                End Select
+            End If
+        Next
+    End Sub
+
+    ' A registry key that was written into is in use, and so is every key
+    ' above it: none of them may be deleted with what is below.
+    Private Sub NoteRegistryKeyUsed(ByVal root As String, ByVal key As String)
+        Do While Len(key) > 0
+            Mark mUsed, RegistryKeyKey(root, key)
+            key = ParentPath(key)
+        Loop
+    End Sub
+
+    Private Function FileKey(ByVal path As String) As String
+        Return "F|" & path
+    End Function
+
+    Private Function ValueKey(ByRef fields() As String) As String
+        Return "V|" & RootName(fields(1)) & "|" & fields(2) & "|" & fields(3)
+    End Function
+
+    Private Function RegistryKeyKey(ByVal root As String, ByVal key As String) As String
+        Return "K|" & RootName(root) & "|" & key
+    End Function
+
+    Private Function IniKey(ByRef fields() As String) As String
+        Return "I|" & fields(1) & "|" & fields(2) & "|" & fields(3)
+    End Function
+
+    Private Function PathKey(ByVal scope As String, ByVal directory As String) As String
+        Return "P|" & scope & "|" & WithoutTrailingBackslash(directory)
+    End Function
+
+    ' A registry root by its long name, however the script wrote it.
+    Private Function RootName(ByVal root As String) As String
+        Select Case UCase$(Trim$(root))
+            Case "HKCR": Return "HKEY_CLASSES_ROOT"
+            Case "HKCU": Return "HKEY_CURRENT_USER"
+            Case "HKLM": Return "HKEY_LOCAL_MACHINE"
+            Case "HKU": Return "HKEY_USERS"
+        End Select
+        Return UCase$(Trim$(root))
+    End Function
+
+    ' Paths, registry names and INI names are compared without regard to
+    ' capitals.
+    Private Sub Mark(ByVal list As Collection, ByVal key As String)
+        On Error Resume Next    ' marked already
+        list.Add True, UCase$(key)
+    End Sub
+
+    Private Function Has(ByVal list As Collection, ByVal key As String) As Boolean
+        Dim found As Boolean
+        On Error Resume Next
+        found = list(UCase$(key))
+        Return found
+    End Function
+End Module

@@ -1,7 +1,7 @@
 title: Settings
 lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.
-keywords: settings product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs
-see: learn/administrator-rights, learn/uninstall, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
+keywords: settings product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade
+see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
 ---
 <p>The window has three tabs: <b>Installer</b>, <b>Uninstall</b> and <b>Compiler variables</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
 
@@ -37,6 +37,7 @@ see: learn/administrator-rights, learn/uninstall, learn/compiler-variables, abou
 <tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>How the program is listed under Installed apps. An empty box takes the product name, the company or the version from the Installer tab.</td></tr>
 <tr><td><b>Uninstall folder</b></td><td>The folder that receives <code>Uninstall.exe</code> and <code>Install.log</code>. Empty, it is <code>%MAINDIR%</code>.</td></tr>
 <tr><td><b>Product ID</b></td><td>What makes your product the same product from one version to the next. See below.</td></tr>
+<tr><td><b>Remove the earlier version when this one is installed</b></td><td>Off unless you tick it. Ticked, the installer cleans up after the version that was there, once the new one is installed. See below.</td></tr>
 </tbody></table></div>
 <p>The four texts may hold script variables, and are filled in when the installation finishes. That is how the uninstall folder can be the directory the user picked in your wizard. <a href="@/learn/uninstall.html">Uninstall</a> has the whole story.</p>
 
@@ -45,11 +46,20 @@ see: learn/administrator-rights, learn/uninstall, learn/compiler-variables, abou
 <ul>
 <li><b>You do not make it.</b> Studio gives a script with uninstall support its ID the first time you open Settings or press Compile, and saves it with the script. The box shows it and cannot be typed in.</li>
 <li><b>Keep it.</b> As long as the ID stays, you can change the product's name, publisher and version as you like. Installing the new version updates the same entry with all three.</li>
-<li><b>New ID</b> makes another one. Use it when you have copied a script to make an installer for a <em>different</em> product: without a new ID, the two products would share one entry, and each would overwrite the other's.</li>
+<li><b>New ID</b> makes another one. Use it when you have copied a script to make an installer for a <em>different</em> product: without a new ID, the two products would share one entry, each would overwrite the other's, and with the box below ticked, installing one would remove the other.</li>
 <li>A script started from a <a href="@/learn/templates.html">template</a> always gets an ID of its own.</li>
 </ul>
-<div class="callout trap"><strong>Save As does not make a new ID.</strong><p>A copy of a script is the same product until you say otherwise. That is right for a new version kept in a new file, and wrong for a new product. For a new product, press <b>New ID</b>.</p></div>
+<div class="callout"><strong>Save As asks.</strong><p>A script saved under another file name may be the next version of the same product, or the start of a different one. Studio cannot tell, so it asks: "Is <em>new file</em> still the same product as <em>old file</em>?" <b>Yes</b> keeps the ID. <b>No</b> gives the new file an ID of its own. <b>Cancel</b> does not save. Copying a script file outside Studio asks nothing, of course: press <b>New ID</b> in the copy if it is to be a product of its own.</p></div>
 <p>A script without an ID, such as one written before version 0.11 and never opened in Studio since, is known to Windows by the name it is listed under, as it always was.</p>
+
+<h2 id="remove-earlier" data-nav="Earlier version">Removing the earlier version</h2>
+<p>When a new version is installed on a computer that has an old one, the entry under Installed apps is taken over, and that is all: files, shortcuts and registry values that only the old version had stay where they are. Tick <b>Remove the earlier version when this one is installed</b>, and the installer undoes what the old version's installer recorded and the new version does not use.</p>
+<ul>
+<li>It happens after the new version is completely installed, never before. An installation that is cancelled or fails leaves the old version as it was.</li>
+<li>The old version is found by the Product ID, so the box does nothing in a script without one. Compile warns you then.</li>
+<li>The box is greyed out together with the rest of the tab when uninstall support is off.</li>
+</ul>
+<div class="callout trap"><strong>It removes whatever has your Product ID.</strong><p>The installer cannot tell an old version of your product from a different product that was given the same ID. That is why the box is off until you tick it, and why Save As asks. <a href="@/learn/upgrades.html">Installing a new version over an old one</a> says exactly what is removed and how a script can check first.</p></div>
 
 <h2 id="compiler-variables" data-nav="Compiler variables">The Compiler variables tab</h2>
 <p>Names and values that exist when the installer is built. A script that does not use them leaves the list empty. See <a href="@/learn/compiler-variables.html">Compiler variables</a>.</p>

@@ -4,7 +4,8 @@ Class SettingsForm
     ' What a script holds besides its lines (see ScriptSettings), on three
     ' tabs: the installer (the details Windows shows for its file, the
     ' administrator rights, whom it installs for), uninstall (the support
-    ' switch, how the program is listed, the Product ID), and the compiler
+    ' switch, how the program is listed, the Product ID, whether the
+    ' earlier version is removed), and the compiler
     ' variables. An author who needs none of them never has to open this.
     '
     ' The tabs are three buttons. Every control of the window belongs to
@@ -51,6 +52,9 @@ Class SettingsForm
         ' copied from, and New ID replaces what it holds.
         ProductIdText.Locked = True
         ProductIdText.Text = settings.GetField(ProductIdField)
+        ' The box shows what the script holds, also while uninstall
+        ' support is off and the option with it.
+        RemoveEarlierCheck.Value = IIf(StrComp(Trim$(settings.GetField(RemoveEarlierVersionField)), "Yes", vbTextCompare) = 0, vbChecked, vbUnchecked)
         ShowUninstallDetails
 
         Set mNames = New Collection
@@ -150,6 +154,8 @@ Class SettingsForm
         ProductIdText.Visible = shown
         NewIdButton.Visible = shown
         ProductIdNote.Visible = shown
+        RemoveEarlierCheck.Visible = shown
+        RemoveEarlierNote.Visible = shown
 
         shown = (which = stVariables)
         VariablesNote.Visible = shown
@@ -199,6 +205,8 @@ Class SettingsForm
         ProductIdText.Enabled = wanted
         NewIdButton.Enabled = wanted
         ProductIdNote.Enabled = wanted
+        RemoveEarlierCheck.Enabled = wanted
+        RemoveEarlierNote.Enabled = wanted
         If wanted And Len(Trim$(ProductIdText.Text)) = 0 Then ProductIdText.Text = NewProductId()
     End Sub
 
@@ -346,6 +354,7 @@ Class SettingsForm
         ' The default folder is not stored, like every other default.
         StoreDetail settings, UninstallFolderField, IIf(StrComp(Trim$(UninstallFolderText.Text), DefaultUninstallFolder, vbTextCompare) = 0, "", UninstallFolderText.Text)
         StoreDetail settings, ProductIdField, ProductIdText.Text
+        StoreDetail settings, RemoveEarlierVersionField, IIf(RemoveEarlierCheck.Value = vbChecked, "Yes", "")
 
         Dim variables As New ScriptVariables
         Dim name As Variant

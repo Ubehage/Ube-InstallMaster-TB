@@ -5,6 +5,7 @@ Module Uninstaller
 
     Public Const InstallLogHeader As String = "Ube InstallMaster Install Log 1"
     Public Const AdministratorRecord As String = "Administrator"
+    Public Const UsedRecord As String = "Uses"
 
     ' Set while removing, when a file in use was left for the next restart.
     Private mRestartNeeded As Boolean
@@ -111,6 +112,22 @@ Module Uninstaller
     BadLog:
         host.ShowMessage "Uninstall", Err.Description, "Error", "OK"
         Return 2
+    End Function
+
+    ' For an installer that removes the earlier version of its product
+    ' with UndoRecord (see EarlierVersion): call before the first record.
+    ' No file is the running program's own there.
+    Public Sub BeginRemovalByInstaller()
+        mOwnFile = ""
+        mOwnFileLeft = False
+        Set mLeftDirectories = New Collection
+        mRestartNeeded = False
+    End Sub
+
+    ' True when a file that was in use has been left for Windows to delete
+    ' at its next start.
+    Public Function RemovalNeedsRestart() As Boolean
+        Return mRestartNeeded
     End Function
 
     ' The command that finishes the removal after the uninstaller has

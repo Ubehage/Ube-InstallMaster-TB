@@ -112,6 +112,9 @@ Class ScriptRunner
         ' command line or an earlier instance has said.
         StartInstallScope Variables, script.Settings
         mForAllUsers = ForAllUsers(Variables)
+        ' Whether the product is installed already, and where: INSTALLED
+        ' and the four variables that go with it.
+        DefineInstalledVariables Variables, script.Settings
         FindLabels script
         ResetTextLoops
         If Mode = rmSimulate Then BeginSandbox

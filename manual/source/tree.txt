@@ -39,6 +39,7 @@ learn/internet
 learn/administrator-rights
 - Uninstall
 learn/uninstall
+learn/upgrades
 learn/cancelling
 learn/restarts
 - Testing

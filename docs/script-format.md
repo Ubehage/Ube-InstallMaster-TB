@@ -62,6 +62,8 @@ Setup defines these before the first line runs:
 | `APP_DESKTOP`, `APP_STARTMENU`, `APP_PROGRAMS` | The same three for whomever the installer installs for: those of all users while `ALL_USERS` is `Yes`, the user's own while it is `No`. They follow the variable when it changes. |
 | `ALL_USERS` | `Yes` or `No`: whether the program is installed for all users or for the current user. See [All users or the current user](#all-users-or-the-current-user). |
 | `RESTARTED` | `No`. `Yes` in an installer that started itself again for administrator rights. |
+| `INSTALLED` | `Yes` when the product is on the computer already, found by the script's `Product ID`; `No` when it is not, or the script has no ID. See [A new version over an old one](#a-new-version-over-an-old-one). |
+| `INSTALLED_NAME`, `INSTALLED_VERSION`, `INSTALLED_DIR`, `INSTALLED_FOR` | Of the installed product: the name and the version it is listed under, the folder it is in, and `All Users` or `Current User`. Empty when `INSTALLED` is `No`. |
 | `INST` | The directory containing the running Setup executable. |
 | `CMDLINE` | Setup's command-line arguments. |
 | `CRLF` | A line break. |
@@ -109,12 +111,15 @@ item: Remark
 | `Uninstall Name`, `Uninstall Publisher`, `Uninstall Version` | How the program is listed under Installed apps. Each falls back on `Product Name`, `Company`, and `Version` when it is absent. When there is no name at all, the last part of the uninstall folder is used. |
 | `Uninstall Folder` | The folder that receives `Uninstall.exe` and `Install.log`. `%MAINDIR%` when absent. |
 | `Product ID` | What makes the product the same product from one version to the next, whatever it is called: a GUID in braces, such as `{3F2504E0-4F89-41D3-9A0C-0305E82C3301}`. It is the name of the entry's registry key under `...\CurrentVersion\Uninstall`, so installing a later version, under any name, writes to the same entry and replaces its name, publisher, version and uninstaller path. Without the field, the key is named by the name the program is listed under, with any backslash or slash taken out. |
+| `Remove Earlier Version` | `Yes` builds an installer that removes the earlier version of the product once the new one is installed; see [A new version over an old one](#a-new-version-over-an-old-one). Without the field nothing is removed. It needs uninstall support and a `Product ID`; Compile warns when the ID is missing. |
 
 The four texts may contain script variables, which are replaced when the installation finishes, so the folder can be the one the user chose. Studio puts their variable names in capitals like any other.
 
 Whether the entry is written for all users (`HKEY_LOCAL_MACHINE`) or for the current user is what the variable `ALL_USERS` says when the installation finishes. The field `Uninstall Scope`, which existed for a day while 0.11 was being built and was never released, is no longer read.
 
 Studio makes the Product ID: a script with uninstall support that has none gets one when Compile is pressed, before the script is saved and built, and when the Settings window is opened and closed with OK. Compile is when an installer comes to exist, so no installer built by Studio is without an ID; Settings makes one so that the box the author looks at is not empty. The ID is not shown to end users, and Studio does not let it be typed, only replaced by a new one (**New ID**, for a script that was copied to become a different product). A script started from a template gets an ID of its own: templates carry none, and Studio takes out one that it finds. The console runner never changes a script file, so a script it builds has an ID only when its file holds one. An ID written by hand may be any text; backslashes and slashes are taken out.
+
+A script that has an ID and a file, saved under another file name with **Save As**, may be a new version of the same product or a copy that becomes a product of its own, and only the author knows which. Studio asks: "Is *new file* still the same product as *old file*?" **Yes** keeps the ID, **No** gives the new file an ID of its own, and **Cancel** does not save. A first save, a save over the same file, and a script without an ID are not asked about.
 
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
@@ -505,11 +510,68 @@ A script finishes when it runs off its end, or ends with `Exit Installation` and
 1. works out the uninstall folder from the `Uninstall Folder` setting, with the variables as they are now;
 2. writes the uninstaller there as `Uninstall.exe`. It is Setup without a script or files;
 3. lists the program under Installed apps, with the name, publisher and version from [Settings](#settings), for all users or for the current user as `ALL_USERS` says, under a registry key named by the `Product ID`;
-4. adds its records to `Install.log` in the same folder. A log that is there already is continued, so installing over an earlier installation keeps the earlier records.
+4. adds its records to `Install.log` in the same folder. A log that is there already is continued, so installing over an earlier installation keeps the earlier records;
+5. with `Remove Earlier Version=Yes`, removes the earlier version of the product instead, as described under [A new version over an old one](#a-new-version-over-an-old-one). The log is then not continued.
 
 The uninstaller and the entry are recorded like everything else, so uninstall removes them too. Without uninstall support the record is deleted and nothing is listed. In both cases the copies kept for a rollback are deleted.
 
 When the uninstall folder is not a full path at that moment, because a variable in it was never set, the installation is not failed over it: a message says "Uninstall could not be set up" with the reason, and the run ends as one without uninstall support. Compile warns when the folder uses a variable that no line of the script sets, that is not a compiler variable, and that is not one Setup defines.
+
+#### A new version over an old one
+
+Two installers with the same `Product ID` install the same product, as far as Windows and the installer can tell. Three things follow from that. The first always happens; the other two are for the script and its author to use.
+
+**One entry.** The entry under Installed apps is named by the ID, so the new version writes over the old version's entry: its name, version, publisher and uninstaller.
+
+**The script knows what is installed.** Before the first line the installer looks for the entry with the script's ID and sets five variables:
+
+| Variable | Value |
+| --- | --- |
+| `INSTALLED` | `Yes` or `No` |
+| `INSTALLED_NAME` | the entry's `DisplayName` |
+| `INSTALLED_VERSION` | its `DisplayVersion` |
+| `INSTALLED_DIR` | its `InstallLocation`, the uninstall folder of that installation, without a backslash at the end |
+| `INSTALLED_FOR` | `All Users` or `Current User`: where the entry was found |
+
+With nothing installed, or no ID in the script, `INSTALLED` is `No` and the other four are empty. When the product is listed both for all users and for the current user, the entry that matches `ALL_USERS` as the installer starts is the one described. After that they are ordinary variables: a script may overwrite them, a value on the command line wins (`Setup.exe INSTALLED=No`), and an installer that starts itself again for administrator rights hands them on with the rest. A test run reads them from the real computer; reading changes nothing.
+
+The usual use is to install where the old version is:
+
+```
+If INSTALLED Equals "Yes" then
+   Set Variable MAINDIR to %INSTALLED_DIR%
+End
+```
+
+and to make sure the installed product is the one the script means, since an ID is only as unique as the care taken with it (owner, 2026-12-03: "What if 2 different installers just happen to have the same ID"):
+
+```
+If INSTALLED Equals "Yes" then
+   If INSTALLED_NAME Does Not Contain "My App" then
+      Display Message "Another program"
+      If ANSWER Equals "No" then
+         Exit Installation
+      End
+   End
+End
+```
+
+where the message has the buttons Yes/No, stores the answer in `ANSWER`, and says something like "%INSTALLED_NAME% is installed in %INSTALLED_DIR% and will be replaced. Go on?".
+
+**The old version can be removed.** `Remove Earlier Version=Yes` in the settings block (Settings, Uninstall, **Remove the earlier version when this one is installed**) is off unless the author turns it on. With it:
+
+- Nothing happens until the installation has finished: the last line has run, the uninstaller and the entry are written. An installation that is cancelled or fails is rolled back, and the earlier version is then exactly as it was, with its uninstaller and its log.
+- The earlier version is the one the entry with the script's ID leads to, for all users or for the current user (both, when both are there). Its install log is the one named in the entry's uninstall command, or `Install.log` in the entry's folder. Without an ID, an entry, or a log that can be read, nothing is removed and nothing is said.
+- Removing means undoing the records of that log, backwards, exactly as [uninstall does](#what-uninstall-does): a file goes by its `On Uninstall` rule (a changed file with `Keep If Changed` stays; one with `Remove` goes), a directory only when it is empty, a registry or INI value gets its earlier data back only while it still holds what was written. Nothing is touched that the earlier installer did not record, and nothing is asked or reported.
+- What the new installation has made its own is not undone. A record is *dropped* when the new installation wrote the same thing afresh (the same file, registry value, INI key, service, font, directory in PATH): the new record takes care of it. A record is *carried* into the new install log, before the new records, when the new installation uses what the record made without removing it by a record of its own: a file its `Replace` rule left as it was, or that it only edited; a value it gave new data; a registry key it wrote into; a service it only updated; a directory that is still there. Uninstalling the new version then leads all the way back.
+- The new `Install.log` is not a continuation of the old one: it holds the carried records and the new installation's. The old uninstaller and the old log are gone when they were in another folder, and so is an old entry among those of all users when the new one is the current user's, or the other way round.
+- An earlier version that needs administrator rights to be removed (it was installed for all users, or its log says so) is left in place by an installer that does not have them. The installation finishes, with one warning: "The earlier version in *folder* was left in place, because removing it needs administrator rights." A problem while removing is said in the same way and never fails the installation.
+- A file of the earlier version that is in use is deleted when Windows next starts, and `RESTART` is set.
+- A simulation removes nothing; it notes "The installer would now remove the earlier version in *folder*." A preview does not finish an installation at all.
+
+The installer cannot tell a new version from a different product that was given the same ID, for instance through a copied script: with the option on, installing the one removes the other. That is why the option is off by default, why Studio asks at Save As, and why a script can check `INSTALLED_NAME`.
+
+To know what the new installation uses without writing it, its record holds a note that neither a rollback nor uninstall acts on: `~Uses`, with `File` and a path, `Service` and a name, or `Path` with a scope and a directory. It is written for a file that a `Replace` rule left as it was, a service that was only updated, and a directory that PATH held already.
 
 #### Scripts from before 0.11
 

@@ -561,6 +561,13 @@ Class ScriptCompiler
             mErrors.Add "Settings: the version '" & settings.GetField(VersionField) & "' cannot be used. " & problem
             mErrorLines.Add 0
         End If
+        ' The earlier version is found by the Product ID. Studio gives one
+        ' to every script with uninstall support; a script written by hand
+        ' may have none.
+        If RemovesEarlierVersion(settings) And Len(ProductIdOf(settings)) = 0 Then
+            mWarnings.Add "Settings: the installer is set to remove the earlier version, but the script has no Product ID to find it by, so nothing will be removed. Open Settings in Studio, which makes the ID, or turn the option off."
+            mWarningLines.Add 0
+        End If
     End Sub
 
     ' A requirement that compares needs something to compare with.

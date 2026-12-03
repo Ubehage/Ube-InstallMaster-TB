@@ -346,16 +346,62 @@ Class MainForm
             path = ChooseFileToSave(Me.hWnd, "Save script", ScriptFilter, "uis", ScriptFolder(), FileNamePart(mPath))
             If Len(path) = 0 Then Return False
         End If
+        ' A script saved under another name may be a new version of the
+        ' same product, or a copy that becomes a product of its own. Only
+        ' the author knows, and the second needs a Product ID of its own:
+        ' two installers with one ID are one program to Windows.
+        Dim earlierId As String = mScript.Settings.GetField(ProductIdField)
+        Dim newId As String
+        If SaveAsMayStartNewProduct(mScript.Settings, mPath, path) Then
+            Select Case MsgBox("Is " & FileNamePart(path) & " still the same product as " & FileNamePart(mPath) & "?" & vbCrLf & vbCrLf & _
+                               "Yes: it keeps its Product ID, and its installer replaces the other's entry under Installed apps." & vbCrLf & vbCrLf & _
+                               "No: it gets a new Product ID and is a product of its own.", vbYesNoCancel Or vbQuestion, AppTitle)
+                Case vbNo: newId = NewProductId()
+                Case vbCancel: Return False
+            End Select
+        End If
         On Error GoTo Failed
+        If Len(newId) > 0 Then mScript.Settings.SetField ProductIdField, newId
         mScript.SaveFile path
+        On Error GoTo 0
         mPath = path
         mModified = False
+        If Len(newId) > 0 Then
+            ' The steps that can be undone are this file's now, and going
+            ' back one must not bring the other product's ID with it.
+            GiveProductId mUndoScripts, newId
+            GiveProductId mRedoScripts, newId
+            AddMessage FileNamePart(path) & " was given a new Product ID: it is a product of its own, with its own entry under Installed apps (Settings, Uninstall).", 0
+        End If
         UpdateTitle
         Return True
     Failed:
-        MsgBox "Cannot save " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
+        Dim reason As String = Err.Description
+        On Error GoTo 0
+        If Len(newId) > 0 Then mScript.Settings.SetField ProductIdField, earlierId
+        MsgBox "Cannot save " & path & "." & vbCrLf & vbCrLf & reason, vbExclamation, AppTitle
         Return False
     End Function
+
+    ' Gives every script of an undo or redo history that has a Product ID
+    ' this one.
+    Private Sub GiveProductId(ByVal scripts As Collection, ByVal productId As String)
+        Dim texts As New Collection
+        Dim text As Variant
+        Dim script As InstallScript
+        For Each text In scripts
+            Set script = New InstallScript
+            script.Parse CStr(text)
+            If Len(ProductIdOf(script.Settings)) > 0 Then script.Settings.SetField ProductIdField, productId
+            texts.Add script.Serialize()
+        Next
+        Do While scripts.Count > 0
+            scripts.Remove 1
+        Loop
+        For Each text In texts
+            scripts.Add text
+        Next
+    End Sub
 
     ' Asks about unsaved changes. Returns False when the user cancels.
     Private Function ConfirmDiscard() As Boolean

@@ -1,0 +1,11 @@
+Class InstalledEntry
+    ' What Windows lists under Installed apps for a product that is
+    ' installed: the entry an earlier installation left, found by the
+    ' Product ID (see InstalledProduct).
+
+    Public AllUsers As Boolean      ' listed for every user, or for this one
+    Public Name As String           ' the name shown in Windows
+    Public Version As String
+    Public Folder As String         ' where it is installed, without a backslash at the end
+    Public LogFile As String        ' full path of its install log; "" when the entry names none
+End Class

@@ -132,7 +132,10 @@ Module ActionsSystem
 
         Dim resultVariable As String = runner.VariableName(item, "Variable")
         If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, IIf(present, "Already There", "Added")
-        If present Then Exit Sub
+        If present Then
+            runner.Log.RecordUsed "Path", ItemValue(item, "Scope"), directory
+            Exit Sub
+        End If
 
         If Len(current) = 0 Then
             current = directory

@@ -132,7 +132,7 @@ Module ActionsServices
         CloseServiceHandle service
         CloseServiceHandle manager
 
-        If outcome = "Created" Then runner.Log.RecordService name
+        If outcome = "Created" Then runner.Log.RecordService name Else runner.Log.RecordUsed "Service", name
         Dim resultVariable As String = runner.VariableName(item, "Variable")
         If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, outcome
     End Sub

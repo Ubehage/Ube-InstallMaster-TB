@@ -131,6 +131,30 @@ Module ScriptSettings
         Return UCase$(Left$(buffer, length - 1))
     End Function
 
+    ' True when saving a script under another file name is the moment to
+    ' ask whether it is still the same product: the script has a Product
+    ' ID, it has a file already, and the new file is another one. A copy
+    ' that becomes a product of its own needs an ID of its own, and Studio
+    ' cannot know which of the two it is. A script that is saved for the
+    ' first time, or over its own file, or that has no ID, is not asked about.
+    Public Function SaveAsMayStartNewProduct(ByVal settings As ScriptItem, ByVal currentPath As String, ByVal newPath As String) As Boolean
+        If Len(ProductIdOf(settings)) = 0 Or Len(currentPath) = 0 Then Return False
+        Return StrComp(currentPath, newPath, vbTextCompare) <> 0
+    End Function
+
+    ' Whether an installation that finishes removes the earlier version of
+    ' the product, found by the Product ID (see EarlierVersion). Off unless
+    ' the field says Yes, and stored only then: two installers with one ID
+    ' are one product to the installer, which cannot tell a new version
+    ' from another program that happens to have the same ID, so removing
+    ' is the author's choice. It needs uninstall support, being part of it.
+    Public Const RemoveEarlierVersionField As String = "Remove Earlier Version"
+
+    Public Function RemovesEarlierVersion(ByVal settings As ScriptItem) As Boolean
+        If Not HasUninstallSupport(settings) Then Return False
+        Return StrComp(Trim$(settings.GetField(RemoveEarlierVersionField)), "Yes", vbTextCompare) = 0
+    End Function
+
     ' One field per compiler variable, holding NAME=value.
     Public Const CompilerVariableField As String = "Compiler Variable"
 

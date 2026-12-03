@@ -47,6 +47,11 @@ Class InstallLog
     '   ~AtRestart  <file>            Windows will replace it at the next
     '                                 restart: a rollback leaves it alone
     '
+    ' And one that nothing acts on, a note for EarlierVersion:
+    '
+    '   ~Uses       <File, Service or Path>  <its values>   something that was
+    '               there already and that the script uses as it is
+    '
     ' Text that may hold anything (the lines of LineAdded and LineChanged,
     ' registry data, INI values) is written with \\ for a backslash, \t for a
     ' tab, and \r and \n for the two characters of a line break
@@ -225,6 +230,21 @@ Class InstallLog
         Next
         If IsOpen Then mChanges = mChanges + 1
         Append line
+    End Sub
+
+    ' Notes something that was there already and that the script uses as it
+    ' is, so that nothing was written and nothing is to be undone: a file
+    ' that its Replace rule kept, a service that was only updated, a
+    ' directory that PATH held already. 'kind' is the kind of record that
+    ' writing it would have made. The note is no change, and neither a
+    ' rollback nor uninstall acts on it. It is there for an installation
+    ' that removes the earlier version of its product when it finishes
+    ' (see EarlierVersion): what this one uses must not go with the other.
+    Public Sub RecordUsed(ByVal kind As String, ByVal target As String, Optional ByVal second As String = "")
+        If Not IsOpen Then Exit Sub
+        Dim line As String = "~" & UsedRecord & vbTab & kind & vbTab & Plain(target)
+        If Len(second) > 0 Then line = line & vbTab & Plain(second)
+        AppendTextFile DiskPath(mPath), line & vbCrLf
     End Sub
 
     ' Writes a record. One that uninstall is to leave alone, because of the

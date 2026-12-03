@@ -95,12 +95,18 @@ Module ActionsFiles
         Dim rule As String = LCase$(ItemValue(item, "Replace"))
         Dim staged As String            ' the new file, when it is written beside the target first
 
+        ' A file that the Replace rule keeps is used as it is, and noted as
+        ' such: it is part of this installation without being written.
         If SeenFile(target) Then
             Select Case rule
                 Case "never"
+                    runner.Log.RecordUsed "File", target
                     Exit Sub
                 Case "if existing is smaller than", "if existing is larger than", "if existing size equals"
-                    If Not SizeRuleHolds(rule, FileSizeOf(SeenPath(target)), ToNumber(runner.Arg(item, "Size"))) Then Exit Sub
+                    If Not SizeRuleHolds(rule, FileSizeOf(SeenPath(target)), ToNumber(runner.Arg(item, "Size"))) Then
+                        runner.Log.RecordUsed "File", target
+                        Exit Sub
+                    End If
                 Case "if existing is older", "if existing is newer", "if version differs", "if existing date is older", "if existing date is newer", "if date differs"
                     ' The new file's version and date are known only once it
                     ' is on disk, so it is written beside the target and compared.
@@ -115,6 +121,7 @@ Module ActionsFiles
                     End If
                     If Not OrderRuleHolds(rule, existingAgainstNew) Then
                         Kill staged
+                        runner.Log.RecordUsed "File", target
                         Exit Sub
                     End If
             End Select

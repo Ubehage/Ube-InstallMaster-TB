@@ -8,9 +8,12 @@ Module UninstallSetup
     ' is thrown away. Either way the copies kept for a rollback go: once an
     ' installation has finished, the old file is the old file.
 
-    Private Const UninstallKey As String = "Software\Microsoft\Windows\CurrentVersion\Uninstall\"
+    '
+    ' With the option for it (Settings, off unless turned on) this is also
+    ' the moment the earlier version of the product is removed: see
+    ' EarlierVersion.
+
     Private Const UninstallerName As String = "Uninstall.exe"
-    Private Const LogName As String = "Install.log"
 
     Public Sub FinishInstallation(ByVal runner As ScriptRunner, ByVal settings As ScriptItem)
         Dim recordPath As String = runner.Log.Path
@@ -33,15 +36,29 @@ Module UninstallSetup
             problem = "the install log '" & details.LogFile & "' is not a full path."
         End If
 
-        If Len(problem) = 0 Then problem = WrittenUninstall(runner, details)
-        If Len(problem) = 0 Then Exit Sub
-        runner.Host.ShowMessage details.Title, "Uninstall could not be set up: " & problem & vbCrLf & vbCrLf & _
-            "The installation itself is complete. The program is not listed under Installed apps, and it cannot be removed automatically.", "Warning", "OK"
+        ' The earlier version is looked for now: the entry that leads to
+        ' it is about to be written over. It is the product's entry only
+        ' when this installation is listed by the Product ID too.
+        Dim productId As String = ProductIdOf(settings)
+        Dim earlier As New Collection
+        If Len(problem) = 0 And RemovesEarlierVersion(settings) And StrComp(details.RegistryName, productId, vbTextCompare) = 0 Then Set earlier = EarlierInstallations(productId)
+
+        Dim leftInPlace As String
+        If Len(problem) = 0 Then problem = WrittenUninstall(runner, details, earlier, productId, leftInPlace)
+        If Len(problem) > 0 Then
+            runner.Host.ShowMessage details.Title, "Uninstall could not be set up: " & problem & vbCrLf & vbCrLf & _
+                "The installation itself is complete. The program is not listed under Installed apps, and it cannot be removed automatically.", "Warning", "OK"
+        ElseIf Len(leftInPlace) > 0 Then
+            runner.Host.ShowMessage details.Title, leftInPlace & vbCrLf & vbCrLf & "The installation itself is complete.", "Warning", "OK"
+        End If
     End Sub
 
-    ' Writes the uninstaller, the entry in Windows and the install log.
-    ' Returns "" when all of it is in place, and otherwise what went wrong.
-    Private Function WrittenUninstall(ByVal runner As ScriptRunner, ByVal details As UninstallDetails) As String
+    ' Writes the uninstaller, the entry in Windows and the install log,
+    ' and removes the earlier installations given. Returns "" when uninstall
+    ' is set up, and otherwise what went wrong. 'leftInPlace' receives what
+    ' is to be said about an earlier version that was not removed, or not
+    ' all of it; that is never a reason for the installation to fail.
+    Private Function WrittenUninstall(ByVal runner As ScriptRunner, ByVal details As UninstallDetails, ByVal earlier As Collection, ByVal productId As String, ByRef leftInPlace As String) As String
         On Error GoTo Failed
         ' Whatever the last line of the script left the log set to, the
         ' uninstaller and its entry are recorded.
@@ -56,12 +73,52 @@ Module UninstallSetup
         ' What was installed with administrator rights, or for all users,
         ' needs the rights to be removed.
         If runner.NeedsAdministrator Or details.AllUsers Then runner.Log.RecordAdministrator
-        AddToInstallLog runner.Log.Path, details.LogFile
+
+        ' The new installation is complete and recorded. Now, and only
+        ' now, the earlier one goes.
+        Dim carried As New Collection
+        Dim logReplaced As Boolean
+        Dim installation As InstalledEntry
+        For Each installation In earlier
+            If RemovedEarlier(runner, details, installation, productId, carried, leftInPlace) Then
+                If StrComp(installation.LogFile, details.LogFile, vbTextCompare) = 0 Then logReplaced = True
+            End If
+        Next
+        AddToInstallLog runner.Log.Path, details.LogFile, Not logReplaced, carried
         Return ""
     Failed:
         If Len(Err.Description) = 0 Then Return "error " & Err.Number & "."
         Return Err.Description
     End Function
+
+    ' Removes one earlier installation of the product, unless that cannot
+    ' or must not be done here. Returns True when it was removed.
+    Private Function RemovedEarlier(ByVal runner As ScriptRunner, ByVal details As UninstallDetails, ByVal installation As InstalledEntry, ByVal productId As String, ByVal carried As Collection, ByRef leftInPlace As String) As Boolean
+        Dim place As String = installation.Folder
+        If Len(place) = 0 Then place = ParentPath(installation.LogFile)
+        ' A simulation changes nothing outside its sandbox.
+        If SandboxActive() Then
+            runner.Host.Note runner.SourceLine, "The installer would now remove the earlier version in " & place & "."
+            Return False
+        End If
+        If LacksRightsToRemove(installation) Then
+            AddSentence leftInPlace, "The earlier version in " & place & " was left in place, because removing it needs administrator rights."
+            Return False
+        End If
+
+        runner.Host.ShowProgress "Removing the earlier version..."
+        Dim problem As String = RemoveEarlierInstallation(installation, productId, runner.Log.Path, details.LogFile, details.AllUsers, carried)
+        runner.Host.ShowProgress ""
+        If Len(problem) > 0 Then AddSentence leftInPlace, "The earlier version in " & place & " could not be removed completely: " & problem
+        ' A file of it that was in use goes when Windows next starts.
+        If RemovalNeedsRestart() Then runner.Variables.SetValue RestartVariable, "1"
+        Return True
+    End Function
+
+    Private Sub AddSentence(ByRef text As String, ByVal sentence As String)
+        If Len(text) > 0 Then text = text & vbCrLf & vbCrLf
+        text = text & sentence
+    End Sub
 
     ' The details for this run. A Register Uninstall line that ran gives
     ' them in place of Settings, and an Open Log line that named a file
@@ -88,7 +145,7 @@ Module UninstallSetup
             details.AllUsers = ForAllUsers(runner.Variables)
         End If
         details.LogFile = runner.OpenedLogFile
-        If Len(details.LogFile) = 0 Then details.LogFile = ParentPath(details.Uninstaller) & "\" & LogName
+        If Len(details.LogFile) = 0 Then details.LogFile = ParentPath(details.Uninstaller) & "\" & InstallLogName
         Return details
     End Function
 
@@ -103,7 +160,7 @@ Module UninstallSetup
     Private Sub ListUnderInstalledApps(ByVal runner As ScriptRunner, ByVal details As UninstallDetails)
         Dim root As String = "HKEY_CURRENT_USER"
         If details.AllUsers Then root = "HKEY_LOCAL_MACHINE"
-        Dim key As String = UninstallKey & details.RegistryName
+        Dim key As String = UninstallEntriesKey & details.RegistryName
         Dim uninstallCommand As String = """" & details.Uninstaller & """ /U """ & details.LogFile & """"
 
         If Not SeenRegistryKey(root, key) Then runner.Log.RecordRegistryKey root, key
@@ -127,13 +184,22 @@ Module UninstallSetup
     ' that an earlier installation left is continued, so that installing a
     ' new version over an old one keeps the old records, and one uninstall
     ' removes both. Records for a rollback only are left out.
-    Private Sub AddToInstallLog(ByVal recordPath As String, ByVal logPath As String)
+    '
+    ' When the earlier version was removed instead (continueEarlier is
+    ' False), its log is not continued: the new log starts afresh, with
+    ' the records of the earlier one that the new installation still
+    ' stands on ('carried', see EarlierVersion) before its own.
+    Private Sub AddToInstallLog(ByVal recordPath As String, ByVal logPath As String, ByVal continueEarlier As Boolean, ByVal carried As Collection)
         Dim records() As String = Split(Replace(ReadTextFile(DiskPath(recordPath)), vbCr, ""), vbLf)
         Dim earlier As String
-        If FileExists(DiskPath(logPath)) Then earlier = Replace(ReadTextFile(DiskPath(logPath)), vbCr, "")
+        If continueEarlier And FileExists(DiskPath(logPath)) Then earlier = Replace(ReadTextFile(DiskPath(logPath)), vbCr, "")
         ' A file of that name that is not an install log is replaced.
         If Left$(earlier, Len(InstallLogHeader) + 1) <> InstallLogHeader & vbLf Then earlier = InstallLogHeader & vbLf
         If Right$(earlier, 1) <> vbLf Then earlier = earlier & vbLf
+        Dim record As Variant
+        For Each record In carried
+            earlier = earlier & CStr(record) & vbLf
+        Next
 
         ' Joined in one go: an installation of thousands of files has as
         ' many records, and adding them one by one would take long.

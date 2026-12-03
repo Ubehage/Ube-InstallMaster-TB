@@ -1,0 +1,106 @@
+Module InstalledProduct
+    ' Whether the product a script installs is on the computer already.
+    '
+    ' A script with uninstall support is listed under Installed apps by its
+    ' Product ID (see UninstallSetup). The same ID therefore finds what an
+    ' earlier installation of the product left: its name, its version and
+    ' where it is. Before the first line of a script the runner puts that
+    ' into five variables, so that a script can install over the old
+    ' version, or ask first:
+    '
+    '   INSTALLED           Yes or No
+    '   INSTALLED_NAME      the name it is listed under
+    '   INSTALLED_VERSION   its version
+    '   INSTALLED_DIR       where it is installed
+    '   INSTALLED_FOR       All Users or Current User
+    '
+    ' A script without a Product ID has INSTALLED=No and the others empty.
+    ' Reading changes nothing, so a test run reads the real entry too.
+
+    Public Const UninstallEntriesKey As String = "Software\Microsoft\Windows\CurrentVersion\Uninstall\"
+    Public Const InstallLogName As String = "Install.log"
+
+    Public Const InstalledVariable As String = "INSTALLED"
+    Public Const InstalledNameVariable As String = "INSTALLED_NAME"
+    Public Const InstalledVersionVariable As String = "INSTALLED_VERSION"
+    Public Const InstalledDirVariable As String = "INSTALLED_DIR"
+    Public Const InstalledForVariable As String = "INSTALLED_FOR"
+
+    ' The registry root of the entries of all users, or of the current user.
+    Public Function EntriesRoot(ByVal allUsers As Boolean) As String
+        If allUsers Then Return "HKEY_LOCAL_MACHINE"
+        Return "HKEY_CURRENT_USER"
+    End Function
+
+    ' The entry of the product with this ID among those of all users or of
+    ' the current user, or Nothing when there is none. An entry counts when
+    ' it has a name: a key without one is not listed by Windows either.
+    Public Function InstalledEntryOf(ByVal productId As String, ByVal allUsers As Boolean) As InstalledEntry
+        If Len(productId) = 0 Then Return Nothing
+        Dim root As String = EntriesRoot(allUsers)
+        Dim key As String = UninstallEntriesKey & productId
+        Dim name As String
+        Dim version As String
+        Dim folder As String
+        Dim command As String
+        If Not ReadRegistryValue(root, key, "DisplayName", name) Then Return Nothing
+        ReadRegistryValue root, key, "DisplayVersion", version
+        ReadRegistryValue root, key, "InstallLocation", folder
+        ReadRegistryValue root, key, "UninstallString", command
+
+        Dim entry As New InstalledEntry
+        entry.AllUsers = allUsers
+        entry.Name = name
+        entry.Version = version
+        entry.Folder = WithoutTrailingBackslash(Trim$(folder))
+        entry.LogFile = LogFileOfCommand(command)
+        If Len(entry.LogFile) = 0 And IsAbsolutePath(entry.Folder) Then entry.LogFile = entry.Folder & "\" & InstallLogName
+        Return entry
+    End Function
+
+    ' The installed product, looked for first where 'allUsersFirst' says
+    ' and then in the other place. Nothing when it is in neither.
+    Public Function InstalledProductOf(ByVal productId As String, ByVal allUsersFirst As Boolean) As InstalledEntry
+        Dim entry As InstalledEntry = InstalledEntryOf(productId, allUsersFirst)
+        If entry Is Nothing Then Set entry = InstalledEntryOf(productId, Not allUsersFirst)
+        Return entry
+    End Function
+
+    ' The install log named by an uninstall command such as
+    '   "C:\App\Uninstall.exe" /U "C:\App\Install.log"
+    ' or "" when the command is not of that form.
+    Public Function LogFileOfCommand(ByVal command As String) As String
+        Dim switch As Long = InStr(1, command, " /U """, vbTextCompare)
+        If switch = 0 Then Return ""
+        Dim start As Long = switch + 5
+        Dim finish As Long = InStr(start, command, """")
+        If finish = 0 Then Return ""
+        Return Mid$(command, start, finish - start)
+    End Function
+
+    ' Gives the five variables their values before the first line of a
+    ' script. One that has a value already keeps it: from the command line,
+    ' as any variable can have, or handed over by an earlier instance of
+    ' the installer. The entry that matches whom the installer starts for
+    ' (ALL_USERS, which must be settled first) wins over the other.
+    Public Sub DefineInstalledVariables(ByVal variables As ScriptVariables, ByVal settings As ScriptItem)
+        Dim entry As InstalledEntry = InstalledProductOf(ProductIdOf(settings), ForAllUsers(variables))
+        If entry Is Nothing Then
+            SetUnlessGiven variables, InstalledVariable, "No"
+            SetUnlessGiven variables, InstalledNameVariable, ""
+            SetUnlessGiven variables, InstalledVersionVariable, ""
+            SetUnlessGiven variables, InstalledDirVariable, ""
+            SetUnlessGiven variables, InstalledForVariable, ""
+            Exit Sub
+        End If
+        SetUnlessGiven variables, InstalledVariable, "Yes"
+        SetUnlessGiven variables, InstalledNameVariable, entry.Name
+        SetUnlessGiven variables, InstalledVersionVariable, entry.Version
+        SetUnlessGiven variables, InstalledDirVariable, entry.Folder
+        SetUnlessGiven variables, InstalledForVariable, IIf(entry.AllUsers, InstallForAllUsers, InstallForCurrentUser)
+    End Sub
+
+    Private Sub SetUnlessGiven(ByVal variables As ScriptVariables, ByVal name As String, ByVal value As String)
+        If Not variables.Exists(name) Then variables.SetValue name, value
+    End Sub
+End Module

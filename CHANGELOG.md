@@ -2,6 +2,14 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 0.11.1 (unreleased)
+
+- Added the variables `INSTALLED`, `INSTALLED_NAME`, `INSTALLED_VERSION`, `INSTALLED_DIR` and `INSTALLED_FOR`: a script knows from its first line whether its product is on the computer already, under which name and version, in which folder and for whom. A new version can install where the old one is.
+- Added "Remove the earlier version when this one is installed" in Settings, under Uninstall, off unless ticked. Once the new version is completely installed, the installer undoes what the earlier version's installer recorded and the new version does not use. A cancelled or failed installation leaves the earlier version as it was.
+- Added a question at Save As: when a script with a Product ID is saved under another file name, Studio asks whether it is still the same product, and gives the new file an ID of its own when it is not.
+- Added a Compile warning for a script that is set to remove the earlier version and has no Product ID.
+- Added a page to the manual: Installing a new version over an old one.
+
 ### 0.11.0 (3 December 2026)
 
 - Added rollback: an installation that is cancelled or fails is put back as it was. Installed files go, replaced and deleted files come back, and registry and INI values get what they held before.

@@ -1,0 +1,100 @@
+title: Installing a new version over an old one
+lede: Sooner or later there is a version 2, and somebody who has version 1 runs its installer. This page is about what happens then: what the installer does by itself, what your script can find out, and how to have the old version cleaned up.
+keywords: upgrade update new version old version earlier version previous version installed installed_name installed_version installed_dir installed_for product id remove earlier replace same folder save as clash
+see: learn/uninstall, learn/settings, learn/variables, learn/cancelling, learn/administrator-rights, learn/replacing-files
+---
+<h2 id="one-product" data-nav="One product">The Product ID makes it one product</h2>
+<p>Every script with uninstall support has a <a href="@/learn/settings.html#product-id">Product ID</a>, which Studio made for it. Windows knows the entry under Installed apps by that ID, and so does your installer. Two installers with the same ID install <em>the same product</em>, whatever they call it.</p>
+<p>So version 2 needs nothing special to be an update: keep the script, or a copy of it with the same ID, and build. When it is installed on a computer that has version 1:</p>
+<ul>
+<li>the entry under Installed apps becomes version 2's, with its name, version and uninstaller. No second entry appears;</li>
+<li>your script can ask what was there before it, as the next section shows;</li>
+<li>and if you want, the installer removes what is left of version 1.</li>
+</ul>
+<p>The first happens by itself. The other two are yours to use.</p>
+
+<h2 id="installed" data-nav="What is installed">Finding out what is installed</h2>
+<p>Before your first line runs, the installer looks for an entry with your Product ID and tells you what it found, in five <a href="@/learn/variables.html">variables</a>:</p>
+<div class="table"><table>
+<thead><tr><th>Variable</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>INSTALLED</code></td><td><code>Yes</code> when the product is on this computer, <code>No</code> when it is not.</td></tr>
+<tr><td><code>INSTALLED_NAME</code></td><td>The name it is listed under.</td></tr>
+<tr><td><code>INSTALLED_VERSION</code></td><td>Its version, as listed.</td></tr>
+<tr><td><code>INSTALLED_DIR</code></td><td>The folder it is installed in: the uninstall folder of that installation, without a backslash at the end.</td></tr>
+<tr><td><code>INSTALLED_FOR</code></td><td><code>All Users</code> or <code>Current User</code>.</td></tr>
+</tbody></table></div>
+<p>When nothing is installed, <code>INSTALLED</code> is <code>No</code> and the other four are empty. The same goes for a script without a Product ID: it has nothing to look by.</p>
+<p>The most useful thing to do with them is to install where the old version is, so that the user is not asked again and nothing is left in two places:</p>
+~~~script
+Set Variable MAINDIR to %PROGRAM_FILES%\My App
+If INSTALLED Equals "Yes" then
+   Set Variable MAINDIR to %INSTALLED_DIR%
+End
+~~~
+<p>You can also tell the user what is going on ("Version %INSTALLED_VERSION% will be updated"), or skip the page of your wizard that asks for a folder.</p>
+<ul>
+<li>They are ordinary variables once your script runs. You may overwrite them, and a value on the command line wins: <code>Setup.exe INSTALLED=No</code>.</li>
+<li>If the product is listed both for all users and for the current user, you are told about the one that matches whom your installer installs for.</li>
+<li><a href="@/learn/testing.html">Simulate and Preview</a> read them from the real computer. Reading changes nothing.</li>
+</ul>
+
+<h2 id="remove" data-nav="Removing the old version">Having the old version removed</h2>
+<p>Version 2 rarely has exactly the files of version 1. A library was dropped, a shortcut renamed, a registry value is no longer used. Without help, those leftovers stay until the product is uninstalled, and when version 2 goes to another folder, they stay for good.</p>
+<p>On the <b>Uninstall</b> tab of <a href="@/learn/settings.html#uninstall">Settings</a> there is a box for that: <b>Remove the earlier version when this one is installed</b>. It is off unless you tick it. With it ticked, this is what the installer does, and when.</p>
+<ol>
+<li><b>It installs the new version first, all of it.</b> Your script runs to its end, the uninstaller is written, the entry is updated. Until then the old version is not touched.</li>
+<li><b>Then it finds the old version</b> through the entry with your Product ID, and reads the install log that version left.</li>
+<li><b>It undoes what that log recorded and the new version does not use</b>, in the way <a href="@/learn/uninstall.html#recorded">uninstall</a> would. The user sees "Removing the earlier version..." for a moment. Nothing is asked.</li>
+</ol>
+<p>What "does not use" means is worth a closer look, because it is what makes this safe:</p>
+<div class="table"><table>
+<thead><tr><th>Something version 1 recorded</th><th>What becomes of it</th></tr></thead>
+<tbody>
+<tr><td>A file, shortcut, registry value or INI value that version 2 did not write</td><td>Undone, as uninstall would: the file is deleted, the value is deleted or given back what it held before version 1.</td></tr>
+<tr><td>A file that version 2 installed too</td><td>Left alone. It is version 2's file now.</td></tr>
+<tr><td>A file version 2 was told to install but left as it was, because of its <a href="@/learn/replacing-files.html">Replace</a> rule</td><td>Left alone, and still removed when version 2 is uninstalled one day.</td></tr>
+<tr><td>A registry or INI value that version 2 gave new data</td><td>Left alone. Uninstalling version 2 later takes it back to what it was before version 1 came.</td></tr>
+<tr><td>A file with <b>When uninstalling</b> set to Keep, or to Keep If Changed and changed since</td><td>Kept, exactly as uninstall keeps it.</td></tr>
+<tr><td>A directory</td><td>Removed when it is empty. A directory with version 2's files in it, or the user's, stays.</td></tr>
+<tr><td>The old uninstaller and the old install log, in another folder</td><td>Removed.</td></tr>
+</tbody></table></div>
+<p>Afterwards there is one version on the computer, one uninstaller, one install log, and one entry. Uninstalling version 2 removes everything.</p>
+<div class="callout"><strong>Only what the old installer recorded is removed.</strong><p>The installer does not sweep the old folder. A file your program wrote there, or one the user saved, was never in the log and stays where it is, and so does the folder that holds it. The rules are those of <a href="@/learn/uninstall.html">Uninstall</a>, because it is the same record read backwards.</p></div>
+
+<h2 id="safe" data-nav="If it goes wrong">If the installation does not finish</h2>
+<p>Because the old version is removed last, an installation that is <a href="@/learn/cancelling.html">cancelled or fails</a> never costs the user the version they had. The installer rolls back what it changed, files it had already replaced included, and version 1 is there as before: complete, listed, and with its own uninstaller.</p>
+<p>Two more things that can get in the way, and what happens then:</p>
+<ul>
+<li><b>The old version needs administrator rights to be removed</b>, because it was installed for all users, and the new installer runs without them. The old version is left in place, the new one is installed, and one message says so. Nothing is half removed.</li>
+<li><b>A file of the old version is in use.</b> It is deleted when Windows next starts, and the installer offers a <a href="@/learn/restarts.html">restart</a>.</li>
+</ul>
+<p>Simulate does not remove anything real. It notes that the installer would now remove the earlier version, and where that version is.</p>
+
+<h2 id="without" data-nav="Without the option">Without the option</h2>
+<p>With the box unticked, the installer leaves the old version alone:</p>
+<ul>
+<li><b>Same folder:</b> the new files are written over the old ones, and the install log is continued. Files only version 1 had stay until the product is uninstalled; then one uninstall removes both versions.</li>
+<li><b>Another folder:</b> the entry points to version 2 from then on, and what version 1 left in its folder stays there with nothing to remove it. If you do not tick the box, install to the folder of the old version, as in the example above.</li>
+</ul>
+
+<h2 id="clash" data-nav="Two products, one ID">Two products with one ID</h2>
+<p>A Product ID is only as unique as the care taken with it. Copy a script to start a different product, keep the ID, and you have two installers that Windows and the installer take for one program. Each replaces the other's entry. With the option on this page ticked, installing the one <em>removes the other</em>. The installer cannot know better: a renamed product and a different product look exactly alike to it.</p>
+<p>Three things stand against that:</p>
+<ul>
+<li><b>Studio asks.</b> When you save a script that has an ID under another file name with <b>Save As</b>, Studio asks whether the new file is still the same product. <b>Yes</b> keeps the ID, for a new version in a new file. <b>No</b> gives the new file an ID of its own. <b>New ID</b> in Settings does the same at any other time.</li>
+<li><b>Removing is off unless you turn it on.</b></li>
+<li><b>Your script can check.</b> <code>INSTALLED_NAME</code> says what the installer found. If it is not a name your product ever had, ask before going on:</li>
+</ul>
+~~~script
+If INSTALLED Equals "Yes" then
+   If INSTALLED_NAME Does Not Contain "My App" then
+      Display Message "Another program is installed"
+      If ANSWER Equals "No" then
+         Exit Installation with code 2
+      End
+   End
+End
+~~~
+<p>The message here has the buttons Yes/No, an answer variable <code>ANSWER</code>, and a text such as "%INSTALLED_NAME% is installed in %INSTALLED_DIR%, and this installer would replace it. Go on?". Put the lines above the first line that changes anything, and a No ends the installer with the computer untouched.</p>
+<div class="callout trap"><strong>A version from before the Product ID is not found.</strong><p>An installer built before version 0.11, or from a script that had no ID yet, is listed under its name. The new version does not see it: <code>INSTALLED</code> is <code>No</code>, a second entry appears beside the old one, and nothing is removed. Tell your users to uninstall that version first, or look for it yourself with [[Get Registry Key Value]].</p></div>
