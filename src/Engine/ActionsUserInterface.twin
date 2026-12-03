@@ -4,6 +4,11 @@ Module ActionsUserInterface
 
     Private Const CancelledExitCode As Long = 1
 
+    ' The ways Select Language can end, as its result variable receives them.
+    Private Const LanguageSelected As String = "Selected"
+    Private Const LanguageCancelled As String = "Cancelled"
+    Private Const NoLanguageToSelect As String = "Nothing To Select"
+
     ' Stores the button the user chose in the answer variable. Returns True
     ' for Yes or OK, which decides whether the message's block runs.
     Public Function DoDisplayMessage(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As Boolean
@@ -41,7 +46,7 @@ Module ActionsUserInterface
     Public Sub DoPromptForFilename(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Dim path As String
         Dim filter As String = runner.Arg(item, "Filter")
-        If Len(filter) = 0 Then filter = "All files|*.*"
+        If Len(filter) = 0 Then filter = SetupText("Dialogs", "All Files") & "|*.*"
         Dim saving As Boolean = StrComp(ItemValue(item, "Kind"), "File To Save", vbTextCompare) = 0
         Do
             path = runner.Arg(item, "Default")
@@ -51,6 +56,106 @@ Module ActionsUserInterface
             End If
         Loop Until runner.CancelConfirmed(runner.Arg(item, "Title"), CancelledExitCode)
     End Sub
+
+    ' ------------------------------------------------------------ Select Language
+
+    ' Lets the user choose among the languages the installer carries, each
+    ' shown by its own name, and sets LANGUAGE to the one chosen. The
+    ' runner switches to it once this line is done, as after any line that
+    ' sets the variable.
+    '
+    ' The window is a Custom Dialog put together here, so every host shows
+    ' it as it shows any dialog: a host without a user takes the language
+    ' in use. Inside a wizard it is a page, with Back and Cancel as on any
+    ' page. Outside one, Cancel is an outcome for the result variable; a
+    ' line that has no such variable treats it as the three prompts do,
+    ' and asks whether to cancel the installation.
+    Public Sub DoSelectLanguage(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+        Dim resultVariable As String = runner.VariableName(item, "Variable")
+        If IncludedLanguages().Count < 2 Then
+            If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, NoLanguageToSelect
+            Exit Sub
+        End If
+
+        Dim dialog As ScriptItem
+        Dim closedBy As String
+        Do
+            Set dialog = LanguageDialog(runner, item)
+            closedBy = runner.ShowCustomDialog(dialog)
+            ' A page of a wizard: the runner has seen to Back and Cancel.
+            If runner.InWizard And Len(closedBy) > 0 Then Exit Sub
+            If Len(closedBy) = 0 Then Exit Do
+            If Len(resultVariable) > 0 Then
+                runner.Variables.SetValue resultVariable, LanguageCancelled
+                Exit Sub
+            End If
+        Loop Until runner.CancelConfirmed(runner.Variables.Expand(ItemValue(dialog, "Title")), CancelledExitCode)
+        If Len(closedBy) > 0 Then Exit Sub
+
+        ' The list has stored the name the chosen language calls itself.
+        Dim chosen As String = runner.Variables.GetValue(LanguageNameVariable)
+        Dim pack As LanguagePack
+        For Each pack In IncludedLanguages()
+            If StrComp(pack.Name, chosen, vbTextCompare) = 0 Then
+                runner.Variables.SetValue LanguageVariable, pack.FileName
+                Exit For
+            End If
+        Next
+        If Len(resultVariable) > 0 Then runner.Variables.SetValue resultVariable, LanguageSelected
+    End Sub
+
+    ' The dialog of Select Language: a text, the list of languages, and
+    ' its buttons. The list is a Drop-down List on LANGUAGE_NAME, so it
+    ' opens on the language in use. A title or text the line leaves empty
+    ' is the one of the language in use.
+    Private Function LanguageDialog(ByVal runner As ScriptRunner, ByVal item As ScriptItem) As ScriptItem
+        Dim dialog As New ScriptItem
+        dialog.Action = "Custom Dialog"
+        dialog.SetField "Name", item.Action
+        dialog.SetField "Title", IIf(Len(ItemValue(item, "Title")) > 0, ItemValue(item, "Title"), SetupText("Select Language", "Title"))
+        dialog.SetField "Width", "420"
+        dialog.SetField "Height", "176"
+
+        Dim label As ScriptItem = DialogPart("Label", 20, 20, 380, 36)
+        label.SetLines "Text", IIf(Len(item.GetLines("Text")) > 0, item.GetLines("Text"), SetupText("Select Language", "Text"))
+        dialog.Controls.Add label
+
+        Dim list As ScriptItem = DialogPart("Drop-down List", 20, 64, 380, 24)
+        list.SetField "Variable", LanguageNameVariable
+        list.SetField "Initial Focus", "Yes"
+        Dim pack As LanguagePack
+        For Each pack In IncludedLanguages()
+            list.AddField "Options", pack.Name
+        Next
+        dialog.Controls.Add list
+
+        ' In a wizard the buttons are a page's: Back, Next and Cancel.
+        Dim accept As ScriptItem = DialogPart("Push Button", 216, 128, 88, 28)
+        accept.SetField "Text", SetupText("Buttons", IIf(runner.InWizard, "Next", "OK"))
+        accept.SetField "Default Button", "Yes"
+        If runner.InWizard Then
+            Dim back As ScriptItem = DialogPart("Push Button", 120, 128, 88, 28)
+            back.SetField "Text", SetupText("Buttons", "Back")
+            back.SetField "Wizard Role", "Back"
+            dialog.Controls.Add back
+        End If
+        dialog.Controls.Add accept
+        Dim cancel As ScriptItem = DialogPart("Push Button", 312, 128, 88, 28)
+        cancel.SetField "Text", SetupText("Buttons", "Cancel")
+        cancel.SetField "Wizard Role", "Cancel"
+        dialog.Controls.Add cancel
+        Return dialog
+    End Function
+
+    Private Function DialogPart(ByVal typeName As String, ByVal left As Long, ByVal top As Long, ByVal width As Long, ByVal height As Long) As ScriptItem
+        Dim part As New ScriptItem
+        part.Action = typeName
+        part.SetField "Left", CStr(left)
+        part.SetField "Top", CStr(top)
+        part.SetField "Width", CStr(width)
+        part.SetField "Height", CStr(height)
+        Return part
+    End Function
 
     Public Sub DoDisplayProgressMessage(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         runner.Host.ShowProgress runner.Arg(item, "Text")

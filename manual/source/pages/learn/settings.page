@@ -1,9 +1,9 @@
 title: Settings
 lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.
-keywords: settings product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade
+keywords: settings languages language default match windows product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade
 see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
 ---
-<p>The window has three tabs: <b>Installer</b>, <b>Uninstall</b> and <b>Compiler variables</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
+<p>The window has four tabs: <b>Installer</b>, <b>Uninstall</b>, <b>Compiler variables</b> and <b>Languages</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
 
 <h2 id="details" data-nav="Installer">The Installer tab</h2>
 <div class="table"><table>
@@ -63,6 +63,17 @@ see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler
 
 <h2 id="compiler-variables" data-nav="Compiler variables">The Compiler variables tab</h2>
 <p>Names and values that exist when the installer is built. A script that does not use them leaves the list empty. See <a href="@/learn/compiler-variables.html">Compiler variables</a>.</p>
+
+<h2 id="languages" data-nav="Languages">The Languages tab</h2>
+<p>The languages the installer carries besides its built-in English. A script that needs only English leaves the tab alone. <a href="@/learn/languages.html">Languages</a> explains what a language does and how its file is written.</p>
+<div class="table"><table>
+<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>The list</b></td><td>Every language that has a file in the <code>lang-packs</code> folder beside Studio or in the one beside the script, with what it calls itself in brackets. A tick means the installer carries it. Double-click a language, press the space bar, or use the button beside the list to tick it or take the tick away.</td></tr>
+<tr><td><b>Default language</b></td><td>The language an installation starts in. English when English is ticked, until you choose another.</td></tr>
+<tr><td><b>Match the language of Windows</b></td><td>Off unless you tick it. Ticked, the installer starts in the language Windows is shown in, when that is one of the ticked languages, and in the default language otherwise.</td></tr>
+</tbody></table></div>
+<p>A language that the script names and that has no file any more is listed with the words "no file". Compile will not build the installer until you put the file back or take the tick away.</p>
 
 <h2 id="version" data-nav="Version">Writing a version</h2>
 <p>A version is one to four numbers from 0 to 65535, with full stops between them: <code>2</code>, <code>2.1</code>, <code>2.1.0.37</code>.</p>

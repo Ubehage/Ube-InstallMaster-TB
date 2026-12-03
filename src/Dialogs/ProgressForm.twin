@@ -26,6 +26,7 @@ Class ProgressForm
 
     Private Sub Appear()
         If Not Me.Visible Then
+            Me.Caption = SetupText("Titles", "Setup")
             ShowProgramIcon Me.hWnd
             Me.Show
         End If

@@ -1,0 +1,68 @@
+Document Type: UIL
+language
+  Name=Español
+  English Name=Spanish
+  Windows Language=es
+  Translated By=Ube InstallMaster
+end
+texts: Titles
+  Setup=Instalación
+  Uninstall=Desinstalación
+end
+texts: Buttons
+  OK=Aceptar
+  Cancel=Cancelar
+  Back=< Atrás
+  Next=Siguiente >
+end
+texts: Dialogs
+  Must Be Filled In=Este campo es obligatorio.
+  All Files=Todos los archivos
+end
+texts: Select Language
+  Title=Idioma
+  Text=Seleccione el idioma de la instalación:
+end
+texts: Cancelling
+  Cancel Question=¿Desea cancelar la instalación?
+  Undoing=Deshaciendo los cambios realizados hasta ahora...
+  Rolled Back=La instalación se ha cancelado. Se han deshecho todos los cambios realizados.
+end
+texts: Errors
+  Could Not Continue=La instalación no ha podido continuar.
+  Script Line=Línea %LINE% del script: %TEXT%
+  Changes Undone=Se han deshecho los cambios realizados hasta ese momento.
+  Cannot Start=No se puede iniciar la instalación: %REASON%
+  No Script=Este programa de instalación no contiene ningún script de instalación.
+  No Script=
+  No Script=Cree un instalador con Ube InstallMaster Studio.
+end
+texts: Administrator Rights
+  Not Given=Se necesitan derechos de administrador y no se han concedido. No se ha modificado nada.
+  Not Given For All Users=La instalación necesita derechos de administrador para instalar para todos los usuarios y no se han concedido. No se ha modificado nada.
+end
+texts: Restarting
+  Install Needs Restart=Es necesario reiniciar el equipo para completar la instalación.
+  Uninstall Needs Restart=Es necesario reiniciar el equipo para terminar de quitar el programa.
+  Restart Question=¿Desea reiniciar ahora?
+  Restart Later=De lo contrario, podrá reiniciar más tarde por su cuenta.
+end
+texts: Finishing
+  Uninstall Not Set Up=No se ha podido preparar la desinstalación: %REASON%
+  Not Listed=La instalación en sí se ha completado. El programa no aparece en Aplicaciones instaladas y no se puede quitar automáticamente.
+  Installation Complete=La instalación en sí se ha completado.
+end
+texts: Upgrading
+  Removing Earlier Version=Quitando la versión anterior...
+  Left In Place=La versión anterior de %FOLDER% no se ha quitado, porque para ello se necesitan derechos de administrador.
+  Not Removed Completely=La versión anterior de %FOLDER% no se ha podido quitar por completo: %REASON%
+  Kept Files=Estos archivos de la versión anterior se modificaron después de instalarse. Se han conservado, tal como establecía su instalador:
+end
+texts: Uninstalling
+  Remove Question=¿Desea quitar %TITLE% de este equipo?
+  Removed=%TITLE% se ha quitado.
+  Kept Files=Estos archivos se modificaron después de instalarse. Se han conservado, tal como establecía el instalador:
+  This Program=este programa
+  Log Missing=El registro de instalación '%FILE%' no existe. Es posible que el programa ya se haya quitado.
+  Not A Log='%FILE%' no es un registro de instalación.
+end

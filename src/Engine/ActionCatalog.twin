@@ -680,6 +680,12 @@ Module ActionCatalog
         action.AddField "File", "Text file", fkPath, , , True
         action.AddField "Button Text", "Caption of the button", fkText, "Close"
 
+        Set action = Define("Select Language", Category, "Select Language", "Lets the user choose among the languages the installer carries (Settings, Languages) and sets the variable LANGUAGE. The result is Selected, Cancelled, or Nothing To Select when the installer carries fewer than two. Without a variable for the result, Cancel asks whether to cancel the installation.")
+        action.ResultNote = "result into {Variable}"
+        action.AddField "Title", "Window title (empty: the language's own)", fkText
+        action.AddField "Text", "Text above the list (empty: the language's own)", fkMultiLine
+        action.AddField "Variable", "Variable for the result", fkVariable
+
         Set action = Define("Display Progress Message", Category, "Display Progress Message ""{Text}""", "Shows a line of status text. Empty text hides the progress window.")
         action.AddField "Text", "Text", fkText
     End Sub

@@ -1,14 +1,15 @@
 [FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000206")]
 [PredeclaredId]
 Class SettingsForm
-    ' What a script holds besides its lines (see ScriptSettings), on three
+    ' What a script holds besides its lines (see ScriptSettings), on four
     ' tabs: the installer (the details Windows shows for its file, the
     ' administrator rights, whom it installs for), uninstall (the support
     ' switch, how the program is listed, the Product ID, whether the
-    ' earlier version is removed), and the compiler
-    ' variables. An author who needs none of them never has to open this.
+    ' earlier version is removed), the compiler variables, and the
+    ' languages the installer carries. An author who needs none of them
+    ' never has to open this.
     '
-    ' The tabs are three buttons. Every control of the window belongs to
+    ' The tabs are four buttons. Every control of the window belongs to
     ' one tab and is shown with it; ShowTab says which. A control added to
     ' the form must be added there.
 
@@ -16,7 +17,14 @@ Class SettingsForm
         stInstaller
         stUninstall
         stVariables
+        stLanguages
     End Enum
+    Private Const TabCount As Long = 4
+
+    Private mLanguages As Collection    ' the languages listed, in the order of the list
+    Private mOwnNames As Collection     ' what each calls itself, by its name in capitals; "" when its file gives none
+    Private mIncluded As Collection     ' True for each language that is ticked, by its name in capitals
+    Private mMissing As Collection      ' True for each language the script names that has no file
 
     Private mNames As Collection        ' the compiler variables, in order
     Private mValues As Collection       ' their values, by upper-case name
@@ -67,6 +75,8 @@ Class SettingsForm
         Next
         ShowVariables -1
 
+        ReadLanguages settings
+
         TabLine.BackColor = vbButtonShadow
         Me.KeyPreview = True
         ShowTab stInstaller
@@ -91,6 +101,10 @@ Class SettingsForm
         ShowTab stVariables
     End Sub
 
+    Private Sub LanguagesTab_Click()
+        ShowTab stLanguages
+    End Sub
+
     ' Ctrl+Page Down and Ctrl+Page Up go to the next and the previous tab,
     ' as in other windows with tabs, and so does Ctrl+Tab.
     Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
@@ -103,7 +117,7 @@ Class SettingsForm
             Case Else: Exit Sub
         End Select
         KeyCode = 0
-        Dim nextTab As Long = (mTab + IIf(forward, 1, 2)) Mod 3
+        Dim nextTab As Long = (mTab + IIf(forward, 1, TabCount - 1)) Mod TabCount
         ShowTab nextTab
     End Sub
 
@@ -114,6 +128,7 @@ Class SettingsForm
         InstallerTab.FontBold = (which = stInstaller)
         UninstallTab.FontBold = (which = stUninstall)
         VariablesTab.FontBold = (which = stVariables)
+        LanguagesTab.FontBold = (which = stLanguages)
 
         Dim shown As Boolean = (which = stInstaller)
         DetailsNote.Visible = shown
@@ -166,6 +181,15 @@ Class SettingsForm
         ValueLabel.Visible = shown
         ValueText.Visible = shown
         SetButton.Visible = shown
+
+        shown = (which = stLanguages)
+        LanguagesNote.Visible = shown
+        LanguageList.Visible = shown
+        LanguageToggle.Visible = shown
+        DefaultLanguageLabel.Visible = shown
+        DefaultLanguageChoice.Visible = shown
+        MatchWindowsCheck.Visible = shown
+        LanguagesFolderNote.Visible = shown
     End Sub
 
     ' ------------------------------------------------------------ installer
@@ -281,6 +305,144 @@ Class SettingsForm
         Return 0
     End Function
 
+    ' ------------------------------------------------------------ languages
+
+    ' Lists the languages that have a pack, in the lang-packs folder
+    ' beside Studio or in the one beside the script, with a tick before
+    ' each one the script has chosen. A language the script names that has
+    ' no file is listed too, so that it is seen and can be left out.
+    Private Sub ReadLanguages(ByVal settings As ScriptItem)
+        Set mLanguages = New Collection
+        Set mOwnNames = New Collection
+        Set mIncluded = New Collection
+        Set mMissing = New Collection
+        Dim name As Variant
+        For Each name In AvailableLanguages(mScriptFolder)
+            mLanguages.Add CStr(name)
+            mOwnNames.Add OwnNameOf(CStr(name)), UCase$(CStr(name))
+        Next
+        For Each name In LanguagesOf(settings)
+            If Not Listed(mOwnNames, CStr(name)) Then
+                mLanguages.Add CStr(name)
+                mOwnNames.Add "", UCase$(CStr(name))
+                mMissing.Add True, UCase$(CStr(name))
+            End If
+            mIncluded.Add True, UCase$(CStr(name))
+        Next
+
+        LanguagesFolderNote.Caption = "A language is a file in the lang-packs folder beside Studio, such as German.uil: plain text that you can change. " & _
+            "A lang-packs folder beside the script may hold files of the same names. Their lines win, and that is where the texts of your own product go, in a section named variables." & vbCrLf & vbCrLf & _
+            "The script changes the language through the variable LANGUAGE, or lets the user choose with the action Select Language."
+        MatchWindowsCheck.Value = IIf(MatchesWindowsLanguage(settings), vbChecked, vbUnchecked)
+        ShowLanguages 0
+        ShowDefaultLanguages DefaultLanguageOf(settings)
+    End Sub
+
+    ' What a language calls itself, as its pack says; "" when the pack
+    ' cannot be read, which Compile reports.
+    Private Function OwnNameOf(ByVal name As String) As String
+        On Error GoTo Unreadable
+        Dim pack As LanguagePack = LoadLanguage(name, mScriptFolder)
+        If pack Is Nothing Then Return ""
+        Return pack.Name
+    Unreadable:
+        Return ""
+    End Function
+
+    Private Function Listed(ByVal list As Collection, ByVal name As String) As Boolean
+        On Error GoTo Missing
+        Dim found As Variant = list(UCase$(name))
+        Return True
+    Missing:
+        Return False
+    End Function
+
+    ' Fills the list: a tick, the language's name, and what it calls itself.
+    Private Sub ShowLanguages(ByVal selected As Long)
+        LanguageList.Clear
+        Dim name As Variant
+        Dim row As String
+        For Each name In mLanguages
+            row = IIf(Listed(mIncluded, CStr(name)), ChrW$(&H2713) & "   ", "      ") & CStr(name)
+            If Len(mOwnNames(UCase$(CStr(name)))) > 0 And StrComp(mOwnNames(UCase$(CStr(name))), CStr(name), vbTextCompare) <> 0 Then row = row & "   (" & mOwnNames(UCase$(CStr(name))) & ")"
+            If Listed(mMissing, CStr(name)) Then row = row & "   - no file"
+            LanguageList.AddItem row
+        Next
+        If selected > LanguageList.ListCount - 1 Then selected = LanguageList.ListCount - 1
+        LanguageList.ListIndex = selected
+        ShowLanguageToggle
+    End Sub
+
+    ' The button says what it would do to the language that is selected.
+    Private Sub ShowLanguageToggle()
+        Dim index As Long = LanguageList.ListIndex
+        LanguageToggle.Enabled = index >= 0
+        If index < 0 Then Exit Sub
+        LanguageToggle.Caption = IIf(Listed(mIncluded, CStr(mLanguages(index + 1))), "Leave out", "Include")
+    End Sub
+
+    Private Sub LanguageList_Click()
+        ShowLanguageToggle
+    End Sub
+
+    Private Sub LanguageList_DblClick()
+        ToggleLanguage
+    End Sub
+
+    ' The space bar ticks, as it does a check box.
+    Private Sub LanguageList_KeyPress(KeyAscii As Integer)
+        If KeyAscii <> vbKeySpace Then Exit Sub
+        KeyAscii = 0
+        ToggleLanguage
+    End Sub
+
+    Private Sub LanguageToggle_Click()
+        ToggleLanguage
+    End Sub
+
+    ' Ticks the selected language, or takes its tick away.
+    Private Sub ToggleLanguage()
+        Dim index As Long = LanguageList.ListIndex
+        If index < 0 Then Exit Sub
+        Dim key As String = UCase$(CStr(mLanguages(index + 1)))
+        If Listed(mIncluded, key) Then mIncluded.Remove key Else mIncluded.Add True, key
+        ShowLanguages index
+        ShowDefaultLanguages DefaultLanguageChoice.Text
+    End Sub
+
+    ' The languages that are ticked, in the order of the list.
+    Private Function IncludedNames() As Collection
+        Dim names As New Collection
+        Dim name As Variant
+        For Each name In mLanguages
+            If Listed(mIncluded, CStr(name)) Then names.Add CStr(name)
+        Next
+        Return names
+    End Function
+
+    ' Offers the ticked languages as the one an installation starts in.
+    ' 'wanted' stays chosen when it is among them. Otherwise it is English
+    ' when English is ticked (owner: "English is always the first
+    ' default"), and else the first.
+    Private Sub ShowDefaultLanguages(ByVal wanted As String)
+        Dim names As Collection = IncludedNames()
+        DefaultLanguageChoice.Clear
+        Dim name As Variant
+        Dim chosen As Long = -1
+        Dim english As Long = -1
+        For Each name In names
+            DefaultLanguageChoice.AddItem CStr(name)
+            If StrComp(CStr(name), wanted, vbTextCompare) = 0 Then chosen = DefaultLanguageChoice.ListCount - 1
+            If StrComp(CStr(name), BuiltInLanguage, vbTextCompare) = 0 Then english = DefaultLanguageChoice.ListCount - 1
+        Next
+        If chosen < 0 Then chosen = english
+        If chosen < 0 And names.Count > 0 Then chosen = 0
+        DefaultLanguageChoice.ListIndex = chosen
+        DefaultLanguageLabel.Enabled = names.Count > 0
+        DefaultLanguageChoice.Enabled = names.Count > 0
+        MatchWindowsCheck.Enabled = names.Count > 0
+    End Sub
+
     ' ------------------------------------------------------------ closing
 
     Private Sub OkButton_Click()
@@ -355,6 +517,18 @@ Class SettingsForm
         StoreDetail settings, UninstallFolderField, IIf(StrComp(Trim$(UninstallFolderText.Text), DefaultUninstallFolder, vbTextCompare) = 0, "", UninstallFolderText.Text)
         StoreDetail settings, ProductIdField, ProductIdText.Text
         StoreDetail settings, RemoveEarlierVersionField, IIf(RemoveEarlierCheck.Value = vbChecked, "Yes", "")
+
+        ' The languages, with commas between them. The default language
+        ' is always stored with them: the order of the list is the
+        ' alphabet's, and the first of it is not the author's choice.
+        Dim languages As String
+        Dim language As Variant
+        For Each language In IncludedNames()
+            languages = languages & IIf(Len(languages) > 0, ",", "") & CStr(language)
+        Next
+        StoreDetail settings, LanguagesField, languages
+        StoreDetail settings, DefaultLanguageField, IIf(Len(languages) > 0, DefaultLanguageChoice.Text, "")
+        StoreDetail settings, MatchWindowsLanguageField, IIf(Len(languages) > 0 And MatchWindowsCheck.Value = vbChecked, "Yes", "")
 
         Dim variables As New ScriptVariables
         Dim name As Variant

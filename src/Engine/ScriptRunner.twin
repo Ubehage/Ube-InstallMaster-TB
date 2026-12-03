@@ -37,6 +37,13 @@ Class ScriptRunner
     Public IsRestarted As Boolean
     Public EarlierAnswers As GivenAnswers
 
+    ' The language packs this run can use, each by its name in capitals:
+    ' those the installer carries, or those the script has chosen when it
+    ' runs without being compiled (see LanguagePacks). The variable
+    ' LANGUAGE says which is in use.
+    Public Languages As Collection
+
+    Private mLanguage As String         ' what LANGUAGE said after the last line
     Private mAsking As RememberingHost  ' stands before the host while the script runs
     Private mForAllUsers As Boolean     ' what ALL_USERS said after the last line
     Private mHandedOver As Boolean      ' True when the script was left to a new instance of the installer
@@ -70,6 +77,7 @@ Class ScriptRunner
         Set Variables = New ScriptVariables
         Set Log = New InstallLog
         Set EarlierAnswers = New GivenAnswers
+        Set Languages = New Collection
         ProgressBar = True
     End Sub
 
@@ -108,6 +116,8 @@ Class ScriptRunner
         For Each name In compilerVariables.Names
             If Not Variables.Exists(CStr(name)) Then Variables.SetValue CStr(name), compilerVariables.GetValue(CStr(name))
         Next
+        ' The language everything is said in from here on: LANGUAGE.
+        StartLanguage script.Settings
         ' For all users or for the current user: from Settings, unless the
         ' command line or an earlier instance has said.
         StartInstallScope Variables, script.Settings
@@ -166,7 +176,7 @@ Class ScriptRunner
             ' there was something to undo.
             If UndoChanges() Then
                 Host.ShowProgress ""
-                Host.ShowMessage "", "The installation was cancelled. Everything it had changed has been undone.", "Information", "OK"
+                Host.ShowMessage "", SetupText("Cancelling", "Rolled Back"), "Information", "OK"
             End If
         ElseIf Log.IsOpen Then
             FinishInstallation Me, script.Settings
@@ -190,10 +200,36 @@ Class ScriptRunner
             If hadChanges Then Host.Note SourceLine, "The installer would now undo the changes it has made."
             Return False
         End If
-        If hadChanges Then Host.ShowProgress "Undoing the changes made so far..."
+        If hadChanges Then Host.ShowProgress SetupText("Cancelling", "Undoing")
         RollBackInstallation recordPath
         Return hadChanges
     End Function
+
+    ' ------------------------------------------------------------ the language
+
+    ' Gives LANGUAGE its value before the first line of a script, unless
+    ' it has one already: from the command line, as any variable can have,
+    ' or handed over by an earlier instance of the installer.
+    '
+    ' An installer without languages has none of this: it speaks the
+    ' built-in English, and LANGUAGE is no variable of the engine's. A
+    ' script from before there were languages may have one of that name.
+    Private Sub StartLanguage(ByVal settings As ScriptItem)
+        UseLanguages Languages
+        If Languages.Count = 0 Then Exit Sub
+        If Not Variables.Exists(LanguageVariable) Then Variables.SetValue LanguageVariable, StartingLanguage(Variables, settings, Languages)
+        FollowLanguage Variables
+        mLanguage = Variables.GetValue(LanguageVariable)
+    End Sub
+
+    ' Called after every line. When the line gave LANGUAGE another value,
+    ' everything that is said from here on is said in that language.
+    Private Sub KeepLanguage()
+        If Languages.Count = 0 Then Exit Sub
+        If Variables.GetValue(LanguageVariable) = mLanguage Then Exit Sub
+        FollowLanguage Variables
+        mLanguage = Variables.GetValue(LanguageVariable)
+    End Sub
 
     ' ------------------------------------------------------------ all users, and the rights for it
 
@@ -235,7 +271,7 @@ Class ScriptRunner
         mHandedOver = True
         If code = ElevationDeclined Then
             mAsking.ScriptLine = 0
-            Host.ShowMessage "", "The installation needs administrator rights to install for all users, and they were not given. Nothing has been changed.", "Warning", "OK"
+            Host.ShowMessage "", SetupText("Administrator Rights", "Not Given For All Users"), "Warning", "OK"
             code = 1
         End If
         EndScript code, False
@@ -295,19 +331,31 @@ Class ScriptRunner
         Host.EndWizard
     End Sub
 
-    ' Shows a dialog the author designed. The button that closes it stores
+    ' True while the script is inside a wizard, where a dialog is a page.
+    Public Property Get InWizard() As Boolean
+        Return mWizardLine > 0
+    End Property
+
+    ' True when a page shown now has a page before it to go back to.
+    Private Property Get HasEarlierPage() As Boolean
+        If mWizardLine = 0 Then Return False
+        Return mPages.Count > 0
+    End Property
+
+    ' Shows a dialog: one the author designed, or one an action puts
+    ' together (Select Language). The button that closes it stores
     ' its value in its own variable. Inside a wizard the dialog is a page: Back returns to
     ' the page shown before it, whatever lines lie between the two, and
-    ' Cancel ends the installation once the user confirms.
-    Private Sub ShowCustomDialog(ByVal item As ScriptItem)
-        Dim isPage As Boolean = mWizardLine > 0
-        Dim canGoBack As Boolean
-        If isPage Then canGoBack = mPages.Count > 0
+    ' Cancel ends the installation once the user confirms. Returns how
+    ' the dialog was closed: "Back", "Cancel", or "" for any other button.
+    Public Function ShowCustomDialog(ByVal item As ScriptItem) As String
+        Dim isPage As Boolean = InWizard
+        Dim canGoBack As Boolean = HasEarlierPage
 
         Dim pictureFile As String
         If Not Payload Is Nothing Then pictureFile = Payload.PictureOf(item)
         Dim result As String = Host.ShowDialog(item, Variables, canGoBack, isPage, pictureFile)
-        If Not isPage Then Exit Sub
+        If Not isPage Then Return result
 
         Select Case result
             Case "Back"
@@ -318,12 +366,13 @@ Class ScriptRunner
                     mJumpLine = LineNumber
                 End If
             Case "Cancel"
-                If CancelConfirmed(Arg(item, "Title"), mWizardExitCode) Then Exit Sub
+                If CancelConfirmed(Arg(item, "Title"), mWizardExitCode) Then Return result
                 mJumpLine = LineNumber      ' show the page again
             Case Else
                 mPages.Add LineNumber
         End Select
-    End Sub
+        Return result
+    End Function
 
     Private Sub FindLabels(ByVal script As InstallScript)
         Set mLabels = New Collection
@@ -367,7 +416,7 @@ Class ScriptRunner
     ' question, and True is returned. On No the caller shows its page or
     ' prompt again.
     Public Function CancelConfirmed(ByVal title As String, ByVal code As Long) As Boolean
-        If Host.ShowMessage(title, "Do you want to cancel the installation?", "Question", "Yes/No") <> "Yes" Then Return False
+        If Host.ShowMessage(title, SetupText("Cancelling", "Cancel Question"), "Question", "Yes/No") <> "Yes" Then Return False
         EndScript code, True
         Return True
     End Function
@@ -417,6 +466,7 @@ Class ScriptRunner
         On Error GoTo Failed
         mAsking.ScriptLine = LineNumber
         Dim holds As Boolean = Execute(item)
+        KeepLanguage
         KeepInstallScope
         Return holds
     Failed:
@@ -426,7 +476,7 @@ Class ScriptRunner
         StopScript 1
         ' The changes are undone before the error is shown, so that the
         ' message can say so, and nothing is left half done behind it.
-        If UndoChanges() Then message = message & " The changes made so far were undone."
+        If UndoChanges() Then message = message & " " & SetupText("Errors", "Changes Undone")
         Host.ReportError SourceLine, DescribeItem(item), IncludedPlace(mScript, LineNumber) & message
         Return False
     End Function
@@ -501,6 +551,7 @@ Class ScriptRunner
             Case "display message"
                 Return DoDisplayMessage(Me, item)
             Case "custom dialog": ShowCustomDialog item
+            Case "select language": DoSelectLanguage Me, item
             Case "wizard loop": EnterWizard item
             Case "set progress bar": ProgressBar = (StrComp(ItemValue(item, "State"), "On", vbTextCompare) = 0)
             Case "prompt for text": DoPromptForText Me, item

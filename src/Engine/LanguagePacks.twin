@@ -1,0 +1,266 @@
+Module LanguagePacks
+    ' Where language packs are found, how the chosen ones travel inside an
+    ' installer, and which language an installation starts in.
+    '
+    ' A pack is a file <Language>.uil (see LanguagePack). The programs look
+    ' in two folders named lang-packs:
+    '
+    '   beside the program that is running    the packs that came with it
+    '   beside the script                     the author's own, for one product
+    '
+    ' A language may have a file in either or in both. With both, the file
+    ' beside the script is laid over the program's: its lines win, and the
+    ' rest stays. That is where the texts of one product go.
+    '
+    ' Compile puts the chosen languages, merged like that, into the
+    ' installer as one text: for each language a line "pack: <name>" and
+    ' then its pack. Setup reads them back from itself and never looks for
+    ' a file.
+
+    Public Const PacksFolderName As String = "lang-packs"
+    Public Const PackExtension As String = ".uil"
+
+    ' The variable that holds the name of the language in use, and the one
+    ' that holds what the language calls itself.
+    Public Const LanguageVariable As String = "LANGUAGE"
+    Public Const LanguageNameVariable As String = "LANGUAGE_NAME"
+
+    ' The variable that holds the display language of Windows, such as
+    ' da-DK. It is what Match Windows Language compares with.
+    Public Const WindowsLanguageVariable As String = "WINDOWS_LANGUAGE"
+
+    ' The language that is built into the programs.
+    Public Const BuiltInLanguage As String = "English"
+
+    Private Const PackedHeader As String = "pack:"
+
+    Private Declare PtrSafe Function GetUserDefaultUILanguage Lib "kernel32" () As Integer
+    Private Declare PtrSafe Function LCIDToLocaleName Lib "kernel32" (ByVal locale As Long, ByVal name As LongPtr, ByVal nameChars As Long, ByVal flags As Long) As Long
+
+    ' ------------------------------------------------------------ on disk
+
+    ' The folder of the packs that came with the running program.
+    Public Function ProgramPacksFolder() As String
+        Return ParentPath(ProgramPath()) & "\" & PacksFolderName
+    End Function
+
+    ' The folder of a script's own packs.
+    Public Function ScriptPacksFolder(ByVal scriptFolder As String) As String
+        If Len(scriptFolder) = 0 Then Return ""
+        Return WithoutTrailingBackslash(scriptFolder) & "\" & PacksFolderName
+    End Function
+
+    ' The languages that have a file, beside the program or beside the
+    ' script, in alphabetical order.
+    Public Function AvailableLanguages(ByVal scriptFolder As String) As Collection
+        Dim names As New Collection
+        AddPackNames names, ProgramPacksFolder()
+        AddPackNames names, ScriptPacksFolder(scriptFolder)
+        Return names
+    End Function
+
+    Private Sub AddPackNames(ByVal names As Collection, ByVal folder As String)
+        If Not DirectoryExists(folder) Then Exit Sub
+        Dim file As String = Dir$(folder & "\*" & PackExtension, vbNormal Or vbReadOnly Or vbHidden)
+        Dim name As String
+        Dim index As Long
+        Do While Len(file) > 0
+            ' Dir$ also gives files whose extension only starts like this one.
+            If StrComp(Right$(file, Len(PackExtension)), PackExtension, vbTextCompare) = 0 Then
+                name = Left$(file, Len(file) - Len(PackExtension))
+                ' Kept in order; a name that is there already is not added.
+                For index = 1 To names.Count
+                    If StrComp(names(index), name, vbTextCompare) >= 0 Then Exit For
+                Next
+                If index > names.Count Then
+                    names.Add name
+                ElseIf StrComp(names(index), name, vbTextCompare) <> 0 Then
+                    names.Add name, , index
+                End If
+            End If
+            file = Dir$()
+        Loop
+    End Sub
+
+    ' True when a name can be the name of a pack's file: it is not empty
+    ' and leads nowhere else.
+    Public Function IsLanguageName(ByVal name As String) As Boolean
+        If Len(Trim$(name)) = 0 Then Return False
+        Return Not name Like "*[\/:*?""<>|]*"
+    End Function
+
+    ' The pack of a language: the program's, with the script's own laid
+    ' over it. Nothing when the language has no file in either folder. A
+    ' file that is not a language pack is an error that names the file.
+    Public Function LoadLanguage(ByVal name As String, ByVal scriptFolder As String) As LanguagePack
+        If Not IsLanguageName(name) Then Return Nothing
+        Dim pack As LanguagePack
+        Dim programFile As String = ProgramPacksFolder() & "\" & name & PackExtension
+        If FileExists(programFile) Then Set pack = PackFromFile(programFile)
+        Dim scriptFile As String = ScriptPacksFolder(scriptFolder) & "\" & name & PackExtension
+        If Len(scriptFolder) > 0 AndAlso FileExists(scriptFile) AndAlso StrComp(scriptFile, programFile, vbTextCompare) <> 0 Then
+            If pack Is Nothing Then
+                Set pack = PackFromFile(scriptFile)
+            Else
+                pack.LayOver PackFromFile(scriptFile)
+            End If
+        End If
+        If Not pack Is Nothing Then FinishPack pack, name
+        Return pack
+    End Function
+
+    Private Function PackFromFile(ByVal path As String) As LanguagePack
+        Dim pack As New LanguagePack
+        On Error GoTo Unusable
+        pack.LoadFile path
+        Return pack
+    Unusable:
+        Err.Raise vbObjectError + 1171, "LanguagePack", "The language pack '" & path & "' cannot be used. " & Err.Description
+    End Function
+
+    ' A pack is known by the name of its file. One that does not say what
+    ' the language calls itself is shown under that name too.
+    Private Sub FinishPack(ByVal pack As LanguagePack, ByVal name As String)
+        pack.FileName = name
+        If Len(pack.Name) = 0 Then pack.Name = name
+    End Sub
+
+    ' The packs of the languages a script has chosen, in the order of its
+    ' Settings, each by its name in capitals. What is wrong is added to
+    ' problems: a language without a file, a file that cannot be read.
+    Public Function LoadLanguages(ByVal settings As ScriptItem, ByVal scriptFolder As String, ByVal problems As Collection) As Collection
+        Dim packs As New Collection
+        Dim name As Variant
+        Dim pack As LanguagePack
+        Dim problem As String
+        For Each name In LanguagesOf(settings)
+            problem = ""
+            Set pack = LoadedLanguage(CStr(name), scriptFolder, problem)
+            If Len(problem) > 0 Then
+                problems.Add "Settings: " & problem
+            ElseIf pack Is Nothing Then
+                problems.Add "Settings: the language '" & name & "' has no file. There is no " & name & PackExtension & " in " & IIf(Len(scriptFolder) > 0, ScriptPacksFolder(scriptFolder) & " or in ", "") & ProgramPacksFolder() & "."
+            Else
+                packs.Add pack, UCase$(CStr(name))
+            End If
+        Next
+        Return packs
+    End Function
+
+    ' LoadLanguage, with what is wrong with a file given as a text.
+    Private Function LoadedLanguage(ByVal name As String, ByVal scriptFolder As String, ByRef problem As String) As LanguagePack
+        On Error GoTo Unusable
+        Return LoadLanguage(name, scriptFolder)
+    Unusable:
+        problem = Err.Description
+        Return Nothing
+    End Function
+
+    ' The packs in the folder beside the running program, all of them.
+    ' The console runner uses these to remove an installation.
+    Public Function LanguagesBesideProgram() As Collection
+        Dim packs As New Collection
+        Dim name As Variant
+        Dim pack As LanguagePack
+        Dim problem As String
+        For Each name In AvailableLanguages("")
+            ' A file that cannot be read is left out.
+            Set pack = LoadedLanguage(CStr(name), "", problem)
+            If Not pack Is Nothing Then packs.Add pack, UCase$(CStr(name))
+        Next
+        Return packs
+    End Function
+
+    ' ------------------------------------------------------------ inside an installer
+
+    ' The packs as the one text an installer carries. "" for none.
+    Public Function PackedLanguages(ByVal packs As Collection) As String
+        Dim text As String
+        Dim pack As LanguagePack
+        If packs Is Nothing Then Return ""
+        For Each pack In packs
+            text = text & PackedHeader & " " & pack.FileName & vbCrLf & pack.Serialize()
+        Next
+        Return text
+    End Function
+
+    ' The packs of such a text, each by its name in capitals. A text that
+    ' cannot be read gives the packs before the part that is damaged.
+    Public Function UnpackLanguages(ByVal text As String) As Collection
+        Dim packs As New Collection
+        Dim parts() As String = Split(vbLf & Replace(text, vbCr, ""), vbLf & PackedHeader)
+        Dim index As Long
+        Dim lineEnd As Long
+        Dim pack As LanguagePack
+        On Error GoTo Damaged
+        For index = 1 To UBound(parts)
+            lineEnd = InStr(parts(index), vbLf)
+            If lineEnd > 0 Then
+                Set pack = New LanguagePack
+                pack.Parse Mid$(parts(index), lineEnd + 1)
+                FinishPack pack, Trim$(Left$(parts(index), lineEnd - 1))
+                packs.Add pack, UCase$(pack.FileName)
+            End If
+        Next
+    Damaged:
+        Return packs
+    End Function
+
+    ' The packs a program file carries: an installer, or the uninstaller
+    ' it left. An empty collection when it carries none.
+    Public Function LanguagesOfProgram(ByVal programPath As String) As Collection
+        Return UnpackLanguages(PackedLanguagesOf(programPath))
+    End Function
+
+    ' ------------------------------------------------------------ the language to start in
+
+    ' The display language of Windows as Windows names it, such as da-DK.
+    Public Function WindowsDisplayLanguage() As String
+        Dim buffer As String = String$(85, vbNullChar)
+        Dim length As Long = LCIDToLocaleName(GetUserDefaultUILanguage() And &HFFFF&, StrPtr(buffer), Len(buffer), 0)
+        If length <= 1 Then Return ""
+        Return Left$(buffer, length - 1)
+    End Function
+
+    ' The language an installation starts in, when nothing has given the
+    ' variable LANGUAGE a value: with the option for it, the first language
+    ' that is the language of Windows; else the default language of
+    ' Settings; else the first language; else the English that is built in.
+    Public Function StartingLanguage(ByVal variables As ScriptVariables, ByVal settings As ScriptItem, ByVal packs As Collection) As String
+        Dim pack As LanguagePack
+        If MatchesWindowsLanguage(settings) Then
+            Set pack = LanguageOfWindows(packs, variables.GetValue(WindowsLanguageVariable))
+            If Not pack Is Nothing Then Return pack.FileName
+        End If
+        If Len(DefaultLanguageOf(settings)) > 0 Then Return DefaultLanguageOf(settings)
+        For Each pack In packs
+            Return pack.FileName
+        Next
+        Return BuiltInLanguage
+    End Function
+
+    ' The pack that is for the language Windows is shown in, or Nothing. A
+    ' pack names its language as Windows does, with a region (da-DK, pt-BR)
+    ' or without (da). One with a region fits that region only, and comes
+    ' before one without, which fits every region of the language.
+    Public Function LanguageOfWindows(ByVal packs As Collection, ByVal windowsLanguage As String) As LanguagePack
+        windowsLanguage = Trim$(windowsLanguage)
+        If Len(windowsLanguage) = 0 Then Return Nothing
+        Dim primary As String = windowsLanguage
+        If InStr(primary, "-") > 0 Then primary = Left$(primary, InStr(primary, "-") - 1)
+        Dim pack As LanguagePack
+        For Each pack In packs
+            If InStr(pack.WindowsLanguage, "-") > 0 And StrComp(pack.WindowsLanguage, windowsLanguage, vbTextCompare) = 0 Then Return pack
+        Next
+        For Each pack In packs
+            If Len(pack.WindowsLanguage) > 0 And StrComp(pack.WindowsLanguage, primary, vbTextCompare) = 0 Then Return pack
+        Next
+        Return Nothing
+    End Function
+
+    ' True for the variables every script has without a line that sets
+    ' them, because the language in use gives them.
+    Public Function IsLanguageVariable(ByVal name As String) As Boolean
+        Return StrComp(name, LanguageVariable, vbTextCompare) = 0 Or StrComp(name, LanguageNameVariable, vbTextCompare) = 0
+    End Function
+End Module

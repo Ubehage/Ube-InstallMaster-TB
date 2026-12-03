@@ -1,7 +1,7 @@
 Module ScriptSettings
     ' What a script file holds besides its lines: the details Windows shows
     ' for the installer's file, whom it installs for, how it is uninstalled,
-    ' and the compiler variables. All are kept in
+    ' its languages, and the compiler variables. All are kept in
     ' the script's Settings item, which the file stores as a block of its
     ' own. A script that sets none of them has no such block.
 
@@ -153,6 +153,44 @@ Module ScriptSettings
     Public Function RemovesEarlierVersion(ByVal settings As ScriptItem) As Boolean
         If Not HasUninstallSupport(settings) Then Return False
         Return StrComp(Trim$(settings.GetField(RemoveEarlierVersionField)), "Yes", vbTextCompare) = 0
+    End Function
+
+    ' The languages the installer carries besides the English that is
+    ' built into it: the names of language packs, as their files are named
+    ' without the extension, with commas between them (see LanguagePacks).
+    ' A script without the field has an installer in English and nothing
+    ' else. The default language is the one an installation starts in;
+    ' without it that is the first of the languages.
+    Public Const LanguagesField As String = "Languages"
+    Public Const DefaultLanguageField As String = "Default Language"
+
+    ' Whether an installation starts in the language of Windows when one of
+    ' the languages is that language. Off unless the field says Yes, and
+    ' stored only then: the author decides what language an installer
+    ' speaks, not the computer it runs on.
+    Public Const MatchWindowsLanguageField As String = "Match Windows Language"
+
+    ' The names of the languages a script has chosen, in order. A name
+    ' written twice counts once.
+    Public Function LanguagesOf(ByVal settings As ScriptItem) As Collection
+        Dim names As New Collection
+        Dim name As Variant
+        For Each name In Split(settings.GetField(LanguagesField), ",")
+            If Len(Trim$(name)) > 0 Then
+                On Error Resume Next    ' the name may be listed already
+                names.Add Trim$(name), UCase$(Trim$(name))
+                On Error GoTo 0
+            End If
+        Next
+        Return names
+    End Function
+
+    Public Function DefaultLanguageOf(ByVal settings As ScriptItem) As String
+        Return Trim$(settings.GetField(DefaultLanguageField))
+    End Function
+
+    Public Function MatchesWindowsLanguage(ByVal settings As ScriptItem) As Boolean
+        Return StrComp(Trim$(settings.GetField(MatchWindowsLanguageField)), "Yes", vbTextCompare) = 0
     End Function
 
     ' One field per compiler variable, holding NAME=value.

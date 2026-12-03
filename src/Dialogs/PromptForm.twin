@@ -9,6 +9,8 @@ Class PromptForm
     ' Returns False when the user cancels.
     Public Function Ask(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
         Me.Caption = title
+        OkButton.Caption = SetupText("Buttons", "OK")
+        CancelButton.Caption = SetupText("Buttons", "Cancel")
         DescriptionText.Caption = description
         ValueText.Text = value
         ValueText.SelStart = 0

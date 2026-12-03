@@ -2,9 +2,12 @@ Class DialogHost
     ' Shows real message boxes and dialogs. The host for an interactive Setup,
     ' and for scripts run from Studio.
 
-    Implements ISetupHost
+    '
+    ' The texts that are Setup's own come from SetupTexts, in the language
+    ' in use. The buttons of a message box are drawn by Windows, in the
+    ' language of Windows.
 
-    Private Const DefaultTitle As String = "Setup"
+    Implements ISetupHost
 
     ' What a test run noted, for Studio to list: the script line of each
     ' note, and its text.
@@ -85,20 +88,25 @@ Class DialogHost
     End Sub
 
     Private Function ISetupHost_ConfirmRestart(ByVal uninstalling As Boolean) As Boolean
-        Dim text As String = "The computer must be restarted to finish the installation."
-        If uninstalling Then text = "The computer must be restarted to finish removing the program."
+        Dim text As String = SetupText("Restarting", IIf(uninstalling, "Uninstall Needs Restart", "Install Needs Restart"))
         ' "No" is the default button: a restart should take a deliberate choice.
-        Return MsgBox(text & vbCrLf & vbCrLf & "Do you want to restart now?" & vbCrLf & vbCrLf & _
-                      "Choose No to restart later yourself.", vbQuestion Or vbYesNo Or vbDefaultButton2, DefaultTitle) = vbYes
+        Return MsgBox(text & vbCrLf & vbCrLf & SetupText("Restarting", "Restart Question") & vbCrLf & vbCrLf & _
+                      SetupText("Restarting", "Restart Later"), vbQuestion Or vbYesNo Or vbDefaultButton2, DefaultTitle()) = vbYes
     End Function
 
+    ' The frame is in the user's language. The reason inside it, and the
+    ' script line, are the author's business and stay as they are.
     Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
-        MsgBox "Setup could not continue." & vbCrLf & vbCrLf & message & vbCrLf & vbCrLf & _
-               "Script line " & lineNumber & ": " & lineText, vbCritical, DefaultTitle
+        MsgBox SetupText("Errors", "Could Not Continue") & vbCrLf & vbCrLf & message & vbCrLf & vbCrLf & _
+               SetupText("Errors", "Script Line", "LINE", CStr(lineNumber), "TEXT", lineText), vbCritical, DefaultTitle()
     End Sub
 
+    Private Function DefaultTitle() As String
+        Return SetupText("Titles", "Setup")
+    End Function
+
     Private Function TitleOrDefault(ByVal title As String) As String
-        If Len(title) = 0 Then Return DefaultTitle
+        If Len(title) = 0 Then Return DefaultTitle()
         Return title
     End Function
 End Class

@@ -2,6 +2,17 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 0.12.0 (unreleased)
+
+- Added languages: an installer can carry more than English. Tick the languages on the new Languages tab of Settings; they are compiled into the installer, and what Setup says itself (the cancel question, the message after a rollback, the restart question, everything the uninstaller says) is said in the language in use.
+- Added four language packs in a `lang-packs` folder beside the programs: English, German, Spanish and Danish. Each is a plain text file that you can change, and you add a language by adding a file. A text that a pack lacks is shown in English.
+- Added the variable `LANGUAGE`, which holds the language in use and switches it when a script sets it, also from the command line (`Setup.exe LANGUAGE=German`). `LANGUAGE_NAME` is what the language calls itself, and `WINDOWS_LANGUAGE` what Windows is shown in.
+- Added the action Select Language, which lets the user pick among the installer's languages.
+- Added "Match the language of Windows" in Settings, off unless ticked: the installer starts in the language Windows is shown in, when it carries that language.
+- Added texts of your own to language packs: a `variables` section in a pack beside your script makes `%TEXT_WELCOME%` and the like show the text of the language in use.
+- Added the uninstaller's language: it speaks the language the installation ended in.
+- Added a page to the manual: Languages.
+
 ### 0.11.1 (3 December 2026)
 
 - Added the variables `INSTALLED`, `INSTALLED_NAME`, `INSTALLED_VERSION`, `INSTALLED_DIR` and `INSTALLED_FOR`: a script knows from its first line whether its product is on the computer already, under which name and version, in which folder and for whom. A new version can install where the old one is.

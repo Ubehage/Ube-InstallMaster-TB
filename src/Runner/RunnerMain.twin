@@ -6,10 +6,18 @@ Module RunnerMain
     '   UbeRunner check <script.uis>
     '   UbeRunner format <script.uis>
     '   UbeRunner build <script.uis> <SetupStub.exe> <output.exe>
-    '   UbeRunner uninstall <Install.log> [--no]
+    '   UbeRunner uninstall <Install.log> [--no] [--packs-from=<program.exe>]
+    '   UbeRunner english-pack <output.uil>
+    '   UbeRunner check-pack <pack.uil>
     '
     ' "uninstall" removes the installation recorded in an install log, as
-    ' Setup.exe /U does, printing its screens.
+    ' Setup.exe /U does, printing its screens. It speaks the language the
+    ' log names, from the packs beside this program, or with --packs-from
+    ' from those inside a program file, as the uninstaller has them.
+    '
+    ' "english-pack" writes the texts built into the programs as a language
+    ' pack: the build makes the shipped English.uil with it. "check-pack"
+    ' says what a pack lacks of those texts, and what it has too much.
     '
     ' "run" interprets the script with no user present: screens are printed
     ' and questions get their default answer (--no answers No to Yes/No
@@ -30,6 +38,8 @@ Module RunnerMain
     ' success, 1 when the script has errors, 2 for a bad command line.
 
     Private Declare PtrSafe Sub ExitProcess Lib "kernel32" (ByVal exitCode As Long)
+
+    Private Const PacksFromSwitch As String = "--packs-from="
 
     Public Sub Main()
         Dim exitCode As Long
@@ -101,11 +111,17 @@ Module RunnerMain
     Private Function RunCommand(ByVal arguments As Collection) As Long
         If arguments.Count = 1 AndAlso LCase$(CStr(arguments(1))) = "catalog" Then Return PrintCatalog()
         If arguments.Count < 2 Then Return Usage()
-        If LCase$(CStr(arguments(1))) = "uninstall" Then
-            Dim uninstallHost As New ConsoleHost
-            If arguments.Count > 2 Then uninstallHost.AnswerYes = (CStr(arguments(3)) <> "--no")
-            Return RunUninstall(FullPath(CStr(arguments(2))), uninstallHost)
-        End If
+        Select Case LCase$(CStr(arguments(1)))
+            Case "uninstall"
+                Return RemoveInstallation(arguments)
+            Case "english-pack"
+                ' The texts built into the programs, written as the
+                ' language pack that is shipped as English.uil.
+                BuiltInTexts().SaveFile FullPath(CStr(arguments(2)))
+                Return 0
+            Case "check-pack"
+                Return CheckPack(FullPath(CStr(arguments(2))))
+        End Select
 
         Dim scriptPath As String = FullPath(CStr(arguments(2)))
         Dim script As New InstallScript
@@ -123,7 +139,16 @@ Module RunnerMain
                     Next
                     Return 1
                 End If
-                Return RunScript(script, scriptPath, arguments)
+                ' The languages the script has chosen are read from the
+                ' lang-packs folders, as Compile reads them.
+                Dim languages As Collection = LoadLanguages(script.Settings, ParentPath(scriptPath), problems)
+                If problems.Count > 0 Then
+                    For problem = 1 To problems.Count
+                        PrintLine CStr(problems(problem))
+                    Next
+                    Return 1
+                End If
+                Return RunScript(script, scriptPath, arguments, languages)
             Case "list"
                 Return ListScript(script)
             Case "capitals"
@@ -152,7 +177,7 @@ Module RunnerMain
                     compiler.Overrides.SetValue Left$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") - 1), Mid$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") + 1)
                 Next
                 If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
-                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath
+                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts
                 PrintLine "Built " & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
                 PrintAdministratorNeed compiler
                 Return 0
@@ -160,7 +185,42 @@ Module RunnerMain
         Return Usage()
     End Function
 
-    Private Function RunScript(ByVal script As InstallScript, ByVal scriptPath As String, ByVal arguments As Collection) As Long
+    ' Removes the installation an install log records. The language packs
+    ' are those beside this program, or with --packs-from those a program
+    ' file carries, which is how the uninstaller itself has them.
+    Private Function RemoveInstallation(ByVal arguments As Collection) As Long
+        Dim host As New ConsoleHost
+        Dim languages As Collection
+        Dim index As Long
+        For index = 3 To arguments.Count
+            If CStr(arguments(index)) = "--no" Then
+                host.AnswerYes = False
+            ElseIf Left$(CStr(arguments(index)), Len(PacksFromSwitch)) = PacksFromSwitch Then
+                Set languages = LanguagesOfProgram(FullPath(Mid$(CStr(arguments(index)), Len(PacksFromSwitch) + 1)))
+            Else
+                Return Usage()
+            End If
+        Next
+        If languages Is Nothing Then Set languages = LanguagesBesideProgram()
+        Return RunUninstall(FullPath(CStr(arguments(2))), host, "", languages)
+    End Function
+
+    ' Compares a language pack with the texts built into the programs and
+    ' prints what it lacks and what it has that they do not know.
+    Private Function CheckPack(ByVal path As String) As Long
+        Dim pack As New LanguagePack
+        pack.LoadFile path
+        Dim differences As Collection = PackDifferences(pack)
+        Dim difference As Variant
+        For Each difference In differences
+            PrintLine CStr(difference)
+        Next
+        If differences.Count > 0 Then Return 1
+        PrintLine "The pack has the " & BuiltInTexts().TextKeys.Count & " texts the programs show."
+        Return 0
+    End Function
+
+    Private Function RunScript(ByVal script As InstallScript, ByVal scriptPath As String, ByVal arguments As Collection, ByVal languages As Collection) As Long
         Dim host As New ConsoleHost
         Dim payload As New DiskPayload
         payload.ScriptFolder = ParentPath(scriptPath)
@@ -168,6 +228,7 @@ Module RunnerMain
         Dim runner As New ScriptRunner
         Set runner.Host = host
         Set runner.Payload = payload
+        Set runner.Languages = languages
         DefineStandardVariables runner.Variables
         runner.Variables.SetValue "INST", ParentPath(scriptPath)
 
@@ -251,8 +312,10 @@ Module RunnerMain
         PrintLine "  UbeRunner format <script.uis>"
         PrintLine "  UbeRunner capitals <script.uis>"
         PrintLine "  UbeRunner build <script.uis> <SetupStub.exe> <output.exe> [COMPILER_VARIABLE=value ...]"
-        PrintLine "  UbeRunner uninstall <Install.log> [--no]"
+        PrintLine "  UbeRunner uninstall <Install.log> [--no] [--packs-from=<program.exe>]"
         PrintLine "  UbeRunner catalog"
+        PrintLine "  UbeRunner english-pack <output.uil>"
+        PrintLine "  UbeRunner check-pack <pack.uil>"
         Return 2
     End Function
 End Module

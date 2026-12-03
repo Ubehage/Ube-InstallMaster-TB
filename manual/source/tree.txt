@@ -26,6 +26,7 @@ learn/designer
 learn/dialog-conditions
 learn/wizards
 learn/progress
+learn/languages
 - Files
 learn/installing-files
 learn/replacing-files

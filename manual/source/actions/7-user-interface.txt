@@ -164,6 +164,32 @@ example: The release notes are installed and then shown.
 result: After the file has been installed, a window shows its text until the user presses Close.
 see: Display Message, control:Long Text, Execute Program, learn/asking-the-user
 
+== Select Language
+keywords: language languages translate translation locale choose dialog LANGUAGE german spanish danish pack
+overview:
+<p>Select Language lets the user pick the language of the installation. It shows a small window with a list of the languages the installer carries, each under the name it calls itself (Deutsch, Español, Dansk), and sets the variable <code>LANGUAGE</code> to the one chosen. From the next line on, everything is said in that language.</p>
+<p>Which languages there are to choose from is set on the <b>Languages</b> tab of <a href="@/learn/settings.html#languages">Settings</a>. <a href="@/learn/languages.html">Languages</a> tells the whole story.</p>
+@Title: The title of the window. Leave it empty and the language in use supplies its own word for "Language".
+@Text: The text above the list. Leave it empty for the language's own, "Select the language of the installation:" in English. Several lines are allowed.
+@Variable: Optional. Receives how the line ended: <code>Selected</code>, <code>Cancelled</code>, or <code>Nothing To Select</code>.
+details:
+<p>The list opens on the language in use, so a user who presses OK without looking keeps it. The window's own words are in that language too.</p>
+<p><b>Fewer than two languages.</b> With one language or none there is nothing to choose, so no window is shown and the result is <code>Nothing To Select</code>. Compile tells you when that is the case.</p>
+<p><b>Cancel</b> depends on where the line is and whether it has a result variable:</p>
+<ul>
+<li>With a variable, outside a wizard: the variable receives <code>Cancelled</code>, the language stays as it was, and the script goes on. What happens next is up to you.</li>
+<li>Without a variable: Cancel asks "Do you want to cancel the installation?", as [[Prompt for Text]] does. On No the window is shown again.</li>
+<li>Inside a [[Wizard Loop]] the window is a page like any other: it has Back, Next and Cancel, and Cancel asks whether to cancel the installation.</li>
+</ul>
+<p>In a silent installation no window is shown and the language stays the one in use. Start a silent installer in another language with <code>LANGUAGE=German</code> on its command line.</p>
+<div class="callout"><strong>Ask early.</strong><p>Put the line before your first dialog. What has been shown already stays in the language it was shown in.</p></div>
+testrun: Shown in every kind of run.
+example: The installer asks for the language first, and greets the user in it. <code>TEXT_WELCOME</code> is a text of the author's own, from the <code>variables</code> section of each language pack.
+> Select Language
+> Display Message "%APPTITLE%"
+result: The user picks Dansk, and the message that follows shows the Danish <code>TEXT_WELCOME</code>. Had the user pressed Cancel, the installer would have asked whether to cancel the installation.
+see: Custom Dialog, Set Variable, learn/languages, learn/settings, learn/variables
+
 == Display Progress Message
 keywords: status text progress window installing
 overview:

@@ -6,6 +6,9 @@ Module SetupPackage
     '   RCDATA 1        the compiled script, UTF-8 text
     '   RCDATA 2        present when the installer needs administrator rights;
     '                   its manifest then asks for them as well
+    '   RCDATA 3        present when the script has chosen languages: their
+    '                   packs as one UTF-8 text (see LanguagePacks). The
+    '                   uninstaller an installation leaves keeps it.
     '
     ' The stub's version resource and icons are replaced when the script's
     ' Settings give the installer its own (see VersionResource, IconResource).
@@ -33,6 +36,7 @@ Module SetupPackage
 
     Public Const ScriptResourceId As Long = 1
     Public Const AdministratorResourceId As Long = 2
+    Public Const LanguagesResourceId As Long = 3
     Public Const FirstPayloadId As Long = 1000
 
     ' The field the compiler adds to an Install File(s) line for each file
@@ -90,7 +94,9 @@ Module SetupPackage
     ' files it installs. payloadFiles holds full source paths; the first is
     ' stored as file FirstPayloadId, the next as FirstPayloadId + 1, and so
     ' on. An existing output is replaced only when the build succeeds.
-    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection, ByVal needsAdministrator As Boolean, Optional ByVal iconPath As String = "")
+    ' 'languages' is the text of the language packs the script has chosen
+    ' (LanguagePacks.PackedLanguages), or "" when it has chosen none.
+    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection, ByVal needsAdministrator As Boolean, Optional ByVal iconPath As String = "", Optional ByVal languages As String = "")
         If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1080, "Package", "The Setup stub '" & stubPath & "' does not exist."
         Dim stagedPath As String = outputPath & ".building"
         FileCopy stubPath, stagedPath
@@ -130,6 +136,10 @@ Module SetupPackage
         If needsAdministrator Then
             bytes = TextToUtf8("Administrator", byteCount)
             AddResource update, AdministratorResourceId, bytes, byteCount
+        End If
+        If Len(languages) > 0 Then
+            bytes = TextToUtf8(languages, byteCount)
+            AddResource update, LanguagesResourceId, bytes, byteCount
         End If
         If Not stubVersion Is Nothing Then ReplaceVersionResource update, stubVersion, compiledScript.Settings
         If Len(iconPath) > 0 Then ReplaceIcons update, stubIcons, stubIconGroups, iconPath
@@ -297,8 +307,28 @@ Module SetupPackage
         Return finish
     End Function
 
+    ' Adds language packs to a program file that has none: the uninstaller
+    ' of an installation that was not run by a compiled installer (Studio's
+    ' Run, the console runner), which is a copy of the Setup stub.
+    Public Sub AddLanguagesTo(ByVal programPath As String, ByVal languages As String)
+        If Len(languages) = 0 Then Exit Sub
+        Dim update As LongPtr = BeginUpdateResourceW(StrPtr(programPath), 0)
+        If update = 0 Then Err.Raise vbObjectError + 1089, "Package", "Cannot prepare '" & programPath & "'."
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = TextToUtf8(languages, byteCount)
+        If UpdateResourceW(update, ResourceTypeData, LanguagesResourceId, 0, VarPtr(bytes(0)), byteCount) = 0 Then
+            EndUpdateResourceW update, 1
+            Err.Raise vbObjectError + 1083, "Package", "Cannot add the languages to '" & programPath & "' (Windows error " & Err.LastDllError & ")."
+        End If
+        If EndUpdateResourceW(update, 0) = 0 Then
+            Err.Raise vbObjectError + 1089, "Package", "Cannot write '" & programPath & "' (Windows error " & Err.LastDllError & ")."
+        End If
+    End Sub
+
     ' Writes a copy of the running Setup without its script and files: the
-    ' bare program, which is all an uninstaller needs.
+    ' bare program, which is all an uninstaller needs. The languages the
+    ' installer carries stay in it, for the uninstaller to speak.
     Public Sub WriteBareStub(ByVal destination As String)
         CopyProgramImage destination
         Dim update As LongPtr = BeginUpdateResourceW(StrPtr(destination), 0)
@@ -370,6 +400,28 @@ Module SetupPackage
         Dim bytes() As Byte
         ReDim bytes(0 To byteCount - 1)
         CopyMemory VarPtr(bytes(0)), address, byteCount
+        Return Utf8ToText(bytes, byteCount)
+    End Function
+
+    ' The language packs carried by the running executable, as the one
+    ' text they were packed into. "" when it carries none.
+    Public Function ReadPackageLanguages() As String
+        If FindResourceW(0, LanguagesResourceId, ResourceTypeData) = 0 Then Return ""
+        Dim address As LongPtr
+        Dim byteCount As Long
+        LocateResource LanguagesResourceId, address, byteCount
+        If byteCount = 0 Then Return ""
+        Dim bytes() As Byte
+        ReDim bytes(0 To byteCount - 1)
+        CopyMemory VarPtr(bytes(0)), address, byteCount
+        Return Utf8ToText(bytes, byteCount)
+    End Function
+
+    ' The same of another program file: an installer, or an uninstaller.
+    Public Function PackedLanguagesOf(ByVal programPath As String) As String
+        Dim byteCount As Long
+        Dim bytes() As Byte
+        bytes = ReadResource(programPath, ResourceTypeData, LanguagesResourceId, byteCount)
         Return Utf8ToText(bytes, byteCount)
     End Function
 

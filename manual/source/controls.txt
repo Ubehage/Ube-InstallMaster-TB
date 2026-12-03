@@ -134,12 +134,12 @@ example: A list of three languages, with English chosen at first.
 >   Top=80
 >   Width=240
 >   Height=24
->   Variable=LANGUAGE
+>   Variable=MANUAL_LANGUAGE
 >   Options=English
 >   Options=Deutsch
 >   Options=Norsk
 >   Default=English
-result: After the dialog, <code>LANGUAGE</code> holds <code>English</code>, <code>Deutsch</code> or <code>Norsk</code>, ready for an If or for a path such as <code>lang\%LANGUAGE%.txt</code>.
+result: After the dialog, <code>MANUAL_LANGUAGE</code> holds <code>English</code>, <code>Deutsch</code> or <code>Norsk</code>, ready for an If or for a path such as <code>lang\%MANUAL_LANGUAGE%.txt</code>.
 see: control:Radio Button, control:Text Box, learn/custom-dialogs
 
 == Push Button

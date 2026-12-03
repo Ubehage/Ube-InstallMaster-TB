@@ -553,7 +553,7 @@ Class DialogForm
         If forFolder Then
             If Not BrowseForFolder(Me.Caption, path, Me.hWnd) Then Exit Sub
         Else
-            path = ChooseFileToOpen(Me.hWnd, Me.Caption, "All files|*.*", ParentPath(path))
+            path = ChooseFileToOpen(Me.hWnd, Me.Caption, SetupText("Dialogs", "All Files") & "|*.*", ParentPath(path))
             If Len(path) = 0 Then Exit Sub
         End If
         box.Text = path
@@ -569,7 +569,7 @@ Class DialogForm
                 Set box = mWindows(index)
                 ' A box the user cannot reach cannot be asked for.
                 If mShown(index) AndAlso box.Enabled AndAlso Len(Trim$(box.Text)) = 0 Then
-                    MsgBox "This box must be filled in.", vbExclamation, Me.Caption
+                    MsgBox SetupText("Dialogs", "Must Be Filled In"), vbExclamation, Me.Caption
                     box.SetFocus
                     Return False
                 End If

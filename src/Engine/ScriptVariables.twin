@@ -2,12 +2,25 @@ Class ScriptVariables
     ' The script's variable table and %NAME% expansion.
     ' Names are not case-sensitive.
 
+    '
+    ' A variable can hold a text of the language in use (see SetText).
+    ' Such a text may name other variables, as in "Welcome to %APPTITLE%",
+    ' and they are filled in when the text is used, not when it is set: the
+    ' script may give APPTITLE its value later, or change it.
+
+    ' How deep a text may lead to another text. A text that names itself
+    ' would otherwise never end.
+    Private Const DeepestText As Long = 8
+
     Private mNames As Collection    ' variable names as first written, keyed by upper-case name
     Private mValues As Collection   ' values, keyed by upper-case name
+    Private mTexts As Collection    ' the variables that hold a text of the language in use, keyed by upper-case name
+    Private mDepth As Long          ' how many texts are being filled in, one inside the other
 
     Private Sub Class_Initialize()
         Set mNames = New Collection
         Set mValues = New Collection
+        Set mTexts = New Collection
     End Sub
 
     Public Function Exists(ByVal name As String) As Boolean
@@ -21,7 +34,9 @@ Class ScriptVariables
     ' The variable's value, or "" when it has not been set.
     Public Function GetValue(ByVal name As String) As String
         On Error GoTo Missing
-        Return mValues(UCase$(name))
+        Dim value As String = mValues(UCase$(name))
+        If mTexts.Count > 0 AndAlso IsText(name) Then Return FilledIn(value)
+        Return value
     Missing:
         Return ""
     End Function
@@ -32,12 +47,36 @@ Class ScriptVariables
         If Not IsValidName(key) Then Err.Raise vbObjectError + 1011, "ScriptVariables", "'" & name & "' is not a valid variable name. " & VariableNameRule
         If Exists(key) Then
             mValues.Remove key
+            ' A value the script gives is used as it is.
+            If mTexts.Count > 0 AndAlso IsText(key) Then mTexts.Remove key
         Else
             ' Names are kept in capitals, however the script wrote them.
             mNames.Add key, key
         End If
         mValues.Add value, key
     End Sub
+
+    ' Gives a variable a text of the language in use. The variables the
+    ' text names are filled in each time the variable is used.
+    Public Sub SetText(ByVal name As String, ByVal text As String)
+        SetValue name, text
+        mTexts.Add True, UCase$(name)
+    End Sub
+
+    Private Function IsText(ByVal name As String) As Boolean
+        On Error GoTo Missing
+        Return mTexts(UCase$(name))
+    Missing:
+        Return False
+    End Function
+
+    Private Function FilledIn(ByVal text As String) As String
+        If mDepth >= DeepestText Then Return text
+        mDepth = mDepth + 1
+        Dim result As String = Expand(text)
+        mDepth = mDepth - 1
+        Return result
+    End Function
 
     ' The names of all variables, in the order they were first set.
     Public Function Names() As Collection

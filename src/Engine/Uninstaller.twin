@@ -6,6 +6,7 @@ Module Uninstaller
     Public Const InstallLogHeader As String = "Ube InstallMaster Install Log 1"
     Public Const AdministratorRecord As String = "Administrator"
     Public Const UsedRecord As String = "Uses"
+    Public Const LanguageRecord As String = "Language"
 
     ' Set while removing, when a file in use was left for the next restart.
     Private mRestartNeeded As Boolean
@@ -61,23 +62,41 @@ Module Uninstaller
         Return False
     End Function
 
+    ' The language the log says the installation ended in: its last
+    ' Language record. "" when it has none, or cannot be read.
+    Public Function InstallLogLanguage(ByVal logPath As String) As String
+        On Error GoTo Unreadable
+        If Not FileExists(logPath) Then Return ""
+        Dim lines() As String = Split(Replace(ReadTextFile(logPath), vbCr, ""), vbLf)
+        Dim index As Long
+        For index = UBound(lines) To 1 Step -1
+            If Left$(lines(index), Len(LanguageRecord) + 1) = LanguageRecord & vbTab Then Return Mid$(lines(index), Len(LanguageRecord) + 2)
+        Next
+    Unreadable:
+        Return ""
+    End Function
+
     ' Asks for confirmation, removes what the log records, and reports the
     ' result. Returns 0 when the installation was removed, 1 when the user
     ' declined, 2 when the log could not be used. 'ownFile' is the running
     ' program when it is the uninstaller that the log itself recorded.
-    Public Function RunUninstall(ByVal logPath As String, ByVal host As ISetupHost, Optional ByVal ownFile As String = "") As Long
+    ' 'languages' are the language packs at hand; the one the log names is
+    ' the language everything here is said in.
+    Public Function RunUninstall(ByVal logPath As String, ByVal host As ISetupHost, Optional ByVal ownFile As String = "", Optional ByVal languages As Collection = Nothing) As Long
         mOwnFile = ownFile
         mOwnFileLeft = False
         Set mLeftDirectories = New Collection
+        UseLanguages languages
+        SelectLanguage InstallLogLanguage(logPath)
         Dim lines() As String
         On Error GoTo BadLog
-        If Not FileExists(logPath) Then Err.Raise vbObjectError + 1110, "Uninstall", "The install log '" & logPath & "' does not exist. The program may have been removed already."
+        If Not FileExists(logPath) Then Err.Raise vbObjectError + 1110, "Uninstall", SetupText("Uninstalling", "Log Missing", "FILE", logPath)
         lines = Split(Replace(ReadTextFile(logPath), vbCr, ""), vbLf)
-        If lines(0) <> InstallLogHeader Then Err.Raise vbObjectError + 1111, "Uninstall", "'" & logPath & "' is not an install log."
+        If lines(0) <> InstallLogHeader Then Err.Raise vbObjectError + 1111, "Uninstall", SetupText("Uninstalling", "Not A Log", "FILE", logPath)
         On Error GoTo 0
 
         Dim title As String = LogTitle(lines)
-        If host.ShowMessage(title, "Do you want to remove " & title & " from this computer?", "Question", "Yes/No") <> "Yes" Then Return 1
+        If host.ShowMessage(title, SetupText("Uninstalling", "Remove Question", "TITLE", title), "Question", "Yes/No") <> "Yes" Then Return 1
 
         ' The log sits in a directory it recorded. Delete it first, or that
         ' directory could never be removed.
@@ -94,9 +113,9 @@ Module Uninstaller
             End If
         Next
 
-        Dim report As String = title & " has been removed."
+        Dim report As String = SetupText("Uninstalling", "Removed", "TITLE", title)
         If kept.Count > 0 Then
-            report = report & vbCrLf & vbCrLf & "These files were changed after they were installed. They were kept, as the installer was set to do:"
+            report = report & vbCrLf & vbCrLf & SetupText("Uninstalling", "Kept Files")
             Dim path As Variant
             For Each path In kept
                 report = report & vbCrLf & CStr(path)
@@ -110,7 +129,9 @@ Module Uninstaller
         Return 0
 
     BadLog:
-        host.ShowMessage "Uninstall", Err.Description, "Error", "OK"
+        ' Taken first: looking up the title would leave Err without it.
+        Dim problem As String = Err.Description
+        host.ShowMessage SetupText("Titles", "Uninstall"), problem, "Error", "OK"
         Return 2
     End Function
 
@@ -152,7 +173,7 @@ Module Uninstaller
         For index = UBound(lines) To 1 Step -1
             If Left$(lines(index), 6) = "Title" & vbTab Then Return Mid$(lines(index), 7)
         Next
-        Return "this program"
+        Return SetupText("Uninstalling", "This Program")
     End Function
 
     ' Undoes one record. Something that is already gone, or cannot be

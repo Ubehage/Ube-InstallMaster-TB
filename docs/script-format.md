@@ -64,6 +64,8 @@ Setup defines these before the first line runs:
 | `RESTARTED` | `No`. `Yes` in an installer that started itself again for administrator rights. |
 | `INSTALLED` | `Yes` when the product is on the computer already, found by the script's `Product ID`; `No` when it is not, or the script has no ID. See [A new version over an old one](#a-new-version-over-an-old-one). |
 | `INSTALLED_NAME`, `INSTALLED_VERSION`, `INSTALLED_DIR`, `INSTALLED_FOR` | Of the installed product: the name and the version it is listed under, the folder it is in, and `All Users` or `Current User`. Empty when `INSTALLED` is `No`. |
+| `LANGUAGE`, `LANGUAGE_NAME` | In an installer that carries languages: the name of the one in use, as its pack's file is named (`German`), and what that language calls itself (`Deutsch`). Giving `LANGUAGE` another value switches the language. An installer without languages sets neither. See [Languages](#languages). |
+| `WINDOWS_LANGUAGE` | The display language of Windows, as Windows names it: `en-US`, `da-DK`. |
 | `INST` | The directory containing the running Setup executable. |
 | `CMDLINE` | Setup's command-line arguments. |
 | `CRLF` | A line break. |
@@ -120,6 +122,14 @@ Whether the entry is written for all users (`HKEY_LOCAL_MACHINE`) or for the cur
 Studio makes the Product ID: a script with uninstall support that has none gets one when Compile is pressed, before the script is saved and built, and when the Settings window is opened and closed with OK. Compile is when an installer comes to exist, so no installer built by Studio is without an ID; Settings makes one so that the box the author looks at is not empty. The ID is not shown to end users, and Studio does not let it be typed, only replaced by a new one (**New ID**, for a script that was copied to become a different product). A script started from a template gets an ID of its own: templates carry none, and Studio takes out one that it finds. The console runner never changes a script file, so a script it builds has an ID only when its file holds one. An ID written by hand may be any text; backslashes and slashes are taken out.
 
 A script that has an ID and a file, saved under another file name with **Save As**, may be a new version of the same product or a copy that becomes a product of its own, and only the author knows which. Studio asks: "Is *new file* still the same product as *old file*?" **Yes** keeps the ID, **No** gives the new file an ID of its own, and **Cancel** does not save. A first save, a save over the same file, and a script without an ID are not asked about.
+
+**Languages.** Three fields say which languages the installer carries besides its built-in English; see [Languages](#languages).
+
+| Field | Meaning |
+| --- | --- |
+| `Languages` | The names of the language packs, with commas between them: `Languages=English,German,Danish`. A name is the name of the pack's file without `.uil`. Without the field the installer is in English, has no `LANGUAGE` variable, and behaves as installers did before 0.12. |
+| `Default Language` | The language an installation starts in. It must be one of `Languages`. Without the field it is the first of them. Studio always writes it, and chooses English when English is among the languages, until the author chooses another. |
+| `Match Windows Language` | `Yes` makes an installation start in the language of Windows when one of `Languages` is that language. Without the field it does not. |
 
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
@@ -701,7 +711,129 @@ In a test run: a preview changes nothing and has nothing to undo; a simulation w
 | Browse for Directory | `Title`, `Description`, `Variable`, `Default`. Cancel ends the installation. |
 | Prompt for Filename | `Title`, `Variable`, `Kind` (`File To Open`, `File To Save`), `Filter` (file types as `Name|*.ext|Name|*.ext`; `All files|*.*` when empty), `Default`. Shows the Windows file chooser. Cancel ends the installation. In silent mode the answer is the default. |
 | Display Text File | `Title`, `Description` (text above the file), `File` (a text file on the user's machine, such as one just installed), `Button Text` (default `Close`). Shows the file in a window that scrolls. Variables in the file are not replaced. Not shown in silent mode. |
+| Select Language | `Title`, `Text` (above the list; multi-line), `Variable` (optional; receives `Selected`, `Cancelled`, or `Nothing To Select`). Lets the user choose among the installer's languages and sets `LANGUAGE`. See [Select Language](#select-language). |
 | Display Progress Message | `Text`. Empty text hides the progress window. |
+
+## Languages
+
+An installer speaks English unless its script chooses languages. A language is a *language pack*: a text file that holds, in that language, every text Setup shows of its own accord, and may hold texts of the author's. Packs are files a user can read and change (owner, 2026-12-03: "exchangable and fully editable for the user").
+
+### The language pack (`.uil`)
+
+A pack is a UTF-8 text file named after its language, such as `Danish.uil`. It follows the conventions of a script file: a first line that says what it is, blocks closed by `end`, and `Name=Text` lines indented by two spaces, with everything after the first `=` taken literally. There are no quotes, no escapes and no comments.
+
+```
+Document Type: UIL
+language
+  Name=Dansk
+  English Name=Danish
+  Windows Language=da
+  Translated By=Ube InstallMaster
+end
+texts: Cancelling
+  Cancel Question=Vil du annullere installationen?
+  Rolled Back=Installationen blev annulleret. Alt, hvad den havde ændret, er fortrudt.
+end
+texts: Uninstalling
+  Remove Question=Vil du fjerne %TITLE% fra denne computer?
+end
+variables
+  TEXT_WELCOME=Velkommen til %APPTITLE%
+end
+```
+
+- The first line is `Document Type: UIL`. Blank lines are ignored. A file may begin with a UTF-8 byte order mark.
+- **`language`** describes the language: `Name` is what it calls itself, shown by `Select Language` and held by `LANGUAGE_NAME`; `English Name` and `Translated By` are for people who read the file; `Windows Language` is what `Match Windows Language` compares with. It is written as Windows writes it: with a region (`da-DK`, `pt-BR`), which fits that region only, or without (`da`), which fits every region of the language. A pack without a `Name` is shown under its file's name.
+- **`texts: <Section>`** holds texts of Setup's own. A text is known by its section and its name; the section says where the text is shown. A section may appear more than once. A name the programs do not know is ignored.
+- A value that is known only when the text is shown is written `%NAME%` in the text (`%TITLE%`, `%FILE%`, `%FOLDER%`, `%REASON%`, `%LINE%`, `%TEXT%`) and filled in by the engine. In such a text `%%` gives one percent sign.
+- A text of several lines repeats its name, one line each, as `Text=` lines do in a script. `Name=` with nothing after it is an empty line.
+- **`variables`** holds the author's own texts, as `NAME=Text`. A name follows the rule for variable names and is read in capitals. See [The author's own texts](#the-authors-own-texts).
+
+The language is known by the file's name without the extension. That name is what `Languages` lists and what `LANGUAGE` holds; capitals do not matter in it.
+
+### Where packs are found
+
+The programs look in two folders named `lang-packs`:
+
+- **beside the program that is running** (Studio, the console runner): the packs that came with it. The release has `English.uil`, `German.uil`, `Spanish.uil` and `Danish.uil` there.
+- **beside the script**: the author's own, for one product.
+
+A language may have a file in either folder or in both. With both, the file beside the script is laid over the program's: each text and each line of `language` that it has replaces the program's, a whole text at a time, and everything else stays. So a pack beside a script can hold nothing but a `variables` section.
+
+This happens when the script is compiled or test-run. Compile puts the chosen languages, merged, into the installer; Setup reads them from itself and never looks for a file. Compile fails when a chosen language has no file in either folder (`Settings: the language 'French' has no file. ...`), when a file is not a language pack (the message names the file and the line), and when `Default Language` is not one of `Languages`. It warns when `Match Windows Language` is on without languages, and about a `Select Language` line in a script with fewer than two.
+
+### English is built in
+
+The programs have the English of every text built in (`SetupTexts` in `src/Engine`). It is used when a script has no languages, when the language in use is not one the installer carries, and for any single text that the pack in use lacks (owner: "If a specific label/text is missing, the fallback is used. That is why it is there.").
+
+The shipped `English.uil` is that same English as a pack, as editable as the others. It is written by the build from the built-in texts (`UbeRunner english-pack`), so the two cannot differ, and `tools\test-languages.ps1` fails when another shipped pack lacks a text the programs have or has one they do not know (`UbeRunner check-pack <file>` prints the differences). An installer that lists `English` among its languages takes its English from the pack, edits included.
+
+### The language in use
+
+In an installer with languages, the variable `LANGUAGE` holds the name of the language in use. It gets its value before the first line, from the first of these that applies:
+
+1. a value it has already: from the command line (`Setup.exe LANGUAGE=German`), as any variable, or handed over by an instance that started this one for administrator rights;
+2. with `Match Windows Language=Yes`, the first of `Languages` whose pack fits `WINDOWS_LANGUAGE`, a pack that names the region before one that names the language alone;
+3. `Default Language`;
+4. the first of `Languages`.
+
+After every line the engine looks whether `LANGUAGE` has changed. If it has, the language it names is in use from the next line on: `Set Variable` switches the language, and so does a control of a dialog that stores into `LANGUAGE`. The value is written back as the pack is named (`danish` becomes `Danish`), and `LANGUAGE_NAME` is set to the language's own name. A name that is not one of the installer's languages means the built-in English; `LANGUAGE` keeps what was stored and `LANGUAGE_NAME` is `English`.
+
+`WINDOWS_LANGUAGE` is a standard variable of every script. Because the match compares with the variable, `WINDOWS_LANGUAGE=da-DK` on a command line makes an installer behave as on a Danish Windows; that is how the tests check the option without depending on the machine.
+
+A script without languages has no `LANGUAGE` variable of the engine's. One of its own with that name, as scripts written before 0.12 may have, is left alone.
+
+### The author's own texts
+
+Each line of a pack's `variables` section becomes a script variable when its language comes into use: at the start, and whenever `LANGUAGE` changes. A label that says `%TEXT_WELCOME%` then shows the text of the language in use.
+
+Such a text may name other variables (`Velkommen til %APPTITLE%`). They are filled in when the text is used, not when the language is chosen, so `APPTITLE` may be set, or changed, later. (`ScriptVariables.SetText` marks the variable; a marked variable's value is expanded each time it is read. A text that leads back to itself stops after eight levels. A `Set Variable` on the same name makes it an ordinary variable again.)
+
+There is no built-in English for a text of the author's. When a language that comes into use lacks one, the variable keeps the text of the language that was in use before; when it never had one, `%TEXT_WELCOME%` is shown as written, like any variable that was never set. Compile counts these names as set when it checks the uninstall folder.
+
+### Select Language
+
+`Select Language` shows a window with a list of the installer's languages, each under its own `Name`, open on the language in use, and sets `LANGUAGE` to the one chosen. The window is a Custom Dialog that the action puts together (a Label, a Drop-down List on `LANGUAGE_NAME`, and its buttons), so every host shows it as it shows any dialog and no host needed a new method. A `Title` or `Text` left empty is the language's own (`Select Language / Title` and `Text` in the pack).
+
+It ends in one of three ways, which the optional `Variable` receives:
+
+- `Selected`: a language was chosen. A silent installation and the console runner take the language in use.
+- `Cancelled`: the user chose Cancel, or closed the window. With a result variable the script goes on and decides for itself. Without one, Cancel is treated as in `Prompt for Text`: the installer asks "Do you want to cancel the installation?", and on No shows the window again.
+- `Nothing To Select`: the installer carries fewer than two languages. No window is shown.
+
+Inside a `Wizard Loop` the window is a page: it has Back, Next and Cancel, Back returns to the page before it, and Cancel asks whether to cancel the installation and ends with the wizard's exit code, as on any page.
+
+### What stays English, and what Windows says
+
+- **The reason an action gives when it fails**, such as "The source file '...' does not exist." These are the engine's `Err.Raise` texts, more than a hundred of them, written for the author and for whoever supports the installer; translated they would be harder to look up and to act on. The frame around the reason is translated: "Setup could not continue.", "Script line 12: ...", and "The changes made so far were undone.". The same goes for the reason inside "Uninstall could not be set up: ..." and "... could not be removed completely: ...".
+- **The script line** shown under an error, which is the listing's sentence for that line.
+- **What a test run notes** (Studio's Messages), **Studio's own windows**, and **the console runner's output**.
+- **The buttons of a message box** are drawn by Windows, in the language of Windows: Yes, No, OK, Cancel in `Display Message` and in Setup's own questions (owner: "It is what it is."). For that reason the translations of the restart question do not name the No button.
+- **The Windows folder and file choosers** are Windows' own.
+
+### The texts
+
+These are the sections and names of the built-in texts, 37 in all. `English.uil` shows each with its English.
+
+| Section | Names | Shown |
+| --- | --- | --- |
+| `Titles` | `Setup`, `Uninstall` | The title of a window when the script gives none. |
+| `Buttons` | `OK`, `Cancel`, `Back`, `Next` | The buttons of `Prompt for Text` and `Select Language`. |
+| `Dialogs` | `Must Be Filled In`, `All Files` | A required Text Box left empty; the file type of a file chooser that names none. |
+| `Select Language` | `Title`, `Text` | The window of `Select Language`. |
+| `Cancelling` | `Cancel Question`, `Undoing`, `Rolled Back` | The question before cancelling, the progress line of a rollback, the message after it. |
+| `Errors` | `Could Not Continue`, `Script Line` (`%LINE%`, `%TEXT%`), `Changes Undone`, `Cannot Start` (`%REASON%`), `No Script` | The frame of an error message; a Setup that cannot start; a Setup without a script. |
+| `Administrator Rights` | `Not Given`, `Not Given For All Users` | The consent prompt was declined. |
+| `Restarting` | `Install Needs Restart`, `Uninstall Needs Restart`, `Restart Question`, `Restart Later` | The question whether to restart Windows now. |
+| `Finishing` | `Uninstall Not Set Up` (`%REASON%`), `Not Listed`, `Installation Complete` | Warnings when a finished installation could not be made removable, or an earlier version was not removed. |
+| `Upgrading` | `Removing Earlier Version`, `Left In Place` (`%FOLDER%`), `Not Removed Completely` (`%FOLDER%`, `%REASON%`), `Kept Files` | Removing the earlier version. |
+| `Uninstalling` | `Remove Question` (`%TITLE%`), `Removed` (`%TITLE%`), `Kept Files`, `This Program`, `Log Missing` (`%FILE%`), `Not A Log` (`%FILE%`) | Everything the uninstaller says. |
+
+### Uninstall
+
+When an installation that ended in one of the installer's languages is made removable, the install log gets a record `Language <name>`. The uninstaller is the installer's program without its script and files, and the language packs stay in it. So `Uninstall.exe /U <log>` finds the language the log names among its own packs and speaks it. A log without the record, and a language the uninstaller does not carry, mean English. A log that was continued by a later installation may hold several records; the last counts.
+
+The uninstaller of an installation run from Studio or by the console runner is a copy of the Setup stub; the languages of the run are added to that copy. The console runner's `uninstall` takes the packs from the `lang-packs` folder beside it, or with `--packs-from=<program.exe>` from a program file, as the uninstaller has them.
 
 ## Test runs
 
@@ -727,6 +859,8 @@ Stepping through a simulation is the safe way to watch an installer work: every 
 
 Compile writes the script that Setup runs. It differs from the source script in one way: each `Install File(s)` line gains one `Packed` field per file, `Packed=#<file number>|<path below the destination>`, naming the packed file. The path is empty for a single file.
 
+The language packs the script has chosen are not part of the compiled script. They travel beside it, as one text in a resource of their own (see `SetupPackage`): for each language a line `pack: <name>` followed by its pack, as `LanguagePack` writes it.
+
 ## Differences from Wise
 
 - Field names are readable words, and options are separate fields.
@@ -737,4 +871,5 @@ Compile writes the script that Setup runs. It differs from the source script in 
 - `Set Control Attributes`, `Set Control Text`, and `Set Current Control` are not actions. In Wise they run in the event scripts of a dialog, which dialogs here do not have. Their work is done by properties of the controls: `Show When` and `Enable When` follow what the user does while the dialog is open, a text with `%NAME%` in it follows too, and `Initial Focus` says where the cursor starts. See [dialogs-design.md](dialogs-design.md).
 - `Radio Button Dialog`, `Select Components`, and `Get Name/Serial Number` are dialogs an author builds with `Custom Dialog`. `Reboot System` is the variable `RESTART`, and `Win32 System Directory` is the variable `SYS`.
 - `Download File` is added to Wise's two internet actions.
+- Languages are files beside the script, not fields inside it. A Wise script carries each translation in the line it belongs to (`Title German=`, `Text French=`). Here a line names a variable (`%TEXT_WELCOME%`) and each language pack gives the text, so a translator works in one plain file per language and never opens the script.
 - 16-bit, Windows 9x, and floppy-disk actions are not carried over, nor are the actions for BDE, ODBC, DirectX, Windows CE, WiseUpdate, billboards, multimedia, and Windows Installer.

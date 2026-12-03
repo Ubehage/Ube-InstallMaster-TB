@@ -732,7 +732,7 @@ Class MainForm
         Dim outputPath As String = InstallerPath(mScript, mPath)
         On Error GoTo Failed
         Me.MousePointer = vbHourglass
-        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath
+        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts
         Me.MousePointer = vbDefault
         AddMessage "Built " & outputPath & " (" & CountOf(mScript.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ").", 0
         If compiler.NeedsAdministrator Then AddMessage "The installer will ask for administrator rights: " & compiler.AdministratorReason & ".", 0
@@ -769,6 +769,8 @@ Class MainForm
         Dim runner As New ScriptRunner
         Set runner.Host = host
         Set runner.Payload = payload
+        ' The languages the script has chosen, as an installer would carry them.
+        Set runner.Languages = compiler.Languages
         runner.Mode = mode
         Set runner.Stepper = Me
         DefineStandardVariables runner.Variables
@@ -785,6 +787,9 @@ Class MainForm
         SetRunning True
         Dim exitCode As Long = runner.Run(compiler.ExpandedScript)
         runner.Host.ShowProgress ""
+        ' The language of the run was the script's. Studio's own windows
+        ' are in English.
+        UseLanguages Nothing
         SetRunning False
         mView.RunningLine = 0
         SetPauseAtLines pauseWasOn

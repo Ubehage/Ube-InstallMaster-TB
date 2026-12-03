@@ -46,10 +46,10 @@ Module UninstallSetup
         Dim leftInPlace As String
         If Len(problem) = 0 Then problem = WrittenUninstall(runner, details, earlier, productId, leftInPlace)
         If Len(problem) > 0 Then
-            runner.Host.ShowMessage details.Title, "Uninstall could not be set up: " & problem & vbCrLf & vbCrLf & _
-                "The installation itself is complete. The program is not listed under Installed apps, and it cannot be removed automatically.", "Warning", "OK"
+            runner.Host.ShowMessage details.Title, SetupText("Finishing", "Uninstall Not Set Up", "REASON", problem) & vbCrLf & vbCrLf & _
+                SetupText("Finishing", "Not Listed"), "Warning", "OK"
         ElseIf Len(leftInPlace) > 0 Then
-            runner.Host.ShowMessage details.Title, leftInPlace & vbCrLf & vbCrLf & "The installation itself is complete.", "Warning", "OK"
+            runner.Host.ShowMessage details.Title, leftInPlace & vbCrLf & vbCrLf & SetupText("Finishing", "Installation Complete"), "Warning", "OK"
         End If
     End Sub
 
@@ -70,6 +70,8 @@ Module UninstallSetup
         runner.Log.RecordFile details.Uninstaller, "Remove"
         ListUnderInstalledApps runner, details
         runner.Log.RecordTitle details.Title
+        ' The uninstaller speaks the language the installation ended in.
+        If Len(LanguageInUse()) > 0 Then runner.Log.RecordLanguage LanguageInUse()
         ' What was installed with administrator rights, or for all users,
         ' needs the rights to be removed.
         If runner.NeedsAdministrator Or details.AllUsers Then runner.Log.RecordAdministrator
@@ -102,18 +104,18 @@ Module UninstallSetup
             Return False
         End If
         If LacksRightsToRemove(installation) Then
-            AddSentence leftInPlace, "The earlier version in " & place & " was left in place, because removing it needs administrator rights."
+            AddSentence leftInPlace, SetupText("Upgrading", "Left In Place", "FOLDER", place)
             Return False
         End If
 
-        runner.Host.ShowProgress "Removing the earlier version..."
+        runner.Host.ShowProgress SetupText("Upgrading", "Removing Earlier Version")
         Dim keptFiles As New Collection
         Dim problem As String = RemoveEarlierInstallation(installation, productId, runner.Log.Path, details.LogFile, details.AllUsers, carried, keptFiles)
         runner.Host.ShowProgress ""
-        If Len(problem) > 0 Then AddSentence leftInPlace, "The earlier version in " & place & " could not be removed completely: " & problem
+        If Len(problem) > 0 Then AddSentence leftInPlace, SetupText("Upgrading", "Not Removed Completely", "FOLDER", place, "REASON", problem)
         ' Said as uninstall says it.
         If keptFiles.Count > 0 Then
-            Dim list As String = "These files of the earlier version were changed after they were installed. They were kept, as its installer was set to do:"
+            Dim list As String = SetupText("Upgrading", "Kept Files")
             Dim path As Variant
             For Each path In keptFiles
                 list = list & vbCrLf & path

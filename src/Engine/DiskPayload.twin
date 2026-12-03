@@ -41,5 +41,10 @@ Class DiskPayload
         If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1092, "Register Uninstall", StubName & " was not found beside this program, so no uninstaller can be written."
         FileCopy stubPath, destination
         SetAttr destination, vbNormal
+        ' A compiled installer's uninstaller has the installer's languages
+        ' in it. This one gets them here. Without them it would only speak
+        ' English, which is no reason to be without an uninstaller.
+        On Error Resume Next
+        AddLanguagesTo destination, PackedLanguages(IncludedLanguages())
     End Sub
 End Class

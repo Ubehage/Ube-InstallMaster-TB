@@ -24,6 +24,9 @@ Module StandardVariables
         variables.SetValue "CRLF", vbCrLf
         variables.SetValue RestartVariable, "0"
         variables.SetValue RestartedVariable, "No"
+        ' LANGUAGE is not set here either: it starts from the script's
+        ' Settings and its languages (see ScriptRunner).
+        variables.SetValue WindowsLanguageVariable, WindowsDisplayLanguage()
         ' ALL_USERS is not set here: it starts from the script's Settings,
         ' which are not known yet (see InstallScope). Until then the three
         ' folders are those of every script that says nothing: all users.

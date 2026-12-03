@@ -1,0 +1,68 @@
+Document Type: UIL
+language
+  Name=English
+  English Name=English
+  Windows Language=en
+  Translated By=Ube InstallMaster
+end
+texts: Titles
+  Setup=Setup
+  Uninstall=Uninstall
+end
+texts: Buttons
+  OK=OK
+  Cancel=Cancel
+  Back=< Back
+  Next=Next >
+end
+texts: Dialogs
+  Must Be Filled In=This box must be filled in.
+  All Files=All files
+end
+texts: Select Language
+  Title=Language
+  Text=Select the language of the installation:
+end
+texts: Cancelling
+  Cancel Question=Do you want to cancel the installation?
+  Undoing=Undoing the changes made so far...
+  Rolled Back=The installation was cancelled. Everything it had changed has been undone.
+end
+texts: Errors
+  Could Not Continue=Setup could not continue.
+  Script Line=Script line %LINE%: %TEXT%
+  Changes Undone=The changes made so far were undone.
+  Cannot Start=Setup cannot start: %REASON%
+  No Script=This Setup program contains no installation script.
+  No Script=
+  No Script=Build an installer with Ube InstallMaster Studio.
+end
+texts: Administrator Rights
+  Not Given=Administrator rights are needed, and were not given. Nothing was changed.
+  Not Given For All Users=The installation needs administrator rights to install for all users, and they were not given. Nothing has been changed.
+end
+texts: Restarting
+  Install Needs Restart=The computer must be restarted to finish the installation.
+  Uninstall Needs Restart=The computer must be restarted to finish removing the program.
+  Restart Question=Do you want to restart now?
+  Restart Later=Choose No to restart later yourself.
+end
+texts: Finishing
+  Uninstall Not Set Up=Uninstall could not be set up: %REASON%
+  Not Listed=The installation itself is complete. The program is not listed under Installed apps, and it cannot be removed automatically.
+  Installation Complete=The installation itself is complete.
+end
+texts: Upgrading
+  Removing Earlier Version=Removing the earlier version...
+  Left In Place=The earlier version in %FOLDER% was left in place, because removing it needs administrator rights.
+  Not Removed Completely=The earlier version in %FOLDER% could not be removed completely: %REASON%
+  Kept Files=These files of the earlier version were changed after they were installed. They were kept, as its installer was set to do:
+end
+texts: Uninstalling
+  Remove Question=Do you want to remove %TITLE% from this computer?
+  Removed=%TITLE% has been removed.
+  Kept Files=These files were changed after they were installed. They were kept, as the installer was set to do:
+  This Program=this program
+  Log Missing=The install log '%FILE%' does not exist. The program may have been removed already.
+  Not A Log='%FILE%' is not an install log.
+end

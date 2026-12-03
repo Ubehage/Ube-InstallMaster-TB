@@ -35,15 +35,19 @@ Module SetupMain
         Dim logPath As String = SwitchValue("/U")
         If Len(logPath) > 0 Then ExitProcess UninstallFrom(logPath)
 
+        ' The languages this program carries: an installer's, which the
+        ' uninstaller it leaves has too.
+        Dim languages As Collection = UnpackLanguages(ReadPackageLanguages())
+
         If Not HasPackage() Then
-            If Not HasSwitch("/S") Then
-                MsgBox "This Setup program contains no installation script." & vbCrLf & vbCrLf & _
-                       "Build an installer with Ube InstallMaster Studio.", vbExclamation, "Setup"
-            End If
+            ' A program without a script that has languages is the
+            ' uninstaller of an installation, started without its install
+            ' log. The log beside it says which language to speak.
+            UseLanguages languages
+            SelectLanguage InstallLogLanguage(ParentPath(ProgramPath()) & "\" & InstallLogName)
+            If Not HasSwitch("/S") Then MsgBox SetupText("Errors", "No Script"), vbExclamation, SetupText("Titles", "Setup")
             ExitProcess 2
         End If
-
-        If PackageNeedsAdministrator() And Not IsElevated() Then ExitProcess ElevatedRun("Setup")
 
         Dim script As New InstallScript
         script.Parse ReadPackageScript()
@@ -52,8 +56,20 @@ Module SetupMain
         runner.NeedsAdministrator = PackageNeedsAdministrator()
         Set runner.Host = NewHost()
         Set runner.Payload = New PackagePayload
+        Set runner.Languages = languages
         DefineStandardVariables runner.Variables
         DefineCommandLineVariables runner.Variables, Command$()
+
+        ' What is said before the script runs is said in the language the
+        ' script will start in.
+        UseLanguages languages
+        If runner.Variables.Exists(LanguageVariable) Then
+            SelectLanguage runner.Variables.GetValue(LanguageVariable)
+        Else
+            SelectLanguage StartingLanguage(runner.Variables, script.Settings, languages)
+        End If
+        If PackageNeedsAdministrator() And Not IsElevated() Then ExitProcess ElevatedRun(SetupText("Titles", "Setup"))
+
         ' An installer whose script decides on all users while it runs
         ' starts itself again for the rights, and this may be that second
         ' instance: it takes over where the first one stood.
@@ -66,7 +82,9 @@ Module SetupMain
         Exit Sub
 
     Failed:
-        If Not HasSwitch("/S") Then MsgBox "Setup cannot start: " & Err.Description, vbCritical, "Setup"
+        ' Taken first: looking up a text would leave Err without it.
+        Dim reason As String = Err.Description
+        If Not HasSwitch("/S") Then MsgBox SetupText("Errors", "Cannot Start", "REASON", reason), vbCritical, SetupText("Titles", "Setup")
         ExitProcess exitCode
     End Sub
 
@@ -76,8 +94,13 @@ Module SetupMain
     ' it has ended. (It used to copy itself to the temporary directory and
     ' start the copy; that cost a second start of the program.)
     Private Function UninstallFrom(ByVal logPath As String) As Long
-        If InstallLogNeedsAdministrator(logPath) And Not IsElevated() Then Return ElevatedRun("Uninstall")
-        Dim exitCode As Long = RunUninstall(logPath, NewHost(), ProgramPath())
+        ' The uninstaller speaks the language the installation ended in,
+        ' which the log names, from the packs the installer left in it.
+        Dim languages As Collection = UnpackLanguages(ReadPackageLanguages())
+        UseLanguages languages
+        SelectLanguage InstallLogLanguage(logPath)
+        If InstallLogNeedsAdministrator(logPath) And Not IsElevated() Then Return ElevatedRun(SetupText("Titles", "Uninstall"))
+        Dim exitCode As Long = RunUninstall(logPath, NewHost(), ProgramPath(), languages)
         Dim finish As String = AfterExitCommand()
         If Len(finish) > 0 Then Shell finish, vbHide
         Return exitCode
@@ -88,7 +111,7 @@ Module SetupMain
     Private Function ElevatedRun(ByVal title As String) As Long
         Dim exitCode As Long = RunElevated()
         If exitCode <> ElevationDeclined Then Return exitCode
-        If Not HasSwitch("/S") Then MsgBox "Administrator rights are needed, and were not given. Nothing was changed.", vbExclamation, title
+        If Not HasSwitch("/S") Then MsgBox SetupText("Administrator Rights", "Not Given"), vbExclamation, title
         Return 1
     End Function
 

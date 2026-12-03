@@ -31,6 +31,8 @@ Class ScriptCompiler
     Private mHasOldUninstallLines As Boolean    ' a Register Uninstall or Open Log line gives the uninstall details
     Private mScopeLines As Collection           ' the lines that store into ALL_USERS
     Private mChangeLines As Collection          ' the lines that change the computer
+    Private mLanguages As Collection            ' the language packs the script has chosen, by name in capitals
+    Private mSelectLines As Collection          ' the Select Language lines
 
     Private Sub Class_Initialize()
         ClearResults
@@ -71,6 +73,13 @@ Class ScriptCompiler
     ' The script line of each entry in Errors.
     Public Property Get ErrorLines() As Collection
         Return mErrorLines
+    End Property
+
+    ' The language packs the script's Settings choose, read from the
+    ' lang-packs folders (see LanguagePacks). A test run uses these; an
+    ' installer carries them as PackedLanguages.
+    Public Property Get Languages() As Collection
+        Return mLanguages
     End Property
 
     ' Full paths of the files to pack, in resource order.
@@ -138,6 +147,7 @@ Class ScriptCompiler
                 CheckDllCall line, item
                 CheckConfigurationValue line, item
                 CheckOperationFields line, item
+                If StrComp(item.Action, "Select Language", vbTextCompare) = 0 Then mSelectLines.Add line
                 PackPicture line, item, scriptFolder
                 If StrComp(item.Action, "Install File(s)", vbTextCompare) = 0 And Not WithoutSourceFiles Then PackSource line, item, scriptFolder
             End If
@@ -145,6 +155,7 @@ Class ScriptCompiler
         Next
         Set mCompiled.Settings = script.Settings.Clone()
         CheckSettings script.Settings
+        CheckLanguages script.Settings, scriptFolder
         CheckUninstallFolder script
         CheckInstallScope script, layout
         FindIcon script, scriptFolder
@@ -169,7 +180,64 @@ Class ScriptCompiler
         mHasOldUninstallLines = False
         Set mScopeLines = New Collection
         Set mChangeLines = New Collection
+        Set mLanguages = New Collection
+        Set mSelectLines = New Collection
     End Sub
+
+    ' ------------------------------------------------------------ languages
+
+    ' Reads the language packs the Settings choose. A language without a
+    ' file, or with a file that is not a language pack, stops the build:
+    ' the installer would be without a language its author counts on.
+    Private Sub CheckLanguages(ByVal settings As ScriptItem, ByVal scriptFolder As String)
+        Dim problems As New Collection
+        Set mLanguages = LoadLanguages(settings, scriptFolder, problems)
+        Dim problem As Variant
+        For Each problem In problems
+            mErrors.Add CStr(problem)
+            mErrorLines.Add 0
+        Next
+
+        Dim chosen As Collection = LanguagesOf(settings)
+        Dim startsIn As String = DefaultLanguageOf(settings)
+        If Len(startsIn) > 0 AndAlso Not IsChosen(chosen, startsIn) Then
+            mErrors.Add "Settings: the default language '" & startsIn & "' is not one of the installer's languages" & IIf(chosen.Count = 0, ", which has none.", ".")
+            mErrorLines.Add 0
+        End If
+        If MatchesWindowsLanguage(settings) And chosen.Count = 0 Then
+            mWarnings.Add "Settings: the installer is set to match the language of Windows, but it has no languages to choose from, so it will be in English."
+            mWarningLines.Add 0
+        End If
+        Dim line As Variant
+        If chosen.Count < 2 Then
+            For Each line In mSelectLines
+                AddWarning CLng(line), "Select Language shows nothing in this installer: Settings give it " & IIf(chosen.Count = 0, "no languages", "one language") & ", and there must be two to choose from."
+            Next
+        End If
+    End Sub
+
+    Private Function IsChosen(ByVal chosen As Collection, ByVal name As String) As Boolean
+        On Error GoTo Missing
+        Dim found As String = chosen(UCase$(name))
+        Return True
+    Missing:
+        Return False
+    End Function
+
+    ' The chosen languages as the one text an installer carries.
+    Public Property Get PackedLanguageTexts() As String
+        Return PackedLanguages(mLanguages)
+    End Property
+
+    ' True when one of the chosen languages has a text of the author's
+    ' under this name, which makes it a variable without a line setting it.
+    Private Function IsLanguageText(ByVal name As String) As Boolean
+        Dim pack As LanguagePack
+        For Each pack In mLanguages
+            If pack.HasVariable(name) Then Return True
+        Next
+        Return False
+    End Function
 
     ' What a line means for uninstall, which is set up from Settings when
     ' the installation finishes. The two actions that used to do it get a
@@ -340,7 +408,7 @@ Class ScriptCompiler
             If finish = 0 Then Exit Do
             name = Mid$(folder, start + 1, finish - start - 1)
             If known.IsValidName(name) Then
-                isSet = known.Exists(name) Or compilerVariables.Exists(name) Or IsInstalledVariable(name)
+                isSet = known.Exists(name) Or compilerVariables.Exists(name) Or IsInstalledVariable(name) Or (mLanguages.Count > 0 And IsLanguageVariable(name)) Or IsLanguageText(name)
                 On Error Resume Next
                 If Not isSet Then isSet = mVariablesSet(UCase$(name))
                 On Error GoTo 0

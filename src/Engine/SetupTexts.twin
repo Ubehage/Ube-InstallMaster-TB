@@ -1,0 +1,231 @@
+Module SetupTexts
+    ' Every text of Setup's own that an end user can see, and the language
+    ' it is shown in.
+    '
+    ' A text is known by a section, which says where it is shown, and a
+    ' name. Its English is built in here, once: BuildTexts below is the one
+    ' list. A language pack (see LanguagePack) gives the same texts in
+    ' another language. SetupText returns a text in the language in use,
+    ' and the built-in English for a text that language does not have, and
+    ' when no language is in use at all.
+    '
+    ' Not here, and always English: the reason an action gives when it
+    ' fails (Err.Raise), what a test run notes, Studio's own windows and
+    ' the console runner's output. docs/script-format.md says why.
+    '
+    ' A value that is known only when the text is shown is written
+    ' %NAME% in the text and given to SetupText with its name.
+    '
+    ' The shipped English.uil is written from this list by the build
+    ' (UbeRunner english-pack), so the two cannot differ, and the language
+    ' test fails when another shipped pack lacks a text listed here or has
+    ' one that is not.
+
+    Private mBuiltIn As LanguagePack    ' the English built into the programs
+    Private mIncluded As Collection     ' the packs this run can use, by name in capitals
+    Private mActive As LanguagePack     ' the language in use; Nothing for the built-in English
+
+    ' ------------------------------------------------------------ the built-in English
+
+    ' The built-in texts as a language pack.
+    Public Function BuiltInTexts() As LanguagePack
+        If mBuiltIn Is Nothing Then BuildTexts
+        Return mBuiltIn
+    End Function
+
+    Private Sub BuildTexts()
+        Set mBuiltIn = New LanguagePack
+        mBuiltIn.FileName = BuiltInLanguage
+        mBuiltIn.Name = "English"
+        mBuiltIn.EnglishName = "English"
+        mBuiltIn.WindowsLanguage = "en"
+        mBuiltIn.TranslatedBy = "Ube InstallMaster"
+
+        ' Window titles, where the script gives none.
+        Define "Titles", "Setup", "Setup"
+        Define "Titles", "Uninstall", "Uninstall"
+
+        ' The buttons of Setup's own windows. The buttons of a message box
+        ' are drawn by Windows, in the language of Windows.
+        Define "Buttons", "OK", "OK"
+        Define "Buttons", "Cancel", "Cancel"
+        Define "Buttons", "Back", "< Back"
+        Define "Buttons", "Next", "Next >"
+
+        Define "Dialogs", "Must Be Filled In", "This box must be filled in."
+        Define "Dialogs", "All Files", "All files"
+
+        Define "Select Language", "Title", "Language"
+        Define "Select Language", "Text", "Select the language of the installation:"
+
+        Define "Cancelling", "Cancel Question", "Do you want to cancel the installation?"
+        Define "Cancelling", "Undoing", "Undoing the changes made so far..."
+        Define "Cancelling", "Rolled Back", "The installation was cancelled. Everything it had changed has been undone."
+
+        Define "Errors", "Could Not Continue", "Setup could not continue."
+        Define "Errors", "Script Line", "Script line %LINE%: %TEXT%"
+        Define "Errors", "Changes Undone", "The changes made so far were undone."
+        Define "Errors", "Cannot Start", "Setup cannot start: %REASON%"
+        Define "Errors", "No Script", "This Setup program contains no installation script." & vbCrLf & vbCrLf & "Build an installer with Ube InstallMaster Studio."
+
+        Define "Administrator Rights", "Not Given", "Administrator rights are needed, and were not given. Nothing was changed."
+        Define "Administrator Rights", "Not Given For All Users", "The installation needs administrator rights to install for all users, and they were not given. Nothing has been changed."
+
+        Define "Restarting", "Install Needs Restart", "The computer must be restarted to finish the installation."
+        Define "Restarting", "Uninstall Needs Restart", "The computer must be restarted to finish removing the program."
+        Define "Restarting", "Restart Question", "Do you want to restart now?"
+        Define "Restarting", "Restart Later", "Choose No to restart later yourself."
+
+        Define "Finishing", "Uninstall Not Set Up", "Uninstall could not be set up: %REASON%"
+        Define "Finishing", "Not Listed", "The installation itself is complete. The program is not listed under Installed apps, and it cannot be removed automatically."
+        Define "Finishing", "Installation Complete", "The installation itself is complete."
+
+        Define "Upgrading", "Removing Earlier Version", "Removing the earlier version..."
+        Define "Upgrading", "Left In Place", "The earlier version in %FOLDER% was left in place, because removing it needs administrator rights."
+        Define "Upgrading", "Not Removed Completely", "The earlier version in %FOLDER% could not be removed completely: %REASON%"
+        Define "Upgrading", "Kept Files", "These files of the earlier version were changed after they were installed. They were kept, as its installer was set to do:"
+
+        Define "Uninstalling", "Remove Question", "Do you want to remove %TITLE% from this computer?"
+        Define "Uninstalling", "Removed", "%TITLE% has been removed."
+        Define "Uninstalling", "Kept Files", "These files were changed after they were installed. They were kept, as the installer was set to do:"
+        Define "Uninstalling", "This Program", "this program"
+        Define "Uninstalling", "Log Missing", "The install log '%FILE%' does not exist. The program may have been removed already."
+        Define "Uninstalling", "Not A Log", "'%FILE%' is not an install log."
+    End Sub
+
+    Private Sub Define(ByVal section As String, ByVal name As String, ByVal english As String)
+        mBuiltIn.SetText section, name, english
+    End Sub
+
+    ' ------------------------------------------------------------ the language in use
+
+    ' Says which packs this run can use: those an installer carries, or
+    ' those a script has chosen. Nothing for none. The built-in English is
+    ' in use until SelectLanguage says otherwise.
+    Public Sub UseLanguages(ByVal packs As Collection)
+        If packs Is Nothing Then Set packs = New Collection
+        Set mIncluded = packs
+        Set mActive = Nothing
+    End Sub
+
+    ' The packs this run can use, in the order of the script's Settings.
+    Public Function IncludedLanguages() As Collection
+        If mIncluded Is Nothing Then Set mIncluded = New Collection
+        Return mIncluded
+    End Function
+
+    ' The pack of a language this run can use, by the name of its file,
+    ' or Nothing when the language is not included.
+    Public Function IncludedLanguage(ByVal name As String) As LanguagePack
+        On Error GoTo Missing
+        Return IncludedLanguages()(UCase$(Trim$(name)))
+    Missing:
+        Return Nothing
+    End Function
+
+    ' Makes a language the one in use and returns its pack. A language
+    ' that is not included means the built-in English: Nothing is returned.
+    Public Function SelectLanguage(ByVal name As String) As LanguagePack
+        Set mActive = IncludedLanguage(name)
+        Return mActive
+    End Function
+
+    ' The name of the language in use, or "" for the built-in English.
+    Public Function LanguageInUse() As String
+        If mActive Is Nothing Then Return ""
+        Return mActive.FileName
+    End Function
+
+    ' Brings everything into line with what the variable LANGUAGE says
+    ' now: the language in use, the variable itself, written as the pack
+    ' is named, the variable that holds the language's own name, and the
+    ' author's texts of that language, each of which becomes a variable.
+    ' The texts of a language that was in use before stay as they were
+    ' where the new one has none of that name.
+    Public Sub FollowLanguage(ByVal variables As ScriptVariables)
+        Dim pack As LanguagePack = SelectLanguage(variables.GetValue(LanguageVariable))
+        If pack Is Nothing Then
+            variables.SetValue LanguageNameVariable, BuiltInTexts().Name
+            Exit Sub
+        End If
+        variables.SetValue LanguageVariable, pack.FileName
+        variables.SetValue LanguageNameVariable, pack.Name
+        Dim name As Variant
+        For Each name In pack.VariableNames
+            variables.SetText CStr(name), pack.VariableText(CStr(name))
+        Next
+    End Sub
+
+    ' ------------------------------------------------------------ the texts
+
+    ' A text in the language in use, or in the built-in English when that
+    ' language does not have it. Up to three values that the text names
+    ' as %NAME% are filled in.
+    Public Function SetupText(ByVal section As String, ByVal name As String, _
+            Optional ByVal name1 As String = "", Optional ByVal value1 As String = "", _
+            Optional ByVal name2 As String = "", Optional ByVal value2 As String = "", _
+            Optional ByVal name3 As String = "", Optional ByVal value3 As String = "") As String
+        Dim text As String
+        Dim found As Boolean
+        If Not mActive Is Nothing Then
+            found = mActive.HasText(section, name)
+            If found Then text = mActive.Text(section, name)
+        End If
+        If Not found Then text = BuiltInTexts().Text(section, name)
+        If Len(name1) = 0 Then Return text
+
+        ' Filled in as a script fills in its variables, in one pass: a
+        ' value that happens to hold a percent sign is left as it is.
+        Dim values As New ScriptVariables
+        values.SetValue name1, value1
+        If Len(name2) > 0 Then values.SetValue name2, value2
+        If Len(name3) > 0 Then values.SetValue name3, value3
+        Return values.Expand(text)
+    End Function
+
+    ' ------------------------------------------------------------ checking a pack
+
+    ' What a pack lacks and what it has too much, measured against the
+    ' built-in texts: one line for each, or nothing when the pack has
+    ' exactly the texts the programs show.
+    Public Function PackDifferences(ByVal pack As LanguagePack) As Collection
+        Dim differences As New Collection
+        Dim entry As Variant
+        Dim separator As Long
+        For Each entry In BuiltInTexts().TextKeys
+            separator = InStr(entry, "|")
+            If Not pack.HasText(Left$(entry, separator - 1), Mid$(entry, separator + 1)) Then
+                differences.Add "Missing: " & Replace(entry, "|", " / ")
+            Else
+                AddMissingValues differences, CStr(entry), BuiltInTexts().Text(Left$(entry, separator - 1), Mid$(entry, separator + 1)), pack.Text(Left$(entry, separator - 1), Mid$(entry, separator + 1))
+            End If
+        Next
+        For Each entry In pack.TextKeys
+            separator = InStr(entry, "|")
+            If Not BuiltInTexts().HasText(Left$(entry, separator - 1), Mid$(entry, separator + 1)) Then differences.Add "Unknown: " & Replace(entry, "|", " / ")
+        Next
+        If Len(pack.Name) = 0 Then differences.Add "Missing: language / Name"
+        If Len(pack.WindowsLanguage) = 0 Then differences.Add "Missing: language / Windows Language"
+        Return differences
+    End Function
+
+    ' A value the English text names, such as %TITLE%, belongs in the
+    ' translation too: without it the user is not told what the text is about.
+    Private Sub AddMissingValues(ByVal differences As Collection, ByVal entry As String, ByVal english As String, ByVal translated As String)
+        Dim names As New ScriptVariables
+        Dim start As Long = InStr(english, "%")
+        Dim finish As Long
+        Do While start > 0
+            finish = InStr(start + 1, english, "%")
+            If finish = 0 Then Exit Do
+            If names.IsValidName(Mid$(english, start + 1, finish - start - 1)) Then
+                If InStr(1, translated, Mid$(english, start, finish - start + 1), vbTextCompare) = 0 Then
+                    differences.Add "No " & Mid$(english, start, finish - start + 1) & " in: " & Replace(entry, "|", " / ")
+                End If
+                start = InStr(finish + 1, english, "%")
+            Else
+                start = finish
+            End If
+        Loop
+    End Sub
+End Module
