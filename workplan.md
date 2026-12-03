@@ -40,6 +40,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | G-09 · Internet actions: check a connection, post, download | Done |
 | H-01 · The manual: HTML help shipped with the program | Done; approved by the owner, released with 0.10.0 |
 | W-10 · Test on Windows 10 | Done by the owner on 2026-12-02, with 0.10.1 |
+| L-01 · Language packs | Planned; the owner's decisions are recorded, not started |
 
 ## How to build and test
 
@@ -165,6 +166,22 @@ The owner rejected the first version the same day: "The website is ugly. It is a
 Contents: About (what InstallMaster is, Studio and Setup); Learn (a first installer step by step, then short guides on variables, dialogs, files, Windows, uninstall, testing and building); one page for every action with every field explained, failure, test runs, uninstall, and an example with its result; an A–Z index; one page for every dialog control. `tools\build.ps1` builds `help\` beside the built Studio and `tools\release.ps1` copies it to `dist\`, as for `templates\`. Written after the G tasks.
 
 **Done when** the owner accepts it, every action and control in the catalog has a page (checked by a script, so the manual cannot fall behind the catalog), and F1 opens the right page from Studio.
+
+### L-01 · Language packs (owner, 2026-12-03; planned, not started)
+
+The texts an installer shows in a language the author chooses, from files a user can edit. Decided by the owner on 2026-12-03:
+
+- A language pack is an external file that Studio reads when it runs, "exchangable and fully editable for the user".
+- The packs are in a sub-folder of the release, `lang-packs/`, beside the programs as `templates/` and `help/` are.
+- An English pack is shipped too, and it is as editable as any other ("It too should be fully customizable").
+- The programs still have English built in, as a fallback: "The built-in english language is only used if no external languages are found."
+- "When an installer is compiled, the selected languages are included in the executable and can be changed on runtime with a variable and/or a standard dialog."
+- An option makes the installer match the language of Windows. It is off until the author turns it on: "English is always the first default, regardless of localization. Until the user make their own choices and settings."
+- The buttons of Windows' own message boxes (Ja / Nej / Annuller on a Danish Windows) stay as they are for now: "It is what it is."
+
+Proposed and not yet decided by the owner: which Settings hold the choice of languages (a Languages tab was proposed); the dialog as an action, "Select Language", so that Setup still shows nothing a script line did not ask for; every line of the active pack also being a variable, so that the author's own texts (`%TEXT_WELCOME%`) are translated by the same files; what an installer shows when the pack in use lacks a line (proposed: the built-in English text for that line, never an empty message); the file's format and extension; the shipped English pack written by the build from the built-in texts, so that the two cannot drift apart.
+
+First step: count Setup's built-in texts and where they are in `src\Engine` and `src\Dialogs`.
 
 ## Handoff log
 
