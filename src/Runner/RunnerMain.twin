@@ -1,7 +1,7 @@
 Module RunnerMain
     ' UbeRunner: runs, lists, checks or builds a script from the command line.
     '
-    '   UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [NAME=value ...]
+    '   UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [--restart-as-is] [NAME=value ...]
     '   UbeRunner list  <script.uis>
     '   UbeRunner check <script.uis>
     '   UbeRunner format <script.uis>
@@ -20,6 +20,11 @@ Module RunnerMain
     ' button to press on each dialog in turn, such as --press=Next,Back,Next.
     ' --cancel-prompt ends the first prompt for a text, a directory or a
     ' file with Cancel, which asks whether to cancel the installation.
+    ' --restart-as-is makes a script that installs for all users start this
+    ' program again before its first change, as Setup does to get
+    ' administrator rights, but without asking for them: the hand-over of
+    ' variables and answers (see Handover) can then be tested. The second
+    ' instance is given /STATE=<file> and prints to the same output.
     '
     ' Exit codes: the script's own exit code for "run"; otherwise 0 for
     ' success, 1 when the script has errors, 2 for a bad command line.
@@ -169,6 +174,7 @@ Module RunnerMain
         Dim index As Long
         Dim argument As String
         Dim separator As Long
+        Dim stateFile As String
         For index = 3 To arguments.Count
             argument = CStr(arguments(index))
             separator = InStr(argument, "=")
@@ -176,6 +182,10 @@ Module RunnerMain
                 host.AnswerYes = False
             ElseIf argument = "--cancel-prompt" Then
                 host.CancelNextPrompt = True
+            ElseIf argument = "--restart-as-is" Then
+                runner.RestartForRights = rrAsIs
+            ElseIf StrComp(Left$(argument, Len(StateSwitch)), StateSwitch, vbTextCompare) = 0 Then
+                stateFile = Mid$(argument, Len(StateSwitch) + 1)
             ElseIf argument = "--simulate" Then
                 runner.Mode = rmSimulate
             ElseIf argument = "--preview" Or argument = "--dry-run" Or argument = "--walk" Then
@@ -191,6 +201,9 @@ Module RunnerMain
                 Return Usage()
             End If
         Next
+        ' The second instance of a run that started itself again: it takes
+        ' over the variables and the answers of the first.
+        If Len(stateFile) > 0 Then TakeOverState stateFile, runner
         Return runner.Run(script)
     End Function
 
@@ -232,7 +245,7 @@ Module RunnerMain
 
     Private Function Usage() As Long
         PrintLine "Usage:"
-        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [NAME=value ...]"
+        PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [--restart-as-is] [NAME=value ...]"
         PrintLine "  UbeRunner list  <script.uis>"
         PrintLine "  UbeRunner check <script.uis>"
         PrintLine "  UbeRunner format <script.uis>"

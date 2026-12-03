@@ -1,0 +1,148 @@
+Class RememberingHost
+    ' Stands between the interpreter and its host while a script runs, and
+    ' keeps track of what the user answers.
+    '
+    ' An installer that finds it needs administrator rights in the middle
+    ' of a run starts itself again, and the new instance runs the script
+    ' from the top (see Handover and docs/design.md). The user must not be
+    ' asked everything twice. So every answer the host gives is remembered
+    ' here (Given), and the new instance is handed the answers from before
+    ' the restart (Earlier). While the next of those is for the line and the
+    ' kind of question that is asking, it is given back without anything
+    ' being shown, as a silent run passes over a dialog.
+    '
+    ' Everything that is not a question goes straight to the host.
+
+    Implements ISetupHost
+
+    Public Host As ISetupHost           ' the real one
+    Public Given As GivenAnswers        ' what the user answered in this run
+    Public Earlier As GivenAnswers      ' what the user answered before the installer was started again
+
+    ' The script line being run. ScriptRunner sets it; 0 when no line is.
+    Public ScriptLine As Long
+
+    Private Const MessageKind As String = "Message"
+    Private Const TextKind As String = "Text"
+    Private Const DirectoryKind As String = "Directory"
+    Private Const FileKind As String = "File"
+    Private Const DialogKind As String = "Dialog"
+    Private Const AcceptedResult As String = "OK"       ' a prompt that was not cancelled
+
+    Private Sub Class_Initialize()
+        Set Given = New GivenAnswers
+        Set Earlier = New GivenAnswers
+    End Sub
+
+    ' True when the question that is asking was answered before the
+    ' restart. The answer is then in result and text, and the variables a
+    ' dialog stored are set.
+    Private Function AnsweredEarlier(ByVal kind As String, ByRef result As String, ByRef text As String, Optional ByVal variables As ScriptVariables = Nothing) As Boolean
+        If ScriptLine = 0 Then Return False
+        If Not Earlier.Take(ScriptLine, kind, result, text, variables) Then Return False
+        Host.Note ScriptLine, "Answered before the restart: " & kind & IIf(Len(result) > 0, " -> " & result, "")
+        Return True
+    End Function
+
+    Private Function ISetupHost_ShowMessage(ByVal title As String, ByVal text As String, ByVal icon As String, ByVal buttons As String) As String
+        Dim answer As String
+        Dim unused As String
+        If AnsweredEarlier(MessageKind, answer, unused) Then Return answer
+        answer = Host.ShowMessage(title, text, icon, buttons)
+        Given.Remember ScriptLine, MessageKind, answer
+        Return answer
+    End Function
+
+    ' The three prompts. One that was cancelled is remembered too, as
+    ' Cancel: the user was then asked whether to cancel the installation,
+    ' said No, and saw the prompt again, and passing over must take the
+    ' same three steps to stay in line with the answers.
+    Private Function ISetupHost_PromptText(ByVal title As String, ByVal description As String, ByRef value As String) As Boolean
+        Dim result As String
+        If AnsweredEarlier(TextKind, result, value) Then Return result = AcceptedResult
+        Dim accepted As Boolean = Host.PromptText(title, description, value)
+        RememberPrompt TextKind, accepted, value
+        Return accepted
+    End Function
+
+    Private Function ISetupHost_BrowseDirectory(ByVal title As String, ByVal description As String, ByRef path As String) As Boolean
+        Dim result As String
+        If AnsweredEarlier(DirectoryKind, result, path) Then Return result = AcceptedResult
+        Dim accepted As Boolean = Host.BrowseDirectory(title, description, path)
+        RememberPrompt DirectoryKind, accepted, path
+        Return accepted
+    End Function
+
+    Private Function ISetupHost_BrowseFile(ByVal title As String, ByVal filter As String, ByVal saving As Boolean, ByRef path As String) As Boolean
+        Dim result As String
+        If AnsweredEarlier(FileKind, result, path) Then Return result = AcceptedResult
+        Dim accepted As Boolean = Host.BrowseFile(title, filter, saving, path)
+        RememberPrompt FileKind, accepted, path
+        Return accepted
+    End Function
+
+    Private Sub RememberPrompt(ByVal kind As String, ByVal accepted As Boolean, ByVal entered As String)
+        If accepted Then
+            Given.Remember ScriptLine, kind, AcceptedResult, entered
+        Else
+            Given.Remember ScriptLine, kind, "Cancel"
+        End If
+    End Sub
+
+    ' A dialog stores its answers in variables itself. Which ones is found
+    ' by comparing the variables before and after it.
+    Private Function ISetupHost_ShowDialog(ByVal dialog As ScriptItem, ByVal variables As ScriptVariables, ByVal canGoBack As Boolean, ByVal keepOpen As Boolean, ByVal pictureFile As String) As String
+        Dim role As String
+        Dim unused As String
+        If AnsweredEarlier(DialogKind, role, unused, variables) Then Return role
+        Dim before As ScriptVariables = CopyOf(variables)
+        role = Host.ShowDialog(dialog, variables, canGoBack, keepOpen, pictureFile)
+        Given.Remember ScriptLine, DialogKind, role, "", ChangedSince(before, variables)
+        Return role
+    End Function
+
+    Private Function CopyOf(ByVal variables As ScriptVariables) As ScriptVariables
+        Dim copy As New ScriptVariables
+        Dim name As Variant
+        For Each name In variables.Names
+            copy.SetValue CStr(name), variables.GetValue(CStr(name))
+        Next
+        Return copy
+    End Function
+
+    ' The variables that are new, or hold another value than they did.
+    Private Function ChangedSince(ByVal before As ScriptVariables, ByVal after As ScriptVariables) As ScriptVariables
+        Dim changed As New ScriptVariables
+        Dim name As Variant
+        For Each name In after.Names
+            If Not before.Exists(CStr(name)) OrElse before.GetValue(CStr(name)) <> after.GetValue(CStr(name)) Then
+                changed.SetValue CStr(name), after.GetValue(CStr(name))
+            End If
+        Next
+        Return changed
+    End Function
+
+    Private Sub ISetupHost_EndWizard()
+        Host.EndWizard
+    End Sub
+
+    Private Sub ISetupHost_ShowFileProgress(ByVal done As Long, ByVal total As Long, ByVal fileName As String)
+        Host.ShowFileProgress done, total, fileName
+    End Sub
+
+    Private Sub ISetupHost_ShowProgress(ByVal text As String)
+        Host.ShowProgress text
+    End Sub
+
+    Private Sub ISetupHost_Note(ByVal lineNumber As Long, ByVal text As String)
+        Host.Note lineNumber, text
+    End Sub
+
+    Private Function ISetupHost_ConfirmRestart(ByVal uninstalling As Boolean) As Boolean
+        Return Host.ConfirmRestart(uninstalling)
+    End Function
+
+    Private Sub ISetupHost_ReportError(ByVal lineNumber As Long, ByVal lineText As String, ByVal message As String)
+        Host.ReportError lineNumber, lineText, message
+    End Sub
+End Class

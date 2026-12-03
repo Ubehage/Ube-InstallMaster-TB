@@ -10,6 +10,11 @@ Class InstallScript
     ' fields are written as a block before the first line, when there are any.
     Public Settings As ScriptItem
 
+    ' True when the text this script was read from held names of an earlier
+    ' version (see EarlierNames). The script holds the names of today, and
+    ' is saved with them.
+    Public HadEarlierNames As Boolean
+
     Private mItems As Collection
 
     Private Sub Class_Initialize()
@@ -121,6 +126,7 @@ Class InstallScript
         Dim line As String
         Dim trimmed As String
         Dim separator As Long
+        Dim renamed As Boolean
 
         For lineNumber = 0 To UBound(lines)
             line = lines(lineNumber)
@@ -151,6 +157,9 @@ Class InstallScript
                     inSettings = False
                     Set current = Nothing
                 Else
+                    ' A line written by an earlier version may hold names
+                    ' that have changed since.
+                    If UseCurrentNames(current) Then renamed = True
                     parsed.Add current
                     Set current = Nothing
                 End If
@@ -182,6 +191,7 @@ Class InstallScript
         If Not current Is Nothing Then ParseError UBound(lines), "The last item has no 'end'."
         Set mItems = parsed
         Set Settings = parsedSettings
+        HadEarlierNames = renamed
     End Sub
 
     Private Sub ParseError(ByVal zeroBasedLine As Long, ByVal message As String)

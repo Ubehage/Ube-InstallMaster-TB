@@ -29,6 +29,8 @@ Class ScriptCompiler
     Private mVariablesSet As Collection         ' variables that some line of the script sets, by upper-case name
     Private mChangesComputer As Boolean         ' the script has a line that changes the computer
     Private mHasOldUninstallLines As Boolean    ' a Register Uninstall or Open Log line gives the uninstall details
+    Private mScopeLines As Collection           ' the lines that store into ALL_USERS
+    Private mChangeLines As Collection          ' the lines that change the computer
 
     Private Sub Class_Initialize()
         ClearResults
@@ -130,6 +132,7 @@ Class ScriptCompiler
                 CheckCondition line, item, definition
                 NoteAdministratorNeed line, item
                 NoteForUninstall line, item, definition
+                NoteForInstallScope line, item, definition
                 CheckControls line, item
                 CheckReplaceRule line, item, definition
                 CheckDllCall line, item
@@ -143,6 +146,7 @@ Class ScriptCompiler
         Set mCompiled.Settings = script.Settings.Clone()
         CheckSettings script.Settings
         CheckUninstallFolder script
+        CheckInstallScope script, layout
         FindIcon script, scriptFolder
         SettleAdministratorRights script.Settings
         Return mErrors.Count = 0
@@ -163,6 +167,8 @@ Class ScriptCompiler
         Set mVariablesSet = New Collection
         mChangesComputer = False
         mHasOldUninstallLines = False
+        Set mScopeLines = New Collection
+        Set mChangeLines = New Collection
     End Sub
 
     ' What a line means for uninstall, which is set up from Settings when
@@ -182,17 +188,124 @@ Class ScriptCompiler
             Case "register uninstall"
                 mHasOldUninstallLines = True
                 AddWarning line, "Register Uninstall is no longer needed: uninstall is set up from Settings when the installation finishes. This line's details are used in place of the ones in Settings."
-            Case "open/close install.log"
+            Case "stop/resume recording"
                 If StrComp(ItemValue(item, "Operation"), "Open Log", vbTextCompare) = 0 Then
                     If Len(Trim$(ItemValue(item, "File"))) > 0 Then
                         mHasOldUninstallLines = True
-                        AddWarning line, "Open/Close Install.log: Open Log is no longer needed, because the installer records what it does from its first line. The file this line names is used as the install log, in place of the uninstall folder in Settings."
+                        AddWarning line, "Stop/Resume Recording: Open Log is no longer needed, because the installer records what it does from its first line. The file this line names is used as the install log, in place of the uninstall folder in Settings."
                     Else
-                        AddWarning line, "Open/Close Install.log: Open Log is no longer needed, because the installer records what it does from its first line. This line does nothing."
+                        AddWarning line, "Stop/Resume Recording: Open Log is no longer needed, because the installer records what it does from its first line. This line does nothing."
                     End If
                 End If
         End Select
     End Sub
+
+    ' ------------------------------------------------------------ all users or the current user
+
+    ' Whether the program is installed for all users (the variable
+    ' ALL_USERS) may only change before the installer has changed
+    ' anything; a line that changes it later fails when the script runs.
+    ' This notes the lines that store into the variable and the lines that
+    ' change the computer, for CheckInstallScope.
+    Private Sub NoteForInstallScope(ByVal line As Long, ByVal item As ScriptItem, ByVal definition As ActionDef)
+        If ItemMakesChanges(item) Then mChangeLines.Add line
+        Dim stores As Boolean = StoresIntoAllUsers(item, definition)
+        Dim control As ScriptItem
+        For Each control In item.Controls
+            If Not FindControlType(control.Action) Is Nothing Then
+                If StoresIntoAllUsers(control, FindControlType(control.Action)) Then stores = True
+            End If
+        Next
+        If stores Then mScopeLines.Add line
+    End Sub
+
+    ' True when a field of the line that names a variable to store into
+    ' names ALL_USERS. A condition only reads its variable, and the names
+    ' of labels are not variables.
+    Private Function StoresIntoAllUsers(ByVal item As ScriptItem, ByVal definition As ActionDef) As Boolean
+        If Not definition.FindField("Comparison") Is Nothing Then Return False
+        If StrComp(item.Action, "Label", vbTextCompare) = 0 Or StrComp(item.Action, "Jump To", vbTextCompare) = 0 Then Return False
+        Dim field As FieldDef
+        For Each field In definition.Fields
+            If field.Kind = fkVariable AndAlso StrComp(ItemValue(item, field.Key), AllUsersVariable, vbTextCompare) = 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' Warns about each line that stores into ALL_USERS where a line that
+    ' changes the computer can have run before it: because one stands
+    ' above it, or because the script can come back to it, round a loop,
+    ' by a jump backwards, or with Back in a wizard. The first is seen by
+    ' position alone. The second says only that it can happen: which way a
+    ' script really goes is known when it runs, and there the rule is
+    ' enforced in every case (ScriptRunner.KeepInstallScope).
+    Private Sub CheckInstallScope(ByVal script As InstallScript, ByVal layout As ScriptLayout)
+        Dim Rule As String = " " & AllUsersVariable & " may only change before the installer has changed anything: if this line gives it another value by then, the installation fails and is rolled back."
+        If mScopeLines.Count = 0 Or mChangeLines.Count = 0 Then Exit Sub
+        Dim firstChange As Long = mChangeLines(1)
+        Dim storing As Variant
+        Dim line As Long
+        Dim way As String
+        For Each storing In mScopeLines
+            line = storing
+            If firstChange < line Then
+                AddWarning line, script.Item(line).Action & " stores into " & AllUsersVariable & " after line " & MainLineOf(mExpanded, firstChange) & " has changed the computer." & Rule
+            ElseIf layout.IsValid Then
+                way = WayBackTo(script, layout, line)
+                If Len(way) > 0 Then AddWarning line, script.Item(line).Action & " stores into " & AllUsersVariable & ", and the script can come back to this line after a line below it has changed the computer (" & way & ")." & Rule
+            End If
+        Next
+    End Sub
+
+    ' How a script can return to a line after a line below it that changes
+    ' the computer has run, or "" when no way is seen: a loop that holds
+    ' both, a jump from below the change to a label at or above the line,
+    ' or a wizard in which the line is a page, the change follows it, and a
+    ' later page has a way Back.
+    Private Function WayBackTo(ByVal script As InstallScript, ByVal layout As ScriptLayout, ByVal line As Long) As String
+        Dim change As Variant
+        Dim changeLine As Long
+        Dim other As Long
+        Dim labelLine As Long
+        For Each change In mChangeLines
+            changeLine = change
+            If changeLine > line Then
+                For other = 1 To script.Count
+                    If other <= line And layout.Role(other) = brLoop Then
+                        If layout.BlockEnd(other) >= changeLine Then Return "the loop that starts at line " & MainLineOf(mExpanded, other)
+                    End If
+                    If other < line And StrComp(script.Item(other).Action, "Wizard Loop", vbTextCompare) = 0 And StrComp(script.Item(line).Action, "Custom Dialog", vbTextCompare) = 0 Then
+                        If LaterPageIn(script, changeLine, layout.BlockEnd(other)) Then Return "Back in the wizard that starts at line " & MainLineOf(mExpanded, other)
+                    End If
+                    If other > changeLine And StrComp(script.Item(other).Action, "Jump To", vbTextCompare) = 0 Then
+                        labelLine = LineOfLabel(script,ItemValue(script.Item(other), "Label"))
+                        If labelLine > 0 And labelLine <= line Then Return "the Jump To at line " & MainLineOf(mExpanded, other)
+                    End If
+                Next
+            End If
+        Next
+        Return ""
+    End Function
+
+    ' True when a Custom Dialog stands after 'after' and before 'blockEnd'.
+    Private Function LaterPageIn(ByVal script As InstallScript, ByVal after As Long, ByVal blockEnd As Long) As Boolean
+        Dim line As Long
+        For line = after + 1 To blockEnd - 1
+            If StrComp(script.Item(line).Action, "Custom Dialog", vbTextCompare) = 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' The line of the label with this name, or 0.
+    Private Function LineOfLabel(ByVal script As InstallScript, ByVal name As String) As Long
+        Dim line As Long
+        For line = 1 To script.Count
+            If StrComp(script.Item(line).Action, "Label", vbTextCompare) = 0 Then
+                If StrComp(ItemValue(script.Item(line), "Name"), name, vbTextCompare) = 0 Then Return line
+            End If
+        Next
+        Return 0
+    End Function
 
     Private Sub NoteVariablesSet(ByVal item As ScriptItem, ByVal definition As ActionDef)
         Dim field As FieldDef
@@ -311,7 +424,7 @@ Class ScriptCompiler
                 why = ProtectedWrite(item, "Path")
             Case "read/write binary file"
                 If StrComp(ItemValue(item, "Operation"), "Write", vbTextCompare) = 0 Then why = ProtectedWrite(item, "File")
-            Case "edit ini file", "open/close install.log", "insert line into text file"
+            Case "edit ini file", "stop/resume recording", "insert line into text file"
                 why = ProtectedWrite(item, "File")
             Case "create shortcut"
                 why = ProtectedWrite(item, "Shortcut")
@@ -420,6 +533,11 @@ Class ScriptCompiler
             mAdministratorReason = "Settings has this turned on"
             Exit Sub
         End If
+        ' An installer for all users asks whatever that switch says.
+        If InstallsForAllUsers(settings) Then
+            mAdministratorReason = "Settings say it installs for all users"
+            Exit Sub
+        End If
         Dim index As Long
         Dim line As Long
         For index = 1 To mRightsLines.Count
@@ -430,14 +548,8 @@ Class ScriptCompiler
         ' Uninstall is set up from Settings when the installation finishes,
         ' and that can need the rights as well.
         If HasUninstallSupport(settings) And mChangesComputer And Not mHasOldUninstallLines Then
-            Dim why As String
-            If UninstallForAllUsers(settings) Then
-                why = "lists the program for all users"
-            ElseIf NamesProtectedLocation(UninstallFolderOf(settings)) Then
-                why = "writes the uninstaller to " & UninstallFolderOf(settings)
-            End If
-            If Len(why) > 0 Then
-                mWarnings.Add "Settings: uninstall " & why & ". That needs administrator rights, which this installer does not ask for."
+            If NamesProtectedLocation(UninstallFolderOf(settings)) Then
+                mWarnings.Add "Settings: uninstall writes the uninstaller to " & UninstallFolderOf(settings) & ". That needs administrator rights, which this installer does not ask for."
                 mWarningLines.Add 0
             End If
         End If

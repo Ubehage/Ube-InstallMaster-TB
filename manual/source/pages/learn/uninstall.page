@@ -1,7 +1,7 @@
 title: Uninstall
 lede: You do not write an uninstaller, and you do not ask for one either. Every installer records what it changes, and when it finishes it leaves an uninstaller and an entry under Installed apps. Uninstall is that record read backwards.
 keywords: uninstall remove install log installed apps add remove programs uninstaller record settings
-see: learn/cancelling, learn/settings, Open/Close Install.log, Add Text to Install.log, learn/restarts, learn/replacing-files, learn/first-installer
+see: learn/cancelling, learn/settings, Stop/Resume Recording, Add Text to Install.log, learn/restarts, learn/replacing-files, learn/first-installer
 ---
 <h2 id="by-itself" data-nav="By itself">It happens by itself</h2>
 <p>An installer writes down every change it makes, from its first line. No line of your script has to ask for that. What becomes of the record depends on how the installation ends:</p>
@@ -12,17 +12,18 @@ see: learn/cancelling, learn/settings, Open/Close Install.log, Add Text to Insta
 <p>An installation that changed nothing uninstall could undo is not listed: there would be nothing to remove.</p>
 
 <h2 id="settings" data-nav="The details">The details are in Settings</h2>
-<p>How the program is listed, and where the uninstaller goes, is said once for the whole installer, under <b>Uninstall</b> in <a href="@/learn/settings.html">Settings</a>:</p>
+<p>How the program is listed, and where the uninstaller goes, is said once for the whole installer, on the <b>Uninstall</b> tab of <a href="@/learn/settings.html">Settings</a>:</p>
 <div class="table"><table>
 <thead><tr><th>Setting</th><th>What it is</th></tr></thead>
 <tbody>
 <tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>What Installed apps shows. Leave them empty and the installer's own product name, company and version are used.</td></tr>
 <tr><td><b>Uninstall folder</b></td><td>Where <code>Uninstall.exe</code> and <code>Install.log</code> are put. Empty, it is <code>%MAINDIR%</code>.</td></tr>
-<tr><td><b>List the program for all users of the computer</b></td><td>Unticked, the program is listed for the user who installs it. Ticked, for everyone, which needs <a href="@/learn/administrator-rights.html">administrator rights</a>. Match it to where the files go.</td></tr>
+<tr><td><b>Product ID</b></td><td>The code Windows knows the entry by. Studio makes it; you only keep it. See <a href="@/learn/settings.html#product-id">Settings</a>.</td></tr>
 </tbody></table></div>
+<p>Whether the program is listed for everyone or for the user who installs it is not said here. It follows <b>Install for</b> on the Installer tab, or what your script has made of <code>ALL_USERS</code> by the time it finishes: see <a href="@/learn/administrator-rights.html">Administrator rights</a>.</p>
 <p>All four texts may hold variables. They are filled in when the installation finishes, so <code>%MAINDIR%</code> is the directory the user chose in your wizard, and a name such as <code>%APPTITLE%</code> is whatever your script set it to.</p>
 <div class="callout trap"><strong>The uninstall folder must be known by the end.</strong><p>If its variable was never set, the installer cannot tell where to put the uninstaller. It does not fail the installation over that: it says what is wrong, and ends as an installer without uninstall support would. Compile warns you when no line of the script sets the variable, so you hear of it first.</p></div>
-<p>Keep the name the same from version to version. Windows knows the entry by it, and a new name gets a second entry.</p>
+<p>You may change the name from version to version. Windows knows the entry by the Product ID and not by the name, so installing a new version under a new name replaces the old entry: name, publisher, version and all.</p>
 
 <h2 id="recorded">What is recorded</h2>
 <div class="table"><table>
@@ -58,12 +59,12 @@ see: learn/cancelling, learn/settings, Open/Close Install.log, Add Text to Insta
 <li>The file actions have <b>When uninstalling</b>: <code>Keep</code> leaves the file where it is.</li>
 <li>The others have a box <b>Undo this when uninstalling</b>, ticked unless you untick it: [[Create Directory]], [[Edit INI File]], [[Insert Line Into Text File]], [[Read/Update Text File]], [[Read/Write Binary File]], [[Edit Registry]], [[Create Shortcut]], [[Self-Register OCXs/DLLs]], [[Register Font]], [[Create Service]] and [[Add Directory to Path]].</li>
 </ul>
-<p>For a whole stretch of lines, bracket them with [[Open/Close Install.log]]:</p>
+<p>For a whole stretch of lines, bracket them with [[Stop/Resume Recording]]:</p>
 ~~~script
 Install File(s) files\*.* to %MAINDIR%
-Install.log: Stop Writing
+Stop Recording
 Install File(s) defaults.ini to %MAINDIR%\settings.ini
-Install.log: Resume Writing
+Resume Recording
 ~~~
 <p>All three are about uninstall, later. A <a href="@/learn/cancelling.html">cancelled installation</a> is put back whole, these lines included: it never came about, so nothing of it is worth keeping.</p>
 
@@ -77,10 +78,13 @@ Uninstall.exe /U "C:\Program Files\My App\Install.log" /S
 
 <h2 id="updates" data-nav="Over an older version">Installing over an older version</h2>
 <p>When the uninstall folder already holds an <code>Install.log</code>, the new records are added to it. Installing a new version over an old one keeps the old records, and one uninstall removes both.</p>
+<p>The entry under Installed apps is the same one, because the <a href="@/learn/settings.html#product-id">Product ID</a> is the same. The new installer writes its own name, publisher and version into it, so a renamed product shows its new name and is still listed once.</p>
+<div class="callout trap"><strong>Install the new version to the folder of the old one.</strong><p>The entry points to one uninstaller. If version 2 goes to another folder than version 1 did, the entry is version 2's from then on, and what version 1 left in its folder stays there with nothing to remove it. An installation directory that does not carry the version in its name avoids that.</p></div>
 
 <h2 id="without" data-nav="Without uninstall">An installer without uninstall</h2>
 <p>Some installers have nothing to take back later: a one-off tool, a patch, files copied to a folder the user chose. For those, untick <b>Include uninstall support</b> in Settings. Such an installer still undoes an installation that is cancelled or fails. But when it finishes, it throws its record away: no uninstaller, no install log, no entry under Installed apps.</p>
 
 <h2 id="older-scripts" data-nav="Older scripts">Scripts from before version 0.11</h2>
-<p>Until version 0.11 a script had to ask for all this itself, with an <code>Open Log</code> line and a [[Register Uninstall]] line. Such a script still works, and is listed once, as before: a Register Uninstall line gives the details in place of Settings, and the file an Open Log line names is used as the install log. Compile gives a warning for each of the two lines. To bring a script up to date, put the details in Settings and delete both.</p>
+<p>Until version 0.11 a script had to ask for all this itself, with an <code>Open Log</code> line and a [[Register Uninstall]] line. Such a script still works, and is listed once, as before: a Register Uninstall line gives the details in place of Settings, and the file an Open Log line names is used as the install log. Compile gives a warning for each of the two lines. To bring a script up to date, put the details in Settings and delete both; but see [[Register Uninstall]] first if your users have the old version installed.</p>
 <p>One thing is different for such a script: what it does <em>before</em> its Open Log line is now recorded too.</p>
+<p>The action that held <code>Open Log</code> was called Open/Close Install.log then, with <code>Stop Writing</code> and <code>Resume Writing</code>. It is [[Stop/Resume Recording]] now. Studio shows the lines of an old script under the new names, and they do what they did.</p>

@@ -189,21 +189,21 @@ Module ActionsSystem
         SendMessageTimeoutW BroadcastWindow, SettingChange, 0, StrPtr("Environment"), AbortIfHung, 2000, answer
     End Sub
 
-    ' Stop Writing and Resume Writing bracket lines whose work uninstall is
-    ' to leave. Open Log is from before the installer kept its record by
-    ' itself (0.11): there is nothing left to open. A script from then
-    ' still says with it where its install log is to be, and that is
+    ' Stop Recording and Resume Recording bracket lines whose work
+    ' uninstall is to leave. Open Log is from before the installer kept its
+    ' record by itself (0.11): there is nothing left to open. A script from
+    ' then still says with it where its install log is to be, and that is
     ' honoured when the installation finishes (see UninstallSetup).
-    Public Sub DoInstallLog(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
+    Public Sub DoStopResumeRecording(ByVal runner As ScriptRunner, ByVal item As ScriptItem)
         Select Case LCase$(ItemValue(item, "Operation"))
             Case "open log"
                 If Len(runner.Arg(item, "File")) > 0 Then runner.OpenedLogFile = runner.Arg(item, "File")
-            Case "stop writing"
+            Case "stop recording"
                 runner.Log.StopWriting
-            Case "resume writing"
+            Case "resume recording"
                 runner.Log.ResumeWriting
             Case Else
-                Err.Raise vbObjectError + 1073, "Open/Close Install.log", "Unknown operation '" & ItemValue(item, "Operation") & "'."
+                Err.Raise vbObjectError + 1073, item.Action, "Unknown operation '" & ItemValue(item, "Operation") & "'."
         End Select
     End Sub
 

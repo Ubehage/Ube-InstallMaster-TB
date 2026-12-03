@@ -12,8 +12,8 @@ example: Two remarks explain a step, with an empty one between the parts of the 
 >    Browse for Directory into MAINDIR
 > End
 > Rem
-> Rem  From here on, everything is recorded for uninstall.
-> Install.log: Open Log %MAINDIR%\Install.log
+> Rem  The files. Subdirectories are installed too.
+> Install File(s) files\*.* to %MAINDIR%
 result: The user never sees any of the three remarks. Setup passes over them and carries out the other lines.
 see: learn/lines-and-blocks, learn/templates, Label
 
@@ -227,7 +227,7 @@ example: The compiler block closes before the ordinary lines go on.
 > Compiler If WITH_SAMPLES Equals "Yes" then
 >    Install File(s) samples\*.* to %MAINDIR%\samples
 > Compiler End
-> Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
+> Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
 result: The shortcut is created by every build. The samples are in the installer only when <code>WITH_SAMPLES</code> is <code>Yes</code>.
 see: Compiler Variable If, Compiler Variable Else, End Statement
 

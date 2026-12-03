@@ -1,22 +1,23 @@
-== Open/Close Install.log
-keywords: install log uninstall record stop resume keep
+== Stop/Resume Recording
+keywords: install log uninstall record recording stop resume keep open close writing
 overview:
-<p>Open/Close Install.log stops and resumes recording for uninstall. Lines between <b>Stop Writing</b> and <b>Resume Writing</b> do their work as usual, and uninstall leaves that work in place. Use it for a stretch of lines whose result should stay when the program is removed: the user's settings file, a folder for their data.</p>
-<p>You never have to open the log. An installer records what it changes from its first line, by itself.</p>
-@Operation: <code>Stop Writing</code> and <code>Resume Writing</code> bracket lines you do not want undone by uninstall. <code>Open Log</code> is from scripts written before version 0.11 and is only offered in a line that has it; it no longer does anything.
+<p>Stop/Resume Recording stops and resumes recording for uninstall. Lines between <b>Stop Recording</b> and <b>Resume Recording</b> do their work as usual, and uninstall leaves that work in place. Use it for a stretch of lines whose result should stay when the program is removed: the user's settings file, a folder for their data.</p>
+<p>You never have to start the recording. An installer records what it changes from its first line, by itself.</p>
+@Operation: <code>Stop Recording</code> and <code>Resume Recording</code> bracket lines you do not want undone by uninstall. <code>Open Log</code> is from scripts written before version 0.11 and is only offered in a line that has it; it no longer does anything.
 @File: Only for <code>Open Log</code> in an older script: the file named here is used as the install log, and its folder as the uninstall folder, in place of the one in Settings.
 details:
 <p>For a single line, its own setting is simpler: <b>When uninstalling</b> on the file actions, <b>Undo this when uninstalling</b> on the others. This action is for several lines at once.</p>
-<p>Stopping the log is about uninstall only. An installation that is <a href="@/learn/cancelling.html">cancelled or fails</a> is put back whole, the lines in between included.</p>
+<p>Stopping is about uninstall only. An installation that is <a href="@/learn/cancelling.html">cancelled or fails</a> is put back whole, the lines in between included.</p>
 <p>What is and is not recorded is listed in <a href="@/learn/uninstall.html">Uninstall</a>.</p>
+<p>Until version 0.11 this action was called <b>Open/Close Install.log</b>, and its operations <code>Stop Writing</code> and <code>Resume Writing</code>. A script that still says so works as it did. Studio shows its lines under the new names, and saves them that way.</p>
 testrun: Simulate carries it out in the sandbox. Preview skips it.
-uninstall: Nothing of its own to undo. The log file itself is removed at the end of an uninstall.
-example: A settings file the user will edit is installed while writing is stopped, so uninstall leaves it.
+uninstall: Nothing of its own to undo.
+example: A settings file the user will edit is installed while recording is stopped, so uninstall leaves it.
 > Install File(s) files\*.* to %MAINDIR%
-> Install.log: Stop Writing
+> Stop Recording
 > Install File(s) defaults.ini to %MAINDIR%\settings.ini
-> Install.log: Resume Writing
-> Create Shortcut %PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
+> Resume Recording
+> Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
 result: Uninstall removes the program's files and the shortcut. The settings file was not recorded for uninstall, so it stays, and so does the directory that still holds it.
 see: Add Text to Install.log, learn/uninstall, learn/cancelling, Install File(s)
 
@@ -31,7 +32,7 @@ uninstall: Nothing to undo. The line goes when the log does.
 example: The log notes who installed the program and from where.
 > Add Text to Install.log "Version %VERSION% installed from %INST%"
 result: The log holds a readable line such as "Version 2.1 installed from D:\Downloads" among its records.
-see: Open/Close Install.log, learn/uninstall, Remark
+see: Stop/Resume Recording, learn/uninstall, Remark
 
 == Register Uninstall
 keywords: uninstaller installed apps add remove programs control panel settings older scripts
@@ -43,10 +44,10 @@ overview:
 @Uninstaller: The full path of the uninstaller to write. The install log goes into the same folder.
 @Publisher: Your name or your company's, shown beside the program.
 @Version: The version shown beside the program.
-@Scope: <code>All Users</code> lists the program for everyone and needs administrator rights. <code>Current User</code> lists it for this user only.
+@Scope: <code>All Users</code> lists the program for everyone and needs administrator rights. <code>Current User</code> lists it for this user only. In a script with this line, it decides, and not <b>Install for</b> in Settings.
 details:
 <p>The line writes nothing at the moment it runs. It only says what the details are; the uninstaller and the entry are written when the installation finishes. Compile gives a warning for the line, to remind you that it can go.</p>
-<p>To bring a script up to date: copy the title, publisher and version into Settings, tick <b>List the program for all users of the computer</b> there if the scope was All Users, and delete this line and the <code>Open Log</code> line. One thing changes when you do: the entry's registry name becomes the name shown in Windows, so a version installed with the old script gets a second entry unless the two were the same.</p>
+<p>To bring a script up to date: copy the title, publisher and version into Settings, set <b>Install for</b> there to match the scope, and delete this line and the <code>Open Log</code> line. One thing changes when you do: the entry is then known to Windows by the script's <a href="@/learn/settings.html#product-id">Product ID</a> and no longer by this line's registry name, so a version installed with the old script keeps its own entry beside the new one. If your users have the old version installed, leave this line in.</p>
 fails: A path for the uninstaller that is not full does not stop the script. When the installation finishes, a message says that uninstall could not be set up.
 testrun: Simulate notes the details and writes the uninstaller into its sandbox at the end. Preview skips the line.
 uninstall: The uninstaller and the entry in Windows are recorded like everything else, so uninstall removes itself last.
@@ -54,4 +55,4 @@ example: The ending of an installer written before version 0.11.
 > Install File(s) files\*.* to %MAINDIR%
 > Register Uninstall "My App"
 result: When the installation finishes, Installed apps in Windows Settings lists <code>My App</code>, exactly as it did when this line did the work itself.
-see: learn/uninstall, learn/settings, Open/Close Install.log, learn/administrator-rights
+see: learn/uninstall, learn/settings, Stop/Resume Recording, learn/administrator-rights

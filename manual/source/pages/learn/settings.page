@@ -1,33 +1,57 @@
 title: Settings
-lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whether it asks for administrator rights, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.
-keywords: settings product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps
+lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.
+keywords: settings product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs
 see: learn/administrator-rights, learn/uninstall, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
 ---
-<p>Settings are saved in the script file, and changing them can be undone like any other edit.</p>
+<p>The window has three tabs: <b>Installer</b>, <b>Uninstall</b> and <b>Compiler variables</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
 
-<h2 id="details" data-nav="Details">The installer's details</h2>
+<h2 id="details" data-nav="Installer">The Installer tab</h2>
 <div class="table"><table>
 <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><b>Product name</b>, <b>Company</b>, <b>Description</b>, <b>Version</b>, <b>Copyright</b></td><td>Written into the installer as its version information, which Windows shows in the file's properties. Without a description, the product name is used. The uninstaller carries the same details.</td></tr>
-<tr><td><b>Installer file</b></td><td>The file Compile writes: a name, or a path relative to the script, such as <code>out\MyApp-Setup</code>. <code>.exe</code> is added when it is missing. Without this setting, the installer is named after the script.</td></tr>
 <tr><td><b>Icon</b></td><td>An <code>.ico</code> file beside the script. It becomes the icon of the installer, of its windows, and of its uninstaller.</td></tr>
+<tr><td><b>Installer file name</b></td><td>The file Compile writes: a name, or a path relative to the script, such as <code>out\MyApp-Setup</code>. <code>.exe</code> is added when it is missing. Without this setting, the installer is named after the script.</td></tr>
 <tr><td><b>Ask for administrator rights when the installer starts</b></td><td>On unless you turn it off. See <a href="@/learn/administrator-rights.html">Administrator rights</a> before you do.</td></tr>
-<tr><td><b>Uninstall</b></td><td>Whether a finished installation can be removed, and how it is listed in Windows. See below.</td></tr>
-<tr><td><b>Compiler variables</b></td><td>Names and values that exist when the installer is built. See <a href="@/learn/compiler-variables.html">Compiler variables</a>.</td></tr>
+<tr><td><b>Install for</b></td><td><b>All users of the computer</b>, or <b>Only the user who installs it</b>. See below.</td></tr>
 </tbody></table></div>
 
-<h2 id="uninstall" data-nav="Uninstall">Uninstall</h2>
-<p>The right half of the window says what happens when an installation finishes.</p>
+<h2 id="install-for" data-nav="Install for">Install for: everyone, or one user</h2>
+<p>Every new script installs for <b>all users of the computer</b>. Change it to <b>Only the user who installs it</b> for a program that one person installs for themselves, without an administrator.</p>
+<p>The choice does three things:</p>
+<ul>
+<li>It decides where the program is listed under Installed apps: for everyone, or for that one user.</li>
+<li>It decides what <code>%APP_PROGRAMS%</code>, <code>%APP_STARTMENU%</code> and <code>%APP_DESKTOP%</code> stand for: the Start menu and Desktop of everyone, or the user's own. Put your <a href="@/learn/shortcuts.html">shortcuts</a> there and they are always in the right place.</li>
+<li>An installer for all users asks for <a href="@/learn/administrator-rights.html">administrator rights</a> when it starts, whatever the box above says. It could not do its work without them.</li>
+</ul>
+<p>Where your <em>files</em> go is still up to your script. Install to <code>%PROGRAM_FILES%</code> for all users, and to a folder below <code>%LOCALAPPDATA%\Programs</code> for one.</p>
+<p>The setting is where a variable starts: <code>ALL_USERS</code>, which holds <code>Yes</code> or <code>No</code>. Your script can change it, which is how an installer lets the user choose. <a href="@/learn/administrator-rights.html#asking">Administrator rights</a> shows how.</p>
+
+<h2 id="uninstall" data-nav="Uninstall">The Uninstall tab</h2>
+<p>This tab says what happens when an installation finishes.</p>
 <div class="table"><table>
 <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><b>Include uninstall support</b></td><td>On unless you turn it off. On, a finished installation gets an uninstaller and an entry under Installed apps, without a script line asking for it. Off, the installer throws its record away when it finishes: nothing is listed, and nothing can be removed automatically. Either way, an installation that is <a href="@/learn/cancelling.html">cancelled or fails</a> is put back as it was.</td></tr>
-<tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>How the program is listed under Installed apps. An empty box takes the product name, the company or the version from the left half.</td></tr>
+<tr><td><b>Name in Windows</b>, <b>Publisher</b>, <b>Version</b></td><td>How the program is listed under Installed apps. An empty box takes the product name, the company or the version from the Installer tab.</td></tr>
 <tr><td><b>Uninstall folder</b></td><td>The folder that receives <code>Uninstall.exe</code> and <code>Install.log</code>. Empty, it is <code>%MAINDIR%</code>.</td></tr>
-<tr><td><b>List the program for all users of the computer</b></td><td>Unticked, the entry is the installing user's own. Ticked, it is everyone's, which needs administrator rights.</td></tr>
+<tr><td><b>Product ID</b></td><td>What makes your product the same product from one version to the next. See below.</td></tr>
 </tbody></table></div>
 <p>The four texts may hold script variables, and are filled in when the installation finishes. That is how the uninstall folder can be the directory the user picked in your wizard. <a href="@/learn/uninstall.html">Uninstall</a> has the whole story.</p>
+
+<h2 id="product-id" data-nav="Product ID">The Product ID</h2>
+<p>Windows has to know that version 2 of your program is the same program as version 1, so that it replaces the entry under Installed apps and does not add a second one. The name cannot tell it: names change. So every script gets a <b>Product ID</b>, a long code such as <code>{3F2504E0-4F89-41D3-9A0C-0305E82C3301}</code> that means nothing and never changes. Windows knows the entry by it. Your users never see it.</p>
+<ul>
+<li><b>You do not make it.</b> Studio gives a script with uninstall support its ID the first time you open Settings or press Compile, and saves it with the script. The box shows it and cannot be typed in.</li>
+<li><b>Keep it.</b> As long as the ID stays, you can change the product's name, publisher and version as you like. Installing the new version updates the same entry with all three.</li>
+<li><b>New ID</b> makes another one. Use it when you have copied a script to make an installer for a <em>different</em> product: without a new ID, the two products would share one entry, and each would overwrite the other's.</li>
+<li>A script started from a <a href="@/learn/templates.html">template</a> always gets an ID of its own.</li>
+</ul>
+<div class="callout trap"><strong>Save As does not make a new ID.</strong><p>A copy of a script is the same product until you say otherwise. That is right for a new version kept in a new file, and wrong for a new product. For a new product, press <b>New ID</b>.</p></div>
+<p>A script without an ID, such as one written before version 0.11 and never opened in Studio since, is known to Windows by the name it is listed under, as it always was.</p>
+
+<h2 id="compiler-variables" data-nav="Compiler variables">The Compiler variables tab</h2>
+<p>Names and values that exist when the installer is built. A script that does not use them leaves the list empty. See <a href="@/learn/compiler-variables.html">Compiler variables</a>.</p>
 
 <h2 id="version" data-nav="Version">Writing a version</h2>
 <p>A version is one to four numbers from 0 to 65535, with full stops between them: <code>2</code>, <code>2.1</code>, <code>2.1.0.37</code>.</p>

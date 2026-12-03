@@ -30,6 +30,7 @@ If MAINDIR Equals "" then
 End
 ~~~
 <p>Quotes group words and are taken off. The variables also reach an installer that goes through the consent prompt.</p>
+<p>One variable needs no help from the script: <code>ALL_USERS=No</code> or <code>ALL_USERS=Yes</code> on the command line says whom the program is installed for, in place of <b>Install for</b> in Settings. See <a href="@/learn/administrator-rights.html#asking">Administrator rights</a>.</p>
 
 <h2 id="exit-codes">Exit codes</h2>
 <div class="table"><table>
@@ -40,5 +41,5 @@ End
 <tr><td><code>1</code></td><td>A line failed; or the user cancelled a prompt, or a wizard that keeps the default exit code. The installation was undone.</td></tr>
 <tr><td><code>3010</code></td><td>Done, and a <a href="@/learn/restarts.html">restart</a> is needed to finish.</td></tr>
 </tbody></table></div>
-<p>An installer that asks for administrator rights and is refused at the consent prompt never starts. The caller then gets Windows' own error, not an exit code from your script.</p>
+<p>An installer that asks for administrator rights and is refused at the consent prompt never starts. The caller then gets Windows' own error, not an exit code from your script. An installer that asks only later, because its script chose all users, ends with code 1 when it is refused, having changed nothing.</p>
 <p>The uninstaller has a silent mode too: see <a href="@/learn/uninstall.html#the-user">Uninstall</a>.</p>

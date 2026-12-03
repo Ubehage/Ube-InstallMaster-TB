@@ -23,6 +23,20 @@ Module StandardVariables
         variables.SetValue "CMDLINE", Command$()
         variables.SetValue "CRLF", vbCrLf
         variables.SetValue RestartVariable, "0"
+        variables.SetValue RestartedVariable, "No"
+        ' ALL_USERS is not set here: it starts from the script's Settings,
+        ' which are not known yet (see InstallScope). Until then the three
+        ' folders are those of every script that says nothing: all users.
+        DefineScopeFolders variables, True
+    End Sub
+
+    ' The three folders an installer puts its shortcuts in, for the choice
+    ' between all users and the current user: the Start menu's Programs
+    ' folder, the Start menu, and the Desktop.
+    Public Sub DefineScopeFolders(ByVal variables As ScriptVariables, ByVal forAllUsers As Boolean)
+        variables.SetValue "APP_PROGRAMS", ShellFolder(IIf(forAllUsers, &H17, &H2))
+        variables.SetValue "APP_STARTMENU", ShellFolder(IIf(forAllUsers, &H16, &HB))
+        variables.SetValue "APP_DESKTOP", ShellFolder(IIf(forAllUsers, &H19, &H10))
     End Sub
 
     ' The full path of the running executable.

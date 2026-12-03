@@ -17,7 +17,14 @@ Module SetupMain
     ' makes Windows ask before it starts, and its uninstaller is a copy with
     ' the same manifest. Should either find itself running without the rights
     ' all the same (an uninstaller written by a test run in Studio, say), it
-    ' starts itself again through the Windows consent prompt. Others never ask.
+    ' starts itself again through the Windows consent prompt. So does an
+    ' installer whose script decides, while it runs, to install for all
+    ' users: before its first change it starts itself again and hands over
+    ' its state in a file named by /STATE="<file>" (see Handover). Others
+    ' never ask.
+    '
+    '   Setup.exe /RESTARTASIS   for tests: that restart is done without asking
+    '                            for rights, since a test cannot answer the prompt
 
     Private Declare PtrSafe Sub ExitProcess Lib "kernel32" (ByVal exitCode As Long)
 
@@ -47,6 +54,11 @@ Module SetupMain
         Set runner.Payload = New PackagePayload
         DefineStandardVariables runner.Variables
         DefineCommandLineVariables runner.Variables, Command$()
+        ' An installer whose script decides on all users while it runs
+        ' starts itself again for the rights, and this may be that second
+        ' instance: it takes over where the first one stood.
+        runner.RestartForRights = IIf(HasSwitch(RestartAsIsSwitch), rrAsIs, rrWithRights)
+        If Len(StateFileGiven()) > 0 Then TakeOverState StateFileGiven(), runner
 
         exitCode = runner.Run(script)
         runner.Host.ShowProgress ""

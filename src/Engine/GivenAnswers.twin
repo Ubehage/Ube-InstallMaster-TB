@@ -1,0 +1,100 @@
+Class GivenAnswers
+    ' The answers a user has given while a script ran, in the order they
+    ' were given: the button of a message, the text of a prompt, what a
+    ' dialog stored. An installer that starts itself again for administrator
+    ' rights hands them over (see Handover), so that the new instance does
+    ' not ask a second time.
+    '
+    ' An answer is kept as the lines it has in the state file: one line
+    ' that names the script line, the kind of question and the result, then
+    ' one for the text of a prompt, and one for each variable a dialog set.
+    '
+    '   Answer  <script line>  <Message, Text, Directory, File or Dialog>  <result>
+    '   Text    <the text or path that was entered>
+    '   Set     <variable>  <value>
+    '
+    ' Values that may hold anything are escaped as in the install log.
+
+    Private Const AnswerRecord As String = "Answer"
+    Private Const TextRecord As String = "Text"
+    Private Const SetRecord As String = "Set"
+
+    Private mAnswers As Collection      ' one text per answer, its lines separated by line feeds
+
+    Private Sub Class_Initialize()
+        Set mAnswers = New Collection
+    End Sub
+
+    Public Property Get Count() As Long
+        Return mAnswers.Count
+    End Property
+
+    ' Adds an answer. 'stored' holds the variables a dialog set, when it
+    ' set any.
+    Public Sub Remember(ByVal line As Long, ByVal kind As String, ByVal result As String, Optional ByVal text As String = "", Optional ByVal stored As ScriptVariables = Nothing)
+        Dim answer As String = AnswerRecord & vbTab & line & vbTab & kind & vbTab & EscapedLogValue(result)
+        If Len(text) > 0 Then answer = answer & vbLf & TextRecord & vbTab & EscapedLogValue(text)
+        If Not stored Is Nothing Then
+            Dim name As Variant
+            For Each name In stored.Names
+                answer = answer & vbLf & SetRecord & vbTab & CStr(name) & vbTab & EscapedLogValue(stored.GetValue(CStr(name)))
+            Next
+        End If
+        mAnswers.Add answer
+    End Sub
+
+    ' Takes the oldest answer, when it was given at this script line to
+    ' this kind of question: returns True, with its result and text, and
+    ' sets the variables it stored. When the oldest answer is for something
+    ' else, the script has taken another way than it did then. None of the
+    ' answers can be trusted any more: all are dropped, and False is returned.
+    Public Function Take(ByVal line As Long, ByVal kind As String, ByRef result As String, ByRef text As String, ByVal variables As ScriptVariables) As Boolean
+        If mAnswers.Count = 0 Then Return False
+        Dim lines() As String = Split(CStr(mAnswers(1)), vbLf)
+        Dim fields() As String = Split(lines(0), vbTab)
+        If CLng(fields(1)) <> line Or fields(2) <> kind Then
+            Set mAnswers = New Collection
+            Return False
+        End If
+        mAnswers.Remove 1
+        result = UnescapedLogValue(fields(3))
+        Dim index As Long
+        For index = 1 To UBound(lines)
+            fields = Split(lines(index), vbTab)
+            Select Case fields(0)
+                Case TextRecord: text = UnescapedLogValue(fields(1))
+                Case SetRecord: variables.SetValue fields(1), UnescapedLogValue(fields(2))
+            End Select
+        Next
+        Return True
+    End Function
+
+    ' The answers as the lines of a state file.
+    Public Function FileLines() As String
+        Dim text As String
+        Dim answer As Variant
+        For Each answer In mAnswers
+            text = text & Replace(CStr(answer), vbLf, vbCrLf) & vbCrLf
+        Next
+        Return text
+    End Function
+
+    ' Reads one line of a state file. Returns False for a line that is not
+    ' part of an answer.
+    Public Function ReadFileLine(ByVal line As String) As Boolean
+        Dim fields() As String = Split(line, vbTab)
+        Select Case fields(0)
+            Case AnswerRecord
+                If UBound(fields) < 3 Then Return False
+                mAnswers.Add line
+            Case TextRecord, SetRecord
+                If mAnswers.Count = 0 Then Return False
+                Dim last As String = CStr(mAnswers(mAnswers.Count)) & vbLf & line
+                mAnswers.Remove mAnswers.Count
+                mAnswers.Add last
+            Case Else
+                Return False
+        End Select
+        Return True
+    End Function
+End Class

@@ -7,7 +7,7 @@ see: about/studio-and-setup, learn/first-installer, learn/index, actions/index
 ~~~script
 Set Variable MAINDIR to %PROGRAM_FILES%\My App
 Install File(s) files\*.* to %MAINDIR%
-Create Shortcut %COMMON_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
+Create Shortcut %APP_PROGRAMS%\My App.lnk to %MAINDIR%\app.exe
 ~~~
 <p>Those three lines are a working installer: they install a folder of files and add a Start menu entry. The program can be removed from Windows afterwards, without a line asking for it.</p>
 

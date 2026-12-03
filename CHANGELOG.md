@@ -6,6 +6,14 @@ What changed in each version of Ube InstallMaster, newest first. The text of a v
 
 - Added rollback: an installation that is cancelled or fails is put back as it was. Installed files go, replaced and deleted files come back, and registry and INI values get what they held before.
 - Added a question before cancelling: Cancel in a wizard or a prompt asks "Do you want to cancel the installation?" first.
+- Added a message after a cancelled installation, "The installation was cancelled. Everything it had changed has been undone.", shown only when something had been changed.
+- Added "Install for" in Settings: all users of the computer, which every script is unless it says otherwise, or only the user who installs. An installer for all users asks for administrator rights when it starts.
+- Changed what turning off "Ask for administrator rights" does: the installer still asks while it installs for all users. A script that has it turned off needs "Install for" set to only the user who installs, or its installer asks again.
+- Added the variable `ALL_USERS`, which a script can change to let the user choose, and `APP_PROGRAMS`, `APP_STARTMENU` and `APP_DESKTOP`, which are the Start menu and Desktop of whomever the installer installs for.
+- Added getting administrator rights during an installation: when a script chooses all users in an installer that did not ask at the start, it asks before its first change and does not put its questions to the user a second time.
+- Added a Product ID in Settings, which Studio makes. A new version replaces the entry under Installed apps even when the program has been renamed.
+- Changed the Settings window to three tabs: Installer, Uninstall, Compiler variables.
+- Changed the name of Open/Close Install.log to Stop/Resume Recording, with Stop Recording and Resume Recording. Scripts with the old names keep working.
 - Added an option on Exit Installation for whether the changes made so far are undone: when the exit code is not 0, always, or never.
 - Changed uninstall to be set up by the installer itself. The name, publisher, version and folder are in Settings, under Uninstall, and a script no longer needs Open Install.log or Register Uninstall. Scripts that have those lines keep working.
 - Changed "Include uninstall support" in Settings to take effect: without it, a finished installation leaves no uninstaller and is not listed under Installed apps.

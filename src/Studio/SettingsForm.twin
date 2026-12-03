@@ -1,10 +1,21 @@
 [FormDesignerId("7C1D4E90-2B63-4F18-A5D2-000000000206")]
 [PredeclaredId]
 Class SettingsForm
-    ' What a script holds besides its lines (see ScriptSettings): the
-    ' details Windows shows for the installer file, the two switches for
-    ' administrator rights and uninstall support, and the compiler
+    ' What a script holds besides its lines (see ScriptSettings), on three
+    ' tabs: the installer (the details Windows shows for its file, the
+    ' administrator rights, whom it installs for), uninstall (the support
+    ' switch, how the program is listed, the Product ID), and the compiler
     ' variables. An author who needs none of them never has to open this.
+    '
+    ' The tabs are three buttons. Every control of the window belongs to
+    ' one tab and is shown with it; ShowTab says which. A control added to
+    ' the form must be added there.
+
+    Private Enum SettingsTab
+        stInstaller
+        stUninstall
+        stVariables
+    End Enum
 
     Private mNames As Collection        ' the compiler variables, in order
     Private mValues As Collection       ' their values, by upper-case name
@@ -12,13 +23,12 @@ Class SettingsForm
     Private mScriptFolder As String
     Private mAskedBefore As Boolean     ' whether the installer asked for administrator rights when the window opened
     Private mSupportedBefore As Boolean ' whether the installer had uninstall support when the window opened
+    Private mTab As SettingsTab
 
     ' Edits the settings in place. Returns False when the author cancels,
     ' leaving them unchanged.
     Public Function EditSettings(ByVal settings As ScriptItem, ByVal script As InstallScript, ByVal scriptFolder As String) As Boolean
         mScriptFolder = scriptFolder
-        DetailsHeader.FontBold = True
-        VariablesHeader.FontBold = True
         ProductText.Text = settings.GetField(ProductNameField)
         CompanyText.Text = settings.GetField(CompanyField)
         DescriptionText.Text = settings.GetField(DescriptionField)
@@ -28,14 +38,19 @@ Class SettingsForm
         InstallerText.Text = settings.GetField(InstallerFileField)
         mAskedBefore = AsksForAdministrator(settings)
         AdministratorCheck.Value = IIf(mAskedBefore, vbChecked, vbUnchecked)
-        UninstallHeader.FontBold = True
+        AllUsersOption.Value = InstallsForAllUsers(settings)
+        CurrentUserOption.Value = Not InstallsForAllUsers(settings)
+
         mSupportedBefore = HasUninstallSupport(settings)
         UninstallCheck.Value = IIf(mSupportedBefore, vbChecked, vbUnchecked)
         UninstallNameText.Text = settings.GetField(UninstallNameField)
         UninstallPublisherText.Text = settings.GetField(UninstallPublisherField)
         UninstallVersionText.Text = settings.GetField(UninstallVersionField)
         UninstallFolderText.Text = settings.GetField(UninstallFolderField)
-        UninstallAllUsersCheck.Value = IIf(UninstallForAllUsers(settings), vbChecked, vbUnchecked)
+        ' The ID is made by Studio and not typed: the box can be read and
+        ' copied from, and New ID replaces what it holds.
+        ProductIdText.Locked = True
+        ProductIdText.Text = settings.GetField(ProductIdField)
         ShowUninstallDetails
 
         Set mNames = New Collection
@@ -48,12 +63,106 @@ Class SettingsForm
         Next
         ShowVariables -1
 
+        TabLine.BackColor = vbButtonShadow
+        Me.KeyPreview = True
+        ShowTab stInstaller
         mAccepted = False
         Me.Show vbModal
         If mAccepted Then Store settings
         EditSettings = mAccepted
         Unload Me
     End Function
+
+    ' ------------------------------------------------------------ tabs
+
+    Private Sub InstallerTab_Click()
+        ShowTab stInstaller
+    End Sub
+
+    Private Sub UninstallTab_Click()
+        ShowTab stUninstall
+    End Sub
+
+    Private Sub VariablesTab_Click()
+        ShowTab stVariables
+    End Sub
+
+    ' Ctrl+Page Down and Ctrl+Page Up go to the next and the previous tab,
+    ' as in other windows with tabs, and so does Ctrl+Tab.
+    Private Sub Form_KeyDown(KeyCode As Integer, Shift As Integer)
+        If (Shift And vbCtrlMask) = 0 Then Exit Sub
+        Dim forward As Boolean
+        Select Case KeyCode
+            Case vbKeyPageDown: forward = True
+            Case vbKeyPageUp: forward = False
+            Case vbKeyTab: forward = ((Shift And vbShiftMask) = 0)
+            Case Else: Exit Sub
+        End Select
+        KeyCode = 0
+        Dim nextTab As Long = (mTab + IIf(forward, 1, 2)) Mod 3
+        ShowTab nextTab
+    End Sub
+
+    ' Shows the controls of one tab and hides the others. The button of the
+    ' tab that is open is in bold.
+    Private Sub ShowTab(ByVal which As SettingsTab)
+        mTab = which
+        InstallerTab.FontBold = (which = stInstaller)
+        UninstallTab.FontBold = (which = stUninstall)
+        VariablesTab.FontBold = (which = stVariables)
+
+        Dim shown As Boolean = (which = stInstaller)
+        DetailsNote.Visible = shown
+        ProductLabel.Visible = shown
+        ProductText.Visible = shown
+        CompanyLabel.Visible = shown
+        CompanyText.Visible = shown
+        DescriptionLabel.Visible = shown
+        DescriptionText.Visible = shown
+        VersionLabel.Visible = shown
+        VersionText.Visible = shown
+        CopyrightLabel.Visible = shown
+        CopyrightText.Visible = shown
+        IconLabel.Visible = shown
+        IconText.Visible = shown
+        IconBrowse.Visible = shown
+        InstallerLabel.Visible = shown
+        InstallerText.Visible = shown
+        AdministratorCheck.Visible = shown
+        InstallForLabel.Visible = shown
+        AllUsersOption.Visible = shown
+        CurrentUserOption.Visible = shown
+        InstallForNote.Visible = shown
+
+        shown = (which = stUninstall)
+        UninstallCheck.Visible = shown
+        UninstallNote.Visible = shown
+        UninstallNameLabel.Visible = shown
+        UninstallNameText.Visible = shown
+        UninstallPublisherLabel.Visible = shown
+        UninstallPublisherText.Visible = shown
+        UninstallVersionLabel.Visible = shown
+        UninstallVersionText.Visible = shown
+        UninstallFolderLabel.Visible = shown
+        UninstallFolderText.Visible = shown
+        UninstallFolderNote.Visible = shown
+        ProductIdLabel.Visible = shown
+        ProductIdText.Visible = shown
+        NewIdButton.Visible = shown
+        ProductIdNote.Visible = shown
+
+        shown = (which = stVariables)
+        VariablesNote.Visible = shown
+        VariableList.Visible = shown
+        RemoveButton.Visible = shown
+        NameLabel.Visible = shown
+        NameText.Visible = shown
+        ValueLabel.Visible = shown
+        ValueText.Visible = shown
+        SetButton.Visible = shown
+    End Sub
+
+    ' ------------------------------------------------------------ installer
 
     Private Sub IconBrowse_Click()
         Dim path As String = ChooseFileToOpen(Me.hWnd, "Choose the installer's icon", "Icons|*.ico", mScriptFolder)
@@ -73,6 +182,8 @@ Class SettingsForm
 
     ' The uninstall details are of use only with uninstall support. They
     ' are greyed out without it, and kept, in case it is turned on again.
+    ' A script with uninstall support has a Product ID: one is made here
+    ' when it has none, and kept when the window is closed with OK.
     Private Sub ShowUninstallDetails()
         Dim wanted As Boolean = (UninstallCheck.Value = vbChecked)
         UninstallNameLabel.Enabled = wanted
@@ -83,8 +194,24 @@ Class SettingsForm
         UninstallVersionText.Enabled = wanted
         UninstallFolderLabel.Enabled = wanted
         UninstallFolderText.Enabled = wanted
-        UninstallAllUsersCheck.Enabled = wanted
         UninstallFolderNote.Enabled = wanted
+        ProductIdLabel.Enabled = wanted
+        ProductIdText.Enabled = wanted
+        NewIdButton.Enabled = wanted
+        ProductIdNote.Enabled = wanted
+        If wanted And Len(Trim$(ProductIdText.Text)) = 0 Then ProductIdText.Text = NewProductId()
+    End Sub
+
+    ' Another ID makes another product of the script, which is right for a
+    ' script that was copied to install something else, and wrong for a
+    ' new version of the same program.
+    Private Sub NewIdButton_Click()
+        If MsgBox("With a new Product ID, Windows takes the next installer for a different program:" & vbCrLf & vbCrLf & _
+                  "  - a version that is installed already keeps its own entry under Installed apps" & vbCrLf & _
+                  "  - the new installer adds a second entry beside it" & vbCrLf & vbCrLf & _
+                  "That is right for a script that was copied to install another product. For a new version of the same program, keep the ID." & vbCrLf & vbCrLf & _
+                  "Make a new Product ID?", vbExclamation Or vbOKCancel Or vbDefaultButton2, Me.Caption) <> vbOK Then Exit Sub
+        ProductIdText.Text = NewProductId()
     End Sub
 
     ' ------------------------------------------------------------ compiler variables
@@ -114,6 +241,7 @@ Class SettingsForm
         Dim checker As New ScriptVariables
         If Not checker.IsValidName(name) Then
             MsgBox "'" & name & "' is not a valid variable name." & vbCrLf & vbCrLf & VariableNameRule, vbExclamation, Me.Caption
+            ShowTab stVariables
             NameText.SetFocus
             Exit Sub
         End If
@@ -151,6 +279,7 @@ Class SettingsForm
         Dim version As String = Trim$(VersionText.Text)
         If Len(version) > 0 And Len(VersionProblem(version)) > 0 Then
             MsgBox "'" & version & "' cannot be used as a version." & vbCrLf & vbCrLf & VersionProblem(version), vbExclamation, Me.Caption
+            ShowTab stInstaller
             VersionText.SetFocus
             Exit Sub
         End If
@@ -159,9 +288,9 @@ Class SettingsForm
             If MsgBox("Without administrator rights some things an installer does will not work:" & vbCrLf & vbCrLf & _
                       "  - writing to Program Files or the Windows folders" & vbCrLf & _
                       "  - changing the registry for all users" & vbCrLf & _
-                      "  - registering the program for all users" & vbCrLf & _
                       "  - replacing a file in use at the next restart (the old file is moved aside instead)" & vbCrLf & vbCrLf & _
                       "Compile warns about each line that needs the rights. An installer that only writes to the user's own folders works without them." & vbCrLf & vbCrLf & _
+                      "An installer for all users of the computer asks for the rights whatever this box says." & vbCrLf & vbCrLf & _
                       "Turn asking for administrator rights off?", vbExclamation Or vbOKCancel, Me.Caption) <> vbOK Then
                 AdministratorCheck.Value = vbChecked
                 Exit Sub
@@ -197,8 +326,9 @@ Class SettingsForm
         Me.Hide
     End Sub
 
-    ' Writes the boxes back. A box left empty stores nothing, so a script
-    ' without settings stays without a settings block.
+    ' Writes the boxes back. A box left empty stores nothing, and a choice
+    ' that is the default stores nothing, so a script without settings
+    ' stays without a settings block.
     Private Sub Store(ByVal settings As ScriptItem)
         StoreDetail settings, ProductNameField, ProductText.Text
         StoreDetail settings, CompanyField, CompanyText.Text
@@ -208,13 +338,14 @@ Class SettingsForm
         StoreDetail settings, IconField, IconText.Text
         StoreDetail settings, InstallerFileField, InstallerText.Text
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
+        StoreDetail settings, InstallForField, IIf(CurrentUserOption.Value, InstallForCurrentUser, "")
         StoreDetail settings, UninstallSupportField, IIf(UninstallCheck.Value = vbChecked, "", "No")
         StoreDetail settings, UninstallNameField, UninstallNameText.Text
         StoreDetail settings, UninstallPublisherField, UninstallPublisherText.Text
         StoreDetail settings, UninstallVersionField, UninstallVersionText.Text
         ' The default folder is not stored, like every other default.
         StoreDetail settings, UninstallFolderField, IIf(StrComp(Trim$(UninstallFolderText.Text), DefaultUninstallFolder, vbTextCompare) = 0, "", UninstallFolderText.Text)
-        StoreDetail settings, UninstallScopeField, IIf(UninstallAllUsersCheck.Value = vbChecked, "All Users", "")
+        StoreDetail settings, ProductIdField, ProductIdText.Text
 
         Dim variables As New ScriptVariables
         Dim name As Variant

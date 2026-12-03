@@ -1,0 +1,28 @@
+Module EarlierNames
+    ' The names that actions and their choices had in earlier versions.
+    '
+    ' A script written then still holds them. InstallScript puts them right
+    ' as it reads a script's text, so the rest of the engine knows only the
+    ' names of today: an old script runs and compiles as it always did, and
+    ' Studio shows and saves it with the new names.
+    '
+    '   Until 0.11   Open/Close Install.log   is now   Stop/Resume Recording
+    '                  Stop Writing                      Stop Recording
+    '                  Resume Writing                    Resume Recording
+    '                (Open Log keeps its name; it is only in scripts from then.)
+
+    Private Const EarlierRecordingAction As String = "Open/Close Install.log"
+    Private Const RecordingAction As String = "Stop/Resume Recording"
+
+    ' Gives a script line the names of today. Returns True when it held an
+    ' earlier one.
+    Public Function UseCurrentNames(ByVal item As ScriptItem) As Boolean
+        If StrComp(item.Action, EarlierRecordingAction, vbTextCompare) <> 0 Then Return False
+        item.Action = RecordingAction
+        Select Case LCase$(item.GetField("Operation"))
+            Case "stop writing": item.SetField "Operation", "Stop Recording"
+            Case "resume writing": item.SetField "Operation", "Resume Recording"
+        End Select
+        Return True
+    End Function
+End Module

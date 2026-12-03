@@ -32,7 +32,7 @@ see: Get Registry Key Value, learn/registry, learn/administrator-rights, Edit IN
 == Create Shortcut
 keywords: shortcut lnk start menu desktop icon link
 overview:
-<p>Create Shortcut writes a shortcut: a <code>.lnk</code> file that points at your program. Where you put the file decides what it is. In <code>%PROGRAMS%</code> it is a Start menu entry for this user, in <code>%COMMON_PROGRAMS%</code> one for all users, and in <code>%DESKTOP%</code> or <code>%COMMON_DESKTOP%</code> a desktop icon.</p>
+<p>Create Shortcut writes a shortcut: a <code>.lnk</code> file that points at your program. Where you put the file decides what it is. In <code>%APP_PROGRAMS%</code> it is a Start menu entry and in <code>%APP_DESKTOP%</code> a desktop icon, for all users or for the current user, whichever your installer installs for.</p>
 @Shortcut: The full path of the shortcut file. <code>.lnk</code> is added when it is missing. Put a folder name in the path to get a folder in the Start menu.
 @Target: What the shortcut opens: usually your program's <code>.exe</code>, but a document or a folder works too.
 @Arguments: Command-line arguments passed to the target.
@@ -44,13 +44,13 @@ overview:
 @Hotkey: A key combination that starts the program, written with <code>+</code> between the keys: <code>Ctrl+Alt+E</code>. Windows honours it for a shortcut on the Desktop or in the Start menu.
 @Undo On Uninstall: Ticked unless you untick it. Unticked, the line records nothing, and the shortcut stays when the program is uninstalled.
 details:
-<p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
-<p>Match the place to the rest of the installation. An installer that asks for administrator rights should use the <code>COMMON_</code> folders: see <a href="@/learn/shortcuts.html">Shortcuts</a>.</p>
-fails: A shortcut that cannot be written, for example in a <code>COMMON_</code> folder without administrator rights, stops the script.
+<p>The directory for the shortcut is created with it. That is how a Start menu folder comes about: <code>%APP_PROGRAMS%\My App\My App.lnk</code> makes the folder <code>My App</code>.</p>
+<p>The <code>APP_</code> folders follow the installer: they are everyone's in an installer for all users and the user's own in one for the current user. To name one or the other outright there are <code>%COMMON_PROGRAMS%</code> and <code>%PROGRAMS%</code>, and the same for the desktop: see <a href="@/learn/shortcuts.html">Shortcuts</a>.</p>
+fails: A shortcut that cannot be written, for example in a folder of all users without administrator rights, stops the script.
 uninstall: The shortcut is recorded and deleted, and a folder that was created for it is removed when it is empty. With <b>Undo this when uninstalling</b> unticked, neither is recorded and both stay.
-example: A Start menu entry for all users, in a folder of its own.
-> Create Shortcut %COMMON_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe
-result: The Start menu of every user shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program.
+example: A Start menu entry in a folder of its own.
+> Create Shortcut %APP_PROGRAMS%\My App\My App.lnk to %MAINDIR%\app.exe
+result: The Start menu shows a folder <code>My App</code> with an entry <code>My App</code> in it, and choosing it starts the program. In an installer for all users it is in every user's Start menu.
 see: learn/shortcuts, learn/variables, Install File(s), Register Uninstall
 
 == Execute Program
@@ -233,6 +233,7 @@ overview:
 <p>You need it less often than you might think. An installer normally asks for the rights when it starts, and then this line never stops anything. It is for an installer with that switch turned off which must still refuse to go on in some situation: for example when the user picks a protected directory after all.</p>
 details:
 <p>The rights cannot be gained half way: a program has them from the start or not at all. This line can only refuse; it cannot ask for them. See <a href="@/learn/administrator-rights.html">Administrator rights</a>.</p>
+<p>There is one way for a script to get the rights after all: setting <code>ALL_USERS</code> to <code>Yes</code> before it has changed anything. The installer then <a href="@/learn/administrator-rights.html#restart">starts itself again</a> through the Windows prompt when it reaches its first change, or this line, whichever comes first. So in an installer that has just been told to install for all users, Require Administrator does not refuse: it is where the rights are asked for.</p>
 fails: Without administrator rights, the script stops with a message and Setup ends with exit code 1. That is its whole purpose.
 testrun: Simulate and Preview pass over it. In a real run from Studio it tests the rights Studio was started with.
 uninstall: Nothing to undo.

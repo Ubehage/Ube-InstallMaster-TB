@@ -59,8 +59,13 @@ Setup defines these before the first line runs:
 | `APPDATA`, `LOCALAPPDATA` | The user's roaming and local application data directories. |
 | `DESKTOP`, `STARTMENU`, `PROGRAMS` | The user's Desktop, Start menu, and Start menu Programs directories. |
 | `COMMON_DESKTOP`, `COMMON_STARTMENU`, `COMMON_PROGRAMS` | The same three for all users of the computer. Writing to them needs administrator rights. |
+| `APP_DESKTOP`, `APP_STARTMENU`, `APP_PROGRAMS` | The same three for whomever the installer installs for: those of all users while `ALL_USERS` is `Yes`, the user's own while it is `No`. They follow the variable when it changes. |
+| `ALL_USERS` | `Yes` or `No`: whether the program is installed for all users or for the current user. See [All users or the current user](#all-users-or-the-current-user). |
+| `RESTARTED` | `No`. `Yes` in an installer that started itself again for administrator rights. |
 | `INST` | The directory containing the running Setup executable. |
 | `CMDLINE` | Setup's command-line arguments. |
+| `CRLF` | A line break. |
+| `RESTART` | `0`. See [Restarting Windows](#restarting-windows). |
 
 After these, Setup sets a variable for every command-line argument written `NAME=value`: `Setup.exe MAINDIR="C:\My App" MODE=server /S`. Quotes group words and are taken off. An argument whose left side is not a variable name is ignored. Such a variable is set before the first line runs, so a `Set Variable` in the script replaces it; to give a default that the command line can change, set the variable only when it is still empty:
 
@@ -71,8 +76,6 @@ End
 ```
 
 An installer that starts itself again for administrator rights passes its command line on.
-| `CRLF` | A line break. |
-| `RESTART` | `0`. See [Restarting Windows](#restarting-windows). |
 
 Paths have no trailing backslash.
 
@@ -96,16 +99,22 @@ item: Remark
 
 **Administrator rights.** `Administrator Rights=No` builds an installer that does not ask for them; see [Administrator rights](#administrator-rights). Without the field the installer asks.
 
+**Install For.** `Install For=Current User` builds an installer for the user who runs it. Without the field the installer is for all users of the computer, which is the default for every script, and asks for administrator rights when it starts whatever `Administrator Rights` says. The field is where the variable `ALL_USERS` starts; see [All users or the current user](#all-users-or-the-current-user).
+
 **Uninstall.** An installer sets up uninstall by itself when an installation finishes; see [Uninstall](#uninstall). These fields say how:
 
 | Field | Meaning |
 | --- | --- |
 | `Uninstall Support` | `No` builds an installer that throws its record away when it finishes: no uninstaller, no install log, nothing listed. Without the field the installer has uninstall support. An installation that ends early is rolled back either way. |
-| `Uninstall Name`, `Uninstall Publisher`, `Uninstall Version` | How the program is listed under Installed apps. Each falls back on `Product Name`, `Company`, and `Version` when it is absent. When there is no name at all, the last part of the uninstall folder is used. The name, with any backslash or slash taken out, is also the name of the entry's registry key. |
+| `Uninstall Name`, `Uninstall Publisher`, `Uninstall Version` | How the program is listed under Installed apps. Each falls back on `Product Name`, `Company`, and `Version` when it is absent. When there is no name at all, the last part of the uninstall folder is used. |
 | `Uninstall Folder` | The folder that receives `Uninstall.exe` and `Install.log`. `%MAINDIR%` when absent. |
-| `Uninstall Scope` | `All Users` lists the program for every user, in `HKEY_LOCAL_MACHINE`, which needs administrator rights. Without the field it is listed for the current user. |
+| `Product ID` | What makes the product the same product from one version to the next, whatever it is called: a GUID in braces, such as `{3F2504E0-4F89-41D3-9A0C-0305E82C3301}`. It is the name of the entry's registry key under `...\CurrentVersion\Uninstall`, so installing a later version, under any name, writes to the same entry and replaces its name, publisher, version and uninstaller path. Without the field, the key is named by the name the program is listed under, with any backslash or slash taken out. |
 
 The four texts may contain script variables, which are replaced when the installation finishes, so the folder can be the one the user chose. Studio puts their variable names in capitals like any other.
+
+Whether the entry is written for all users (`HKEY_LOCAL_MACHINE`) or for the current user is what the variable `ALL_USERS` says when the installation finishes. The field `Uninstall Scope`, which existed for a day while 0.11 was being built and was never released, is no longer read.
+
+Studio makes the Product ID: a script with uninstall support that has none gets one when Compile is pressed, before the script is saved and built, and when the Settings window is opened and closed with OK. Compile is when an installer comes to exist, so no installer built by Studio is without an ID; Settings makes one so that the box the author looks at is not empty. The ID is not shown to end users, and Studio does not let it be typed, only replaced by a new one (**New ID**, for a script that was copied to become a different product). A script started from a template gets an ID of its own: templates carry none, and Studio takes out one that it finds. The console runner never changes a script file, so a script it builds has an ID only when its file holds one. An ID written by hand may be any text; backslashes and slashes are taken out.
 
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
@@ -412,12 +421,14 @@ In a test run nothing is posted: the server is somewhere a sandbox does not reac
 
 An installer asks for administrator rights when it starts, through the Windows consent prompt, unless its script turns that off. The switch is **Ask for administrator rights when the installer starts** in Settings, stored as `Administrator Rights=No` in the [settings block](#settings) when it is off. A program cannot gain the rights while it runs, so this is settled when the script is compiled, and the installer asks once, before the first line runs.
 
-An installer that only writes to the user's own folders and registry works without the rights, and with the switch off it starts without a prompt. Compile then gives a warning for each line that will not work, which is a line that:
+An installer for all users (`Install For` absent) asks whatever the switch says. The switch is not replaced by that setting; it adds to it, so an installer for the current user can ask as well. The one case in which an installer asks later than at its start is described in [All users or the current user](#all-users-or-the-current-user).
+
+An installer for the current user that only writes to the user's own folders and registry works without the rights, and with the switch off it starts without a prompt. Compile then gives a warning for each line that will not work, which is a line that:
 
 - writes below `%PROGRAM_FILES%`, `%COMMON%`, `%WIN%`, `%SYS%`, `%SYS32%`, or one of the three `COMMON_` folders: the destination of `Install File(s)`, `Copy Local File(s)`, or `Download File`, the path of `Create Directory`, `Delete File(s)`, `Delete Directory`, `Rename File/Directory`, or `Set File Attributes`, the file of `Edit INI File`, `Insert Line Into Text File`, a `Read/Write Binary File` that writes, or the install log, a shortcut, or the uninstaller;
 - uses `Edit Registry` on `HKEY_LOCAL_MACHINE` or `HKEY_CLASSES_ROOT`;
 - uses `Register Uninstall`, `Add Directory to Path`, or `Register Font` with `Scope=All Users`;
-- and, for the installer as a whole, Settings with `Uninstall Scope=All Users`, or an `Uninstall Folder` in one of those places;
+- and, for the installer as a whole, an `Uninstall Folder` in one of those places;
 - is `Self-Register OCXs/DLLs`, `Create Service`, or `Start/Stop Service` (a library that registers itself for the current user alone does work without the rights, but Compile cannot know that);
 - is `Require Administrator`.
 
@@ -427,13 +438,61 @@ What Compile cannot foresee is a location the end user chooses when the default 
 
 `Require Administrator` stops the script with a message when the rights are missing. In an installer that asks for them it never does; it is of use in a script with the switch off that must still refuse to go on without them, and in a script run from Studio or the console runner, which has the rights of that program.
 
-The install log of an installer that asked for the rights records it, and the uninstaller asks for the rights in the same way.
+The install log of an installer that asked for the rights, or that installed for all users, records it, and the uninstaller asks for the rights in the same way.
+
+### All users or the current user
+
+Owner's decisions, 2026-12-03. Whether a program is installed for all users of the computer or for the user who runs the installer is one choice, kept in the variable `ALL_USERS` as `Yes` or `No`.
+
+**Where it starts.** From `Install For` in the [settings block](#settings): `Yes` unless the field says `Current User`. A value given on the command line (`Setup.exe ALL_USERS=No`) wins, as for any variable.
+
+**Changing it.** A script may change it with `Set Variable`, or from a dialog: a control or button of a `Custom Dialog` that stores into `ALL_USERS`. After every line the installer writes the value back as exactly `Yes` or `No`; anything that is not Yes, in any capitals, is No. An input control of a dialog starts with the value its variable has, so a pair of Radio Buttons with the variable `ALL_USERS` and the values `Yes` and `No` opens with the present choice selected.
+
+**What follows it.**
+
+- `APP_PROGRAMS`, `APP_STARTMENU`, and `APP_DESKTOP`, which are the three folders of all users or of the current user, and change the moment the variable does.
+- The entry under Installed apps, when the installation finishes: in `HKEY_LOCAL_MACHINE` or in `HKEY_CURRENT_USER`. (A `Register Uninstall` line of an old script says so itself, with its `Scope`.)
+- Nothing else. Where files go is the script's business: `%PROGRAM_FILES%` suits all users, a folder below `%LOCALAPPDATA%\Programs` one user.
+
+**It may only change before the installer has changed anything.** Once the installer has recorded a change, a line that leaves `ALL_USERS` meaning something else than before fails:
+
+> ALL_USERS can no longer be changed to Yes: the installer has already changed something on the computer. Whether the program is installed for all users or for the current user must be settled before the first line that changes anything.
+
+The installation is then rolled back, as after any failing line. This goes by what has happened in the run, not by where the line stands in the script: it holds for a line reached by a `Jump To` backwards, for a loop that comes round again, and for a wizard page reached with Back after the lines between the pages installed something (owner, 2026-12-03). Storing the value the variable already has is not a change and never fails. What does not count as a change by the installer: a program started with `Execute Program`, a function called with `Call DLL Function` (owner: "Running an executable and getting its output does not count as a change"), a `Post to HTTP Server`, a note written with `Add Text to Install.log`, and `Stop/Resume Recording`.
+
+Compile warns where it can see this coming. A line *stores into* `ALL_USERS` when any of its fields that names a variable to set, or such a field of a control of its dialog, names it; conditions only read. A line *changes the computer* when it is one of the changing actions (see [Test runs](#test-runs)) other than the ones just listed and `Require Administrator`; `Read/Update Text File` and `Read/Write Binary File` count when they write.
+
+- A line that stores into `ALL_USERS` and stands below a line that changes the computer: "... stores into ALL_USERS after line *n* has changed the computer."
+- A line that stores into it, stands above the first such line, and can be reached again after one: it is inside a loop (`While Statement`, `Read/Update Text File`) that also holds a later changing line; or a `Jump To` below a later changing line goes to a label at or above it; or it is a `Custom Dialog` in a `Wizard Loop` with a changing line after it and another dialog after that, from which Back can return. "... stores into ALL_USERS, and the script can come back to this line after a line below it has changed the computer (*how*)."
+
+The second warning says only that it can happen. Compile reads the script from top to bottom and does not work out which way it will really go; what refuses the change in every case is the installer.
+
+**Getting the rights during the run.** An installer set to all users has asked for administrator rights before its first line. One set to `Current User` with `Administrator Rights=No` has not, and its script may still turn `ALL_USERS` to `Yes`. When such an installer is about to carry out its first line that changes the computer (or a `Require Administrator`), `ALL_USERS` is `Yes`, and it does not have the rights, it starts itself again through the Windows consent prompt:
+
+1. It writes its state to a file in the temporary directory, `UbeInstall-<process>.state`: every variable as it stands, and every answer the user has given so far.
+2. It starts its own program again with its own command line and one more argument, `/STATE="<file>"`, waits for it, and ends with its exit code. It changes nothing itself.
+3. The new instance reads the file and deletes it. It has every variable with the value it had, and `RESTARTED` is `Yes`. It runs the script from the top.
+4. Dialogs, prompts and messages that were answered before the restart are passed over, as a silent run passes over a dialog, and their answers are kept: the button of a message, the text or path of a prompt, the variables a dialog stored and the button that closed it, Back in a wizard included. Answers are matched to questions in order, by script line and kind. At the first question that does not match, because the script took another way this time, the remaining answers are dropped and the user is asked.
+5. If the user declines the consent prompt, the first instance says "The installation needs administrator rights to install for all users, and they were not given. Nothing has been changed." and ends with exit code 1.
+
+Lines before the first change run in both instances. A line that must run once can test `RESTARTED`. Going from `Yes` to `No` needs no restart. A restarted installer does not restart again. Only Setup restarts: a script run from Studio or the console runner has the rights of that program.
+
+The state file is UTF-8 text. The first line is `Ube InstallMaster Restart State 1`; every other line is a kind and its values separated by tabs, with values escaped as in the [install log](#the-install-log):
+
+| Line | Values |
+| --- | --- |
+| `Variable` | the name, the value |
+| `Answer` | the script line, the kind of question (`Message`, `Text`, `Directory`, `File`, `Dialog`), the result (the button of a message; `OK` for a prompt, or `Cancel` for one that was cancelled and shown again after the user chose not to cancel the installation; for a dialog the wizard role of the button that closed it: `Back`, `Cancel`, or nothing) |
+| `Text` | after an `Answer` for a prompt: the text or path entered |
+| `Set` | after an `Answer` for a dialog: a variable the dialog stored, and its value |
+
+For tests, which cannot answer a consent prompt, the same restart can be done without asking for rights: `Setup.exe /RESTARTASIS`, and `UbeRunner run <script> --restart-as-is`. The second instance is then started with the rights of the first.
 
 ### Uninstall
 
 | Action | Fields |
 | --- | --- |
-| Open/Close Install.log | `Operation` (`Stop Writing`, `Resume Writing`, and `Open Log` in scripts from before 0.11), `File` (for `Open Log` only) |
+| Stop/Resume Recording | `Operation` (`Stop Recording`, `Resume Recording`, and `Open Log` in scripts from before 0.11), `File` (for `Open Log` only). Until 0.11 the action was `Open/Close Install.log`, and the two operations `Stop Writing` and `Resume Writing`; a script that holds those names is read as if it held the new ones, and saved with the new ones. |
 | Add Text to Install.log | `Text`. Writes a line of the author's own. It does not affect uninstall. |
 | Register Uninstall | Only in scripts from before 0.11. `Title` (the name Windows shows), `Registry Name` (a unique name for the entry, without backslashes), `Uninstaller` (full path of the uninstaller to write), `Publisher`, `Version`, `Scope` (`Current User`, `All Users`) |
 
@@ -445,7 +504,7 @@ A script finishes when it runs off its end, or ends with `Exit Installation` and
 
 1. works out the uninstall folder from the `Uninstall Folder` setting, with the variables as they are now;
 2. writes the uninstaller there as `Uninstall.exe`. It is Setup without a script or files;
-3. lists the program under Installed apps, with the name, publisher and version from [Settings](#settings), for the current user or for all users;
+3. lists the program under Installed apps, with the name, publisher and version from [Settings](#settings), for all users or for the current user as `ALL_USERS` says, under a registry key named by the `Product ID`;
 4. adds its records to `Install.log` in the same folder. A log that is there already is continued, so installing over an earlier installation keeps the earlier records.
 
 The uninstaller and the entry are recorded like everything else, so uninstall removes them too. Without uninstall support the record is deleted and nothing is listed. In both cases the copies kept for a rollback are deleted.
@@ -456,7 +515,7 @@ When the uninstall folder is not a full path at that moment, because a variable 
 
 Until 0.11 a script opened the log and registered the uninstaller itself. Those two lines are accepted, with a Compile warning each:
 
-- `Open/Close Install.log` with `Operation=Open Log` (the default, so that a line without the field still means it) has nothing to open. When it names a `File`, that file is the install log for this run and its folder the uninstall folder.
+- `Stop/Resume Recording` (then `Open/Close Install.log`) with `Operation=Open Log` (the default, so that a line without the field still means it) has nothing to open. When it names a `File`, that file is the install log for this run and its folder the uninstall folder.
 - `Register Uninstall` writes nothing when it runs. Its fields take the place of the Settings details for this run, so the program is listed once, under the `Registry Name` it always had, with its uninstaller where the line says.
 
 Studio does not offer `Register Uninstall` in its list of actions, nor `Open Log` for a new line. One thing differs for such a script: what it does before its `Open Log` line is now recorded too.
@@ -477,13 +536,13 @@ These actions record what they create or change:
 - `Read/Update Text File` with `Update Lines`: each line the block really changed, with the text it had.
 - `Read/Write Binary File` writing into a file that was already there: the offset, the bytes written, the bytes that were there, and the file's length. Not when more than 64 KB is written in one line.
 
-What is done while writing is stopped (`Stop Writing` to `Resume Writing`) is not recorded for uninstall. Deletions, renames, and file attributes are recorded for a rollback only, and uninstall does not undo them. What a program started with `Execute Program` or a function called with `Call DLL Function` does is not recorded at all.
+What is done while recording is stopped (`Stop Recording` to `Resume Recording`) is not recorded for uninstall. Deletions, renames, and file attributes are recorded for a rollback only, and uninstall does not undo them. What a program started with `Execute Program` or a function called with `Call DLL Function` does is not recorded at all.
 
 #### A line that is not to be undone
 
 Every action in the list above says for itself whether its work is recorded. `Install File(s)`, `Copy Local File(s)`, and `Download File` have `On Uninstall`, where `Keep` leaves the file. The others have the yes/no field `Undo On Uninstall`, shown in Studio as **Undo this when uninstalling** and on unless turned off: `Create Directory`, `Edit INI File`, `Insert Line Into Text File`, `Read/Update Text File`, `Read/Write Binary File`, `Edit Registry`, `Create Shortcut`, `Self-Register OCXs/DLLs`, `Register Font`, `Create Service`, and `Add Directory to Path`.
 
-With `Undo On Uninstall=No` the line does its work and nothing of it is recorded for uninstall: not the file, value or line, and not a directory or registry key it created on the way. Uninstall then leaves all of it. A rollback does not: an installation that ends early is undone whole, these lines and the ones between `Stop Writing` and `Resume Writing` included. The field has nothing to do when the line records nothing anyway, as for a deletion or a read, and it does not touch `Stop Writing` and `Resume Writing`: a line with the field on is still not recorded while writing is stopped.
+With `Undo On Uninstall=No` the line does its work and nothing of it is recorded for uninstall: not the file, value or line, and not a directory or registry key it created on the way. Uninstall then leaves all of it. A rollback does not: an installation that ends early is undone whole, these lines and the ones between `Stop Recording` and `Resume Recording` included. The field has nothing to do when the line records nothing anyway, as for a deletion or a read, and it does not touch `Stop Recording` and `Resume Recording`: a line with the field on is still not recorded while recording is stopped.
 
 #### What uninstall does
 
@@ -537,11 +596,13 @@ An installation that does not reach its end is put back as it was (owner's decis
 
 An installation ends early when:
 
-- **A line fails.** The changes are undone, and the error message ends with "The changes made so far were undone." The exit code is 1.
+- **A line fails.** The changes are undone, and the error message ends with "The changes made so far were undone." when there were any. The exit code is 1.
 - **The user cancels**: Cancel on a page of a `Wizard Loop`, or in `Prompt for Text`, `Browse for Directory`, or `Prompt for Filename`. The installer asks "Do you want to cancel the installation?". On No, the page or prompt is shown again. On Yes, the changes are undone without a further question, and the exit code is the wizard's `Exit Code`, or 1 for a prompt.
 - **`Exit Installation` says so.** Its `Undo Changes` field is `If Exit Code Is Not 0` (the default), `Always`, or `Never`. Nothing is asked. An action set to `Abort Installation` ends with exit code 1 and undoes too, and so does Stop in Studio.
 
-A silent installation (`/S`) never asks and cannot be cancelled; it rolls back on a failing line or an `Exit Installation` that says so, and reports through its exit code.
+After a cancel or an exit, what the user is told depends on whether anything had been changed (owner's decision, 2026-12-03). If nothing had, the installer closes without a word. If something was rolled back, it says so once, when the rollback is done: "The installation was cancelled. Everything it had changed has been undone." A line that fails shows only its own error message. A note written with `Add Text to Install.log` is not a change.
+
+A silent installation (`/S`) never asks, shows no message, and cannot be cancelled; it rolls back on a failing line or an `Exit Installation` that says so, and reports through its exit code.
 
 A rollback undoes more than uninstall does, because until an installation has ended the installer keeps what it replaces, in a folder of its own under `%TEMP%` (`UbeInstall-<process>-<n>`, with the record). It is deleted when the installation ends, whichever way.
 
@@ -555,7 +616,7 @@ A rollback undoes more than uninstall does, because until an installation has en
 | A rename; file attributes | Renamed back; the attributes it had. |
 | Directories, shortcuts, the PATH, registered libraries and fonts, a created service | As uninstall undoes them. |
 
-Lines with `Undo On Uninstall=No`, files with `On Uninstall=Keep`, and lines between `Stop Writing` and `Resume Writing` are rolled back like the rest. In the record their lines begin with `~`, which marks a record as one for a rollback only; such records, and the kinds that only a rollback has (`~Kept`, `~KeptDir`, `~Renamed`, `~Attributes`, `~RegDeleted`, `~RegKeyDeleted`, `~AtRestart`), never reach the install log.
+Lines with `Undo On Uninstall=No`, files with `On Uninstall=Keep`, and lines between `Stop Recording` and `Resume Recording` are rolled back like the rest. In the record their lines begin with `~`, which marks a record as one for a rollback only; such records, and the kinds that only a rollback has (`~Kept`, `~KeptDir`, `~Renamed`, `~Attributes`, `~RegDeleted`, `~RegKeyDeleted`, `~AtRestart`), never reach the install log.
 
 Not put back:
 
@@ -608,6 +669,8 @@ Compile writes the script that Setup runs. It differs from the source script in 
 
 - Field names are readable words, and options are separate fields.
 - `Create Shortcut` replaces `Add ProgMan Icons`.
+- `Stop/Resume Recording` is Wise's `Open/Close Install.log`. The installer here keeps its record without being asked, so nothing is opened or closed any more, and the name said something the action no longer does (owner, 2026-12-03). The Wise name is still read.
+- Wise has no rollback, no `ALL_USERS` with folders that follow it, and no Product ID: a Wise script registers its uninstaller under a name of its own choosing.
 - `Delete Directory` is an action of its own. In Wise, removing a directory is an option of `Delete File(s)`; the owner wanted deleting a whole directory to be something a script says in so many words.
 - `Set Control Attributes`, `Set Control Text`, and `Set Current Control` are not actions. In Wise they run in the event scripts of a dialog, which dialogs here do not have. Their work is done by properties of the controls: `Show When` and `Enable When` follow what the user does while the dialog is open, a text with `%NAME%` in it follows too, and `Initial Focus` says where the cursor starts. See [dialogs-design.md](dialogs-design.md).
 - `Radio Button Dialog`, `Select Components`, and `Get Name/Serial Number` are dialogs an author builds with `Custom Dialog`. `Reboot System` is the variable `RESTART`, and `Win32 System Directory` is the variable `SYS`.

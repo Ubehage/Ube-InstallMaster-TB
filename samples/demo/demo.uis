@@ -1,6 +1,7 @@
 Document Type: UIS
 settings
   Administrator Rights=No
+  Install For=Current User
   Uninstall Name=%APPTITLE%
   Uninstall Publisher=Ube
   Uninstall Version=1.0
@@ -74,7 +75,7 @@ item: Install File(s)
   Destination=%MAINDIR%\Readme.txt
 end
 item: Create Shortcut
-  Shortcut=%PROGRAMS%\%APPTITLE% Readme.lnk
+  Shortcut=%APP_PROGRAMS%\%APPTITLE% Readme.lnk
   Target=%MAINDIR%\Readme.txt
   Description=Read about %APPTITLE%
 end

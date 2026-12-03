@@ -35,6 +35,8 @@ There is no Installation Expert and no built-in wizard. What the end user sees i
 - **Compile** validates the script and builds the installer beside the script file. Errors name the script line, and selecting an error selects the line.
 - **Run** runs the script inside Studio for real, with the same interpreter as Setup. **Test** (run without installing) and **Debug** (step through) are planned.
 
+The Settings window (`SettingsForm`) has three tabs: Installer, Uninstall, and Compiler variables (owner, 2026-12-03: "I would like tabs"). The tabs are three ordinary buttons in a row, and each control of the window belongs to one of them and is shown or hidden with it. A tab strip control was not used, because a property value twinBASIC does not recognise makes it skip a whole control without a word, and none is in use anywhere in this project.
+
 The properties dialog is generated from the action catalog: each field has a label, a kind (text, multi-line text, variable name, choice, yes/no, file, path), and a default. Actions that need a richer editor later (Custom Dialog, Edit Registry lists) can register their own form.
 
 The Wise Script Editor is the inspiration for this layout, not a design to copy. What carries over is the action list, the absence of hand-written code, and a listing that reads as plain sentences. The look is Ube's own. `ScriptView` draws the listing with a line-number gutter, guide lines for nested blocks, and separate colours for remarks, flow keywords, and `%VARIABLES%`. Lines with compile errors get a red marker. `ToolbarView` draws the toolbar with an icon per command; in a window narrower than the toolbar, its sections move to further rows as wholes, and the form places everything else below the height the toolbar reports. Both draw on a PictureBox, and the listing draws only the rows on screen, so the size of a script does not slow it down.
@@ -98,6 +100,9 @@ The three `.twinproj` files can be opened in the twinBASIC IDE to use the form d
 | `Rollback` | The work folder of a run, the copies kept of what is replaced, and putting an installation that ends early back as it was. |
 | `UninstallSetup`, `UninstallDetails` | Making a finished installation removable from the script's Settings: the uninstaller, the entry under Installed apps, the install log. |
 | `Uninstaller` | Removing an installation from its install log, and the routine that undoes one record, which a rollback uses too. |
+| `InstallScope` | Whether the program is installed for all users or for the current user: the variable `ALL_USERS` and the three `APP_` folders that follow it. |
+| `Handover`, `GivenAnswers`, `RememberingHost` | An installer that starts itself again for administrator rights in the middle of a run: the state file it hands over, the answers the user has given so far, and the host that remembers them and gives them back. |
+| `EarlierNames` | The names actions and their choices had in earlier versions, put right when a script is read. |
 | `RestartSupport` | The `RESTART` variable, replacing or deleting a file at the next start of Windows, and the restart itself. |
 | `ISetupHost`, `IPayloadSource` | The interfaces between the interpreter and its host. |
 
@@ -123,7 +128,7 @@ This is the one thing Setup does without a script line asking for it (owner's de
 
 A record is one line: a kind and its values, separated by tabs (the comment at the top of `InstallLog.twin` lists the kinds). A record that begins with `~` is for rolling back only. There are two reasons for one:
 
-- The line's work is not to be undone by uninstall: its `Undo On Uninstall` is No, or the script has stopped writing (`Stop Writing`). The record that would not have been written before is now written with `~`, because a rollback undoes that line's work too.
+- The line's work is not to be undone by uninstall: its `Undo On Uninstall` is No, or the script has stopped recording (`Stop Recording`). The record that would not have been written before is now written with `~`, because a rollback undoes that line's work too.
 - The record says how to put back something that only a rollback puts back: `~Kept` (a file as it was, with the copy that was kept of it), `~KeptDir` (a deleted directory, moved aside), `~Renamed`, `~Attributes`, `~RegDeleted`, `~RegKeyDeleted`, `~AtRestart`.
 
 **Kept copies** (`Rollback.KeepFile`). Before an action overwrites, changes or deletes a file that is there, it copies the file to `Kept\<n>` in the work folder and records `~Kept <file> <copy>`. A file is copied once in a run, the first time, since that is the state to go back to. A copy that cannot be made (the file cannot be read) does not stop the installation; that file is then not put back. A directory that `Delete Directory` deletes is not copied: it is renamed beside itself (`<name>.ube-kept-<n>`), which takes no time or space whatever it holds, and deleted for good when the installation finishes. When it cannot be renamed, it is deleted as before and not put back. Nothing is kept in a simulation, which has nothing real to put back.
@@ -138,7 +143,15 @@ A record is one line: a kind and its values, separated by tabs (the comment at t
 - the user cancels: a wizard's Cancel, or Cancel in `Prompt for Text`, `Browse for Directory` or `Prompt for Filename`. Each first asks "Do you want to cancel the installation?"; on No the page or prompt is shown again;
 - `Exit Installation` says so through its `Undo Changes` field: when the exit code is not 0 (the default), always, or never. An action that aborts (`Check If File/Dir Exists`, `Check Disk Space`, `Check Configuration` with Abort Installation) ends with code 1 and so undoes too. Stop in Studio does as well. None of these asks anything.
 
-`Rollback.RollBackInstallation` then reads the record backwards and undoes every line of it, the `~` ones included, with the routine uninstall uses (`Uninstaller.UndoRecord`). In a rollback that routine removes every file whatever its `On Uninstall` rule, and knows the kinds only a rollback has: it copies a kept file back, moves a directory back, renames back, and so on. The work folder is deleted last. After a failed line the error message ends with "The changes made so far were undone."; a cancelled or exited installation says nothing more. A silent installation never asks and reports through its exit code.
+`Rollback.RollBackInstallation` then reads the record backwards and undoes every line of it, the `~` ones included, with the routine uninstall uses (`Uninstaller.UndoRecord`). In a rollback that routine removes every file whatever its `On Uninstall` rule, and knows the kinds only a rollback has: it copies a kept file back, moves a directory back, renames back, and so on. The work folder is deleted last.
+
+What the user is told afterwards depends on whether there was anything to undo (owner's decision, 2026-12-03: "It only shows a message after rolling back changes"). `InstallLog.HasChanges` says so: it is True once a record other than a note of the script's own (`Add Text to Install.log`) has been written.
+
+- Nothing had been changed: the installer closes without a word.
+- Something was rolled back after a cancel or an exit: one message, "The installation was cancelled. Everything it had changed has been undone.", shown by `ScriptRunner.Run` once the rollback is done.
+- A line failed: its error message, which ends with "The changes made so far were undone." when there was something to undo. No second message.
+
+A silent installation never asks, shows none of these, and reports through its exit code. A test run that is not a real one undoes nothing and says nothing.
 
 A file that is in use and was set to be replaced at the next restart is the one thing a rollback leaves: Windows has been told to put the new file in place, and that cannot be taken back, so the record `~AtRestart` makes the rollback leave that file alone rather than delete it.
 
@@ -149,12 +162,27 @@ Not undone, because the installer did not do it: what a program started by `Exec
 When the script ends without a rollback, `UninstallSetup.FinishInstallation` runs.
 
 - With uninstall support off (`Uninstall Support=No` in Settings), or when nothing was recorded that uninstall would undo, the work folder is deleted, and the directories moved aside with it. Nothing is listed.
-- With it on, the details come from the Uninstall part of Settings (`ScriptSettings`): `Uninstall Name`, `Uninstall Publisher` and `Uninstall Version`, which fall back on `Product Name`, `Company` and `Version`; `Uninstall Folder` (default `%MAINDIR%`), a text with script variables that is expanded now; and `Uninstall Scope` (Current User unless it says All Users). The uninstaller is written to `<folder>\Uninstall.exe` and the entry under Installed apps is written, both recorded like anything else. Then the records without `~` are added to `<folder>\Install.log`, after what an earlier installation left there, and the work folder is deleted.
+- With it on, the details come from the Uninstall part of Settings (`ScriptSettings`): `Uninstall Name`, `Uninstall Publisher` and `Uninstall Version`, which fall back on `Product Name`, `Company` and `Version`; and `Uninstall Folder` (default `%MAINDIR%`), a text with script variables that is expanded now. Whether the program is listed for all users or for the current user is what the variable `ALL_USERS` says at this moment; see [For all users or for the current user](#for-all-users-or-for-the-current-user). The uninstaller is written to `<folder>\Uninstall.exe` and the entry under Installed apps is written, both recorded like anything else.
+- The entry's registry key is named by the script's `Product ID` (see [The identity of a product](#the-identity-of-a-product)), and by the name shown in Windows when the script has none. Then the records without `~` are added to `<folder>\Install.log`, after what an earlier installation left there, and the work folder is deleted.
 - A folder that is not a full path when the installation finishes (its variable was never set) does not fail an installation that is otherwise complete: a message says what is wrong, and the run ends as one without uninstall support. Compile warns when the folder names a variable that no line of the script sets.
 
 A simulation finishes in its sandbox like everything else it does; a preview records and finishes nothing.
 
-**Old scripts.** `Open/Close Install.log` with `Open Log` has nothing left to open. When it names a file, that file is the install log for this run, and its folder the uninstall folder. `Register Uninstall` writes nothing when it runs: its fields take the place of the Settings details for this run, so an old script is listed once, under the registry name it always had. Both get a Compile warning that points to Settings. `Register Uninstall` is no longer in Studio's list of actions, and `Open Log` is no longer offered for a new line (`ActionDef.Retired`, `FieldDef.RetiredChoice`); `Stop Writing`, `Resume Writing` and `Add Text to Install.log` stay.
+**Old scripts.** `Open Log` has nothing left to open. When it names a file, that file is the install log for this run, and its folder the uninstall folder. `Register Uninstall` writes nothing when it runs: its fields take the place of the Settings details for this run, its `Registry Name` and its `Scope` included, so an old script is listed once, under the registry name it always had. Both get a Compile warning that points to Settings. `Register Uninstall` is no longer in Studio's list of actions, and `Open Log` is no longer offered for a new line (`ActionDef.Retired`, `FieldDef.RetiredChoice`).
+
+**The action that stops and resumes recording** was `Open/Close Install.log` until 0.11, with the operations `Open Log`, `Stop Writing` and `Resume Writing`. Since it no longer opens or closes anything it is `Stop/Resume Recording`, with `Stop Recording` and `Resume Recording` (owner, 2026-12-03: "Yes, rename them"); `Open Log` keeps its name, being a thing of the past. The old names are put right in one place, when a script's text is read (`EarlierNames.UseCurrentNames`, called by `InstallScript.Parse`), so nothing else in the engine knows them: an old script runs and compiles as before, and Studio shows and saves the new names. `Open Log` stays the default of the `Operation` field, because an old line that holds no `Operation` means it. `Add Text to Install.log` keeps its name: the install log is still where its line goes.
+
+### The identity of a product
+
+A program that is renamed between versions must still be one program under Installed apps (owner, 2026-12-03: "how do we know that it is the same if the name has changed?"). The answer is a `Product ID` in Settings: a GUID in braces that has nothing to do with the name. It is the name of the entry's registry key, so an installation of a new version, under whatever name, writes to the same key and replaces the name, publisher, version and uninstaller path there. End users never see it.
+
+- Studio makes the ID; the engine only uses it. `ScriptSettings.NewProductId` asks Windows for a GUID. A script with uninstall support and no ID gets one at two moments: when **Compile** is pressed, before the script is saved and built, and when the Settings window opens, where the new ID is kept if the window is closed with OK. Compile is the moment an installer comes to exist, so no installer built by Studio is without one, whether the author ever opened Settings or not; Settings makes one so that the box an author looks at is never empty.
+- Templates carry no ID, and Studio takes the ID out of a template it starts a script from, so every script started from one gets its own.
+- A script without an ID falls back on the name shown in Windows, as before: a script from before 0.11, and one built by the console runner, which never changes a script file.
+- A `Register Uninstall` line of an old script still gives its own `Registry Name` for that run.
+- **New ID** in Settings makes another one, for a script that was copied to become a different product.
+
+Not solved by the ID: a new version that installs to a different folder. The entry then points to the new folder's uninstaller, and what the old version left in the old folder stays there.
 
 ### Uninstall
 
@@ -175,7 +203,48 @@ A runner that has a `Stepper` calls its `BeforeLine` before each line. Studio's 
 
 ## Administrator rights
 
-Setup's manifest asks for no special rights; whether an installer asks for them is a resource that Compile puts in it. An installer asks unless its script's Settings turn that off (the owner's decision of 2026-12-01: on by default, with a warning when it is turned off). `ScriptCompiler` reads the script for lines that write to protected locations, and with the switch off warns about each. Compile also changes the installer's manifest to `requireAdministrator`, so Windows asks before the program starts; the uninstaller, a copy of the installer's program image, has the same manifest. As a fallback Setup checks the resource before running the first line and, when it lacks the rights, starts itself again through the Windows consent prompt and passes on the exit code. The decision cannot be made later: restarting half way through would run the first half of the script twice. `docs/script-format.md` lists what counts.
+Setup's manifest asks for no special rights; whether an installer asks for them is a resource that Compile puts in it. An installer asks unless its script's Settings turn that off (the owner's decision of 2026-12-01: on by default, with a warning when it is turned off). `ScriptCompiler` reads the script for lines that write to protected locations, and with the switch off warns about each. Compile also changes the installer's manifest to `requireAdministrator`, so Windows asks before the program starts; the uninstaller, a copy of the installer's program image, has the same manifest. As a fallback Setup checks the resource before running the first line and, when it lacks the rights, starts itself again through the Windows consent prompt and passes on the exit code. `docs/script-format.md` lists what counts.
+
+An installer whose Settings say it installs for all users asks in the same way, whatever the switch says (owner, 2026-12-03: "If the installer is set to install for all users but privileges don't allow it, then it must ask for privileges"). The switch is not replaced by that setting; it adds to it: an installer for the current user can still ask for the rights.
+
+## For all users or for the current user
+
+Owner's decisions, 2026-12-03. Settings has `Install For`: `All Users`, the default for every script, or `Current User`, the only value that is stored. It is where a variable starts, and the variable is what counts.
+
+**The variable.** `ALL_USERS` holds `Yes` or `No`. `ScriptRunner.Run` gives it its value from the setting before the first line, unless it has one already: from the command line, as any variable can, or handed over by an earlier instance. A script may change it, with `Set Variable` or from a control of a dialog, which is how an installer asks the user. `InstallScope` keeps it tidy: after every line the runner looks whether the value changed, writes it back as exactly `Yes` or `No` (anything but Yes, in any capitals, is No), and brings three more variables into line with it.
+
+**What follows it.**
+
+- `APP_PROGRAMS`, `APP_STARTMENU` and `APP_DESKTOP`: the Start menu's Programs folder, the Start menu and the Desktop, of all users or of the current user. A script that puts its shortcuts there needs no `If`.
+- The scope of the Installed apps entry, read when the installation finishes (`UninstallSetup`): `HKEY_LOCAL_MACHINE` or `HKEY_CURRENT_USER`. An installation for all users also records that removing it needs administrator rights.
+- Nothing else. Where files go stays the script's business.
+
+**It may only change before the installer has changed anything.** The entry, the shortcuts and the rights all hang on it, and half an installation for all users with the other half for one user is what nobody wants. A line that leaves `ALL_USERS` with another meaning than it had, once `InstallLog.HasChanges` is True, fails: "ALL_USERS can no longer be changed...", and the installation is rolled back like after any failing line. The engine goes by what was recorded, so a program started by `Execute Program` and a function called by `Call DLL Function`, which record nothing, do not count (owner: "Running an executable and getting its output does not count as a change"). Compile warns where it can see it coming: a line that stores into `ALL_USERS` (any field that names a variable to set, in the line or in a control of its dialog) below a line that changes the computer (`ActionCatalog.ItemMakesChanges`: the changing actions of the catalog, without `Execute Program`, `Call DLL Function`, `Post to HTTP Server`, the lines about the record itself and `Require Administrator`, and with the two file actions that read or write only when they write). Compile reads the script from top to bottom and does not follow jumps and loops; the engine is what enforces the rule.
+
+**Getting the rights in the middle of a run.** An installer set to All Users has asked before its first line. One set to Current User with the administrator switch off has not, and its script may turn `ALL_USERS` to `Yes`. A program cannot gain the rights while it runs, so it starts itself again, at the last moment that is still safe: when it is about to carry out its first line that changes the computer (`ItemMakesChanges` again, and `Require Administrator`, which would otherwise stop an installer that is about to get what it requires), `ALL_USERS` is `Yes`, and the process has no administrator rights. Nothing has been changed then, so nothing is done twice. Uninstall is set up only when something was recorded, which cannot be before that moment, so setting it up needs no check of its own.
+
+1. The first instance closes its wizard window and writes a *state file*, `%TEMP%\UbeInstall-<process>.state` (`Handover.WriteState`): every variable as it stands, and every answer the user has given so far.
+2. It starts its own program file again with its own command line and one more argument, `/STATE="<file>"`, through the Windows consent prompt (`Handover.RunAgainWithState`, which calls `Elevation.RunElevated`), waits, and ends with the exit code of the new instance. It changes nothing itself: its record is empty and is thrown away.
+3. The new instance reads the file and deletes it (`Handover.TakeOverState`): the variables are set over its own standard ones, `RESTARTED` is set to `Yes` (it is `No` in every other run), and the answers go to the runner. It then runs the script from the top. A restarted instance never restarts again.
+4. If the user declines the consent prompt, the first instance deletes the file, says "The installation needs administrator rights to install for all users, and they were not given. Nothing has been changed." and ends with exit code 1.
+
+The state file is plain text, UTF-8, with a header line and one line per item, tabs between the values, text escaped as in the install log:
+
+```
+Ube InstallMaster Restart State 1
+Variable	MAINDIR	C:\\Program Files\\Demo
+Answer	12	Dialog	
+Set	ALL_USERS	Yes
+Answer	15	Message	Yes
+Answer	19	Text	OK
+Text	the text that was typed
+```
+
+**The answers.** `RememberingHost` stands between the interpreter and its host for the length of a run. Every question the host answers goes through it: a message, a prompt for a text, a directory or a file, a dialog. It remembers each one in order (`GivenAnswers`): the script line, the kind, the result (the button of a message, OK or Cancel for a prompt, the wizard role of a dialog's button), the text of a prompt, and for a dialog every variable the dialog stored, found by comparing the variables before and after. A Cancel that the user took back (No to "Do you want to cancel the installation?") is remembered like any other answer, so that the steps are the same when they are passed over. In the new instance it has the answers from before the restart. As long as the next one is for the line and of the kind that is asking, it gives that answer without showing anything, as a silent run passes over a dialog: the variables are stored, the button counts as pressed, Back and Next in a wizard go where they went. The first question that does not match (the script took another way this time) ends the passing over: the rest of the answers are dropped and the user is asked.
+
+**Hosts.** Only Setup restarts (`ScriptRunner.RightsRestart`). Studio and the console runner have the rights they were started with, as for `Require Administrator`; there a line that needs the rights fails on its own. The consent prompt cannot be part of a test, so both Setup (`/RESTARTASIS`) and the console runner (`--restart-as-is`) can be told to do the same restart without asking for rights (`Elevation.RunAgainAsIs`): the state file, the second instance and the passing over are then exactly the real ones, and only the rights are missing.
+
+The state file lies in the user's temporary directory, where any program of that user can write. That gives nothing away that the command line does not: whoever can change the file could have started the installer with `NAME=value` arguments of their own.
 
 ## Not yet designed
 

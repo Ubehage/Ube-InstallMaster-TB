@@ -167,7 +167,7 @@ Module ActionCatalog
     ' Which actions change the computer, for the two kinds of test run.
     Private Sub MarkChangingActions()
         Dim name As Variant
-        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Delete Directory", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Self-Register OCXs/DLLs", "Register Font", "Create Service", "Start/Stop Service", "Open/Close Install.log", "Add Text to Install.log", "Register Uninstall", "Require Administrator", "Post to HTTP Server", "Download File")
+        For Each name In Array("Install File(s)", "Copy Local File(s)", "Create Directory", "Delete File(s)", "Delete Directory", "Rename File/Directory", "Edit INI File", "Set File Attributes", "Insert Line Into Text File", "Edit Registry", "Add Directory to Path", "Create Shortcut", "Execute Program", "Call DLL Function", "Self-Register OCXs/DLLs", "Register Font", "Create Service", "Start/Stop Service", "Stop/Resume Recording", "Add Text to Install.log", "Register Uninstall", "Require Administrator", "Post to HTTP Server", "Download File")
             FindAction(CStr(name)).ChangesComputer = True
         Next
         ' What a post changes is on the server, where no sandbox reaches.
@@ -181,6 +181,28 @@ Module ActionCatalog
         Next
         FindAction("Require Administrator").OutsideSandbox = True
     End Sub
+
+    ' True for a line that itself changes this computer in a way the
+    ' installer records. Once such a line has run, whether the program is
+    ' installed for all users is settled (see InstallScope), and before the
+    ' first of them is the last moment to get administrator rights. A
+    ' program that is started and a DLL function that is called do what
+    ' they like and are not the installer's doing; a post changes a server;
+    ' the lines about the record itself change nothing. The two file actions
+    ' that read as well as write count when they write.
+    Public Function ItemMakesChanges(ByVal item As ScriptItem) As Boolean
+        Select Case LCase$(item.Action)
+            Case "execute program", "call dll function", "post to http server", "stop/resume recording", "add text to install.log", "register uninstall", "require administrator"
+                Return False
+            Case "read/update text file"
+                Return StrComp(ItemValue(item, "Operation"), "Update Lines", vbTextCompare) = 0
+            Case "read/write binary file"
+                Return StrComp(ItemValue(item, "Operation"), "Write", vbTextCompare) = 0
+        End Select
+        Dim definition As ActionDef = FindAction(item.Action)
+        If definition Is Nothing Then Return False
+        Return definition.ChangesComputer
+    End Function
 
     Private Function Define(ByVal name As String, ByVal category As String, ByVal summary As String, ByVal description As String, Optional ByVal role As BlockRole = brNone) As ActionDef
         Dim definition As New ActionDef
@@ -575,11 +597,13 @@ Module ActionCatalog
         Const Category As String = "Uninstall"
         Dim action As ActionDef
 
-        ' The installer keeps its record without being asked, so Open Log
-        ' has nothing to open. It is still the default, because a script
-        ' from before then has lines that hold no Operation and mean it.
-        Set action = Define("Open/Close Install.log", Category, "Install.log: {Operation} {File}", "Stops and resumes recording for uninstall. What the script does between Stop Writing and Resume Writing is left in place when the program is uninstalled. An installer records everything else by itself.")
-        action.AddField("Operation", "Operation", fkChoice, "Open Log", "Open Log|Stop Writing|Resume Writing").RetiredChoice = "Open Log"
+        ' Until 0.11 this was Open/Close Install.log, with Open Log, Stop
+        ' Writing and Resume Writing; EarlierNames reads those names. The
+        ' installer keeps its record without being asked, so Open Log has
+        ' nothing to open. It is still the default, because a script from
+        ' before then has lines that hold no Operation and mean it.
+        Set action = Define("Stop/Resume Recording", Category, "{Operation} {File}", "Stops and resumes recording for uninstall. What the script does between Stop Recording and Resume Recording is left in place when the program is uninstalled. An installer records everything else by itself.")
+        action.AddField("Operation", "Operation", fkChoice, "Open Log", "Open Log|Stop Recording|Resume Recording").RetiredChoice = "Open Log"
         action.AddField "File", "Log file (Open Log, in older scripts)", fkPath
 
         Set action = Define("Add Text to Install.log", Category, "Add Text to Install.log ""{Text}""", "Writes a line of your own to the install log. It has no effect on uninstall.")

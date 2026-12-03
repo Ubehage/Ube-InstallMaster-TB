@@ -13,6 +13,15 @@ see: learn/uninstall, Exit Installation, Wizard Loop, learn/results-and-errors, 
 </tbody></table></div>
 <p>You do not have to do anything for this. An installer records every change it makes from its first line, whether or not it has <a href="@/learn/uninstall.html">uninstall support</a>, and the record is what the rollback reads, newest change first.</p>
 
+<h2 id="told" data-nav="What the user is told">What the user is told</h2>
+<p>That depends on whether there was anything to undo.</p>
+<ul>
+<li><b>Nothing had been changed yet</b>, as when the user cancels on the first page of a wizard: the installer closes without a word.</li>
+<li><b>Something was rolled back</b> after a cancel or an exit: one message when it is done, "The installation was cancelled. Everything it had changed has been undone."</li>
+<li><b>A line failed</b>: the error message, which says that the changes were undone. No second message follows.</li>
+</ul>
+<p>So a script that ends with [[Exit Installation]] and a code other than 0 after it has installed something need not explain that the files are gone again. If it shows a message of its own first, say why the installation cannot go on, and leave the undoing to the installer.</p>
+
 <h2 id="what" data-nav="What is put back">What is put back</h2>
 <p>Everything the installer itself did. That is more than <a href="@/learn/uninstall.html">uninstall</a> undoes later, because for as long as the installation runs, the installer keeps what it replaces:</p>
 <ul>
@@ -22,7 +31,7 @@ see: learn/uninstall, Exit Installation, Wizard Loop, learn/results-and-errors, 
 <li><b>Names and attributes.</b> A [[Rename File/Directory|rename]] is turned round, and files get back the <a href="@/actions/set-file-attributes.html">attributes</a> they had.</li>
 <li><b>Everything uninstall would undo</b>: shortcuts, the PATH, registered libraries and fonts, a service that was created.</li>
 </ul>
-<p>Lines whose work uninstall is to leave (<b>When uninstalling</b> set to Keep, <b>Undo this when uninstalling</b> unticked, lines between Stop Writing and Resume Writing) are rolled back like the rest. Those settings are about a program that is removed later. An installation that never came about leaves nothing worth keeping.</p>
+<p>Lines whose work uninstall is to leave (<b>When uninstalling</b> set to Keep, <b>Undo this when uninstalling</b> unticked, lines between Stop Recording and Resume Recording) are rolled back like the rest. Those settings are about a program that is removed later. An installation that never came about leaves nothing worth keeping.</p>
 <p>The copies are in a folder of the installer's own under <code>%TEMP%</code>, together with the record. Both are deleted when the installation ends, whichever way it ends.</p>
 
 <h2 id="not" data-nav="What is not">What cannot be put back</h2>
@@ -52,7 +61,7 @@ End
 <p>If files were installed before these lines, they are gone again when the installer ends with code 4.</p>
 
 <h2 id="silent" data-nav="Silently">In a silent installation</h2>
-<p>With <code>/S</code> nothing is ever asked, and nobody can cancel. A line that fails, or an Exit Installation that says so, rolls the installation back all the same. The <a href="@/learn/silent-installs.html#exit-codes">exit code</a> is how the caller learns of it.</p>
+<p>With <code>/S</code> nothing is ever asked or said, and nobody can cancel. A line that fails, or an Exit Installation that says so, rolls the installation back all the same. The <a href="@/learn/silent-installs.html#exit-codes">exit code</a> is how the caller learns of it.</p>
 
 <h2 id="testing" data-nav="In test runs">In test runs</h2>
 <p><b>Preview</b> changes nothing, so it has nothing to undo. <b>Simulate</b> writes to its sandbox, which is deleted anyway; where a real installer would roll back, Messages says so. A real <b>Run</b> from Studio rolls back exactly as the installer does, and so does <b>Stop</b> during one.</p>

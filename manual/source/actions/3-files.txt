@@ -22,7 +22,7 @@ example: The first line installs one file under a new name. The second installs 
 > Install File(s) build\app-release.exe to %MAINDIR%\My App.exe
 > Install File(s) files\*.* to %MAINDIR%
 result: The user's directory holds <code>My App.exe</code> and a copy of everything in your <code>files</code> folder, with the same subfolders. While the second line works, the progress bar moves with the bytes written.
-see: Copy Local File(s), learn/installing-files, learn/replacing-files, Check In-use File, Open/Close Install.log
+see: Copy Local File(s), learn/installing-files, learn/replacing-files, Check In-use File, Stop/Resume Recording
 
 == Copy Local File(s)
 like: Install File(s)

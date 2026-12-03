@@ -1,0 +1,100 @@
+Module Handover
+    ' An installer that starts itself again in the middle of a run, to get
+    ' administrator rights, and what it hands to the new instance.
+    '
+    ' A script may decide while it runs that the program is installed for
+    ' all users (ALL_USERS, see InstallScope). That needs administrator
+    ' rights, which a running program cannot gain. So when the installer is
+    ' about to make its first change and lacks them, ScriptRunner writes
+    ' its state to a file, starts the installer again through the Windows
+    ' consent prompt, and ends with the exit code of the new instance. The
+    ' new instance runs the script from the top, with every variable as it
+    ' stood and with the answers the user has already given, which it does
+    ' not ask for again (RememberingHost).
+    '
+    ' The state file is UTF-8 text in the temporary directory, named to the
+    ' new instance by one argument, /STATE="<file>". Its first line
+    ' identifies it. Every other line is a kind and its values, separated
+    ' by tabs, with values escaped as in the install log:
+    '
+    '   Variable  <name>  <value>
+    '   Answer, Text, Set    an answer the user gave; see GivenAnswers
+    '
+    ' The new instance deletes the file when it has read it.
+
+    ' Whether, and how, a program starts itself again for the rights.
+    Public Enum RightsRestart
+        rrNever         ' it has the rights it was started with: Studio, the console runner
+        rrWithRights    ' through the Windows consent prompt: Setup
+        rrAsIs          ' the same restart without asking for rights, which a test can run
+    End Enum
+
+    Public Const StateSwitch As String = "/STATE="
+
+    ' Makes Setup, and --restart-as-is the console runner, restart without
+    ' asking for rights. For tests: the consent prompt cannot be part of one.
+    Public Const RestartAsIsSwitch As String = "/RESTARTASIS"
+
+    Private Const StateHeader As String = "Ube InstallMaster Restart State 1"
+    Private Const VariableRecord As String = "Variable"
+
+    Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
+
+    ' The state file this program was started with, or "" when it was
+    ' started in the ordinary way.
+    Public Function StateFileGiven() As String
+        Dim argument As Variant
+        For Each argument In SplitCommandLine(Command$())
+            If StrComp(Left$(argument, Len(StateSwitch)), StateSwitch, vbTextCompare) = 0 Then Return Mid$(argument, Len(StateSwitch) + 1)
+        Next
+        Return ""
+    End Function
+
+    ' Writes the state of a run to a new file and returns its path.
+    Public Function WriteState(ByVal variables As ScriptVariables, ByVal answers As GivenAnswers) As String
+        Dim path As String = WithoutTrailingBackslash(Environ$("TEMP")) & "\UbeInstall-" & GetCurrentProcessId() & ".state"
+        Dim text As String = StateHeader & vbCrLf
+        Dim name As Variant
+        For Each name In variables.Names
+            text = text & VariableRecord & vbTab & CStr(name) & vbTab & EscapedLogValue(variables.GetValue(CStr(name))) & vbCrLf
+        Next
+        WriteTextFile path, text & answers.FileLines()
+        Return path
+    End Function
+
+    ' Takes over the state an earlier instance left: sets its variables
+    ' over the ones this instance started with, gives the runner the
+    ' answers, and deletes the file. A file that cannot be used is an
+    ' error: running on as if nothing had been answered would ask the user
+    ' everything again without the choices already made.
+    Public Sub TakeOverState(ByVal path As String, ByVal runner As ScriptRunner)
+        Dim lines() As String = Split(Replace(ReadTextFile(path), vbCr, ""), vbLf)
+        On Error Resume Next
+        Kill path
+        On Error GoTo 0
+        If lines(0) <> StateHeader Then Err.Raise vbObjectError + 1160, "Setup", "'" & path & "' is not the state of an installation that was started again."
+
+        Dim fields() As String
+        Dim index As Long
+        For index = 1 To UBound(lines)
+            If Len(lines(index)) > 0 Then
+                fields = Split(lines(index), vbTab)
+                If fields(0) = VariableRecord And UBound(fields) >= 2 Then
+                    If runner.Variables.IsValidName(fields(1)) Then runner.Variables.SetValue fields(1), UnescapedLogValue(fields(2))
+                Else
+                    runner.EarlierAnswers.ReadFileLine lines(index)
+                End If
+            End If
+        Next
+        runner.Variables.SetValue RestartedVariable, "Yes"
+        runner.IsRestarted = True
+    End Sub
+
+    ' Starts this program again with the state file, and waits for it.
+    ' Returns its exit code, or ElevationDeclined.
+    Public Function RunAgainWithState(ByVal stateFile As String, ByVal kind As RightsRestart) As Long
+        Dim argument As String = StateSwitch & """" & stateFile & """"
+        If kind = rrAsIs Then Return RunAgainAsIs(argument)
+        Return RunElevated(argument)
+    End Function
+End Module

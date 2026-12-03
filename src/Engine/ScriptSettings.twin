@@ -1,6 +1,7 @@
 Module ScriptSettings
     ' What a script file holds besides its lines: the details Windows shows
-    ' for the installer's file, and the compiler variables. Both are kept in
+    ' for the installer's file, whom it installs for, how it is uninstalled,
+    ' and the compiler variables. All are kept in
     ' the script's Settings item, which the file stores as a block of its
     ' own. A script that sets none of them has no such block.
 
@@ -74,13 +75,46 @@ Module ScriptSettings
         Return Trim$(settings.GetField(UninstallFolderField))
     End Function
 
-    ' Whether the program is listed for every user of the computer, which
-    ' needs administrator rights, or for the one who installs it. For that
-    ' one user unless this field says All Users; stored only then.
-    Public Const UninstallScopeField As String = "Uninstall Scope"
+    ' Whether the program is installed for every user of the computer or
+    ' for the one who installs it. For every user unless this field says
+    ' Current User; the field is stored only then. It is where the variable
+    ' ALL_USERS starts (see InstallScope), and an installer for all users
+    ' asks for administrator rights when it starts.
+    Public Const InstallForField As String = "Install For"
+    Public Const InstallForCurrentUser As String = "Current User"
 
-    Public Function UninstallForAllUsers(ByVal settings As ScriptItem) As Boolean
-        Return StrComp(Trim$(settings.GetField(UninstallScopeField)), "All Users", vbTextCompare) = 0
+    Public Function InstallsForAllUsers(ByVal settings As ScriptItem) As Boolean
+        Return StrComp(Trim$(settings.GetField(InstallForField)), InstallForCurrentUser, vbTextCompare) <> 0
+    End Function
+
+    ' What makes a product the same product from one version to the next,
+    ' whatever it is called by then: a GUID that Studio makes once. It names
+    ' the registry key of the entry under Installed apps. A script without
+    ' one is known by the name it is listed under.
+    Public Const ProductIdField As String = "Product ID"
+
+    Private Type GuidValue
+        Data1 As Long
+        Data2 As Integer
+        Data3 As Integer
+        Data4(0 To 7) As Byte
+    End Type
+
+    Private Declare PtrSafe Function CoCreateGuid Lib "ole32" (ByRef guid As GuidValue) As Long
+    Private Declare PtrSafe Function StringFromGUID2 Lib "ole32" (ByRef guid As GuidValue, ByVal buffer As LongPtr, ByVal bufferChars As Long) As Long
+
+    Public Function ProductIdOf(ByVal settings As ScriptItem) As String
+        ' It names a registry key, and a backslash would make it two.
+        Return Replace(Replace(Trim$(settings.GetField(ProductIdField)), "\", ""), "/", "")
+    End Function
+
+    ' A new ID, such as {3F2504E0-4F89-41D3-9A0C-0305E82C3301}.
+    Public Function NewProductId() As String
+        Dim guid As GuidValue
+        If CoCreateGuid(guid) <> 0 Then Err.Raise vbObjectError + 1150, "Settings", "Windows could not make a new Product ID."
+        Dim buffer As String = String$(39, vbNullChar)
+        Dim length As Long = StringFromGUID2(guid, StrPtr(buffer), Len(buffer))
+        Return UCase$(Left$(buffer, length - 1))
     End Function
 
     ' One field per compiler variable, holding NAME=value.

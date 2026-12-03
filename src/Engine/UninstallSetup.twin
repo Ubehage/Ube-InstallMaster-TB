@@ -53,7 +53,9 @@ Module UninstallSetup
         runner.Log.RecordFile details.Uninstaller, "Remove"
         ListUnderInstalledApps runner, details
         runner.Log.RecordTitle details.Title
-        If runner.NeedsAdministrator Then runner.Log.RecordAdministrator
+        ' What was installed with administrator rights, or for all users,
+        ' needs the rights to be removed.
+        If runner.NeedsAdministrator Or details.AllUsers Then runner.Log.RecordAdministrator
         AddToInstallLog runner.Log.Path, details.LogFile
         Return ""
     Failed:
@@ -74,10 +76,16 @@ Module UninstallSetup
             details.Title = Trim$(runner.Variables.Expand(FirstGiven(settings, UninstallNameField, ProductNameField)))
             ' A program must be listed under some name.
             If Len(details.Title) = 0 And IsAbsolutePath(folder) Then details.Title = FileNamePart(folder)
-            details.RegistryName = Replace(Replace(details.Title, "\", ""), "/", "")
+            ' The entry's key is named by the Product ID, which stays the
+            ' same when the program is renamed, so that a new version
+            ' replaces the entry of the old one. A script without an ID
+            ' is known by its name.
+            details.RegistryName = ProductIdOf(settings)
+            If Len(details.RegistryName) = 0 Then details.RegistryName = Replace(Replace(details.Title, "\", ""), "/", "")
             details.Publisher = Trim$(runner.Variables.Expand(FirstGiven(settings, UninstallPublisherField, CompanyField)))
             details.Version = Trim$(runner.Variables.Expand(FirstGiven(settings, UninstallVersionField, VersionField)))
-            details.AllUsers = UninstallForAllUsers(settings)
+            ' For all users or for the current user: what ALL_USERS says now.
+            details.AllUsers = ForAllUsers(runner.Variables)
         End If
         details.LogFile = runner.OpenedLogFile
         If Len(details.LogFile) = 0 Then details.LogFile = ParentPath(details.Uninstaller) & "\" & LogName

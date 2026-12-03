@@ -35,7 +35,7 @@ Class InstallLog
     ' A record that begins with ~ is for a rollback only, and is left out of
     ' the install log. It is either one of the kinds above, written by a
     ' line whose work uninstall is to leave (Undo On Uninstall is No, or the
-    ' script has stopped writing), or one of the kinds only a rollback has:
+    ' script has stopped recording), or one of the kinds only a rollback has:
     '
     '   ~Kept       <file>  <the copy kept of it>     a file as it was before it
     '                                                 was replaced, changed or deleted
@@ -59,6 +59,7 @@ Class InstallLog
     Private mPath As String
     Private mWriting As Boolean
     Private mRecords As Long
+    Private mChanges As Long
     Private mUninstallRecords As Long
 
     ' False while the script runs a line whose Undo On Uninstall is No:
@@ -87,6 +88,14 @@ Class InstallLog
         Return mRecords > 0
     End Property
 
+    ' True when the installer has changed something on the computer: a
+    ' record was written that is not a note of the script's own. From then
+    ' on there is something to say after a rollback, and the choice between
+    ' all users and the current user is settled.
+    Public Property Get HasChanges() As Boolean
+        Return mChanges > 0
+    End Property
+
     ' True when something was recorded that uninstall would undo. An
     ' installation that left nothing of the kind is not worth listing.
     Public Property Get HasUninstallRecords() As Boolean
@@ -97,6 +106,7 @@ Class InstallLog
     Public Sub OpenLog(ByVal path As String)
         mPath = path
         mRecords = 0
+        mChanges = 0
         mUninstallRecords = 0
         WriteTextFile DiskPath(path), InstallLogHeader & vbCrLf
     End Sub
@@ -213,6 +223,7 @@ Class InstallLog
         For Each value In values
             line = line & vbTab & Plain(CStr(value))
         Next
+        If IsOpen Then mChanges = mChanges + 1
         Append line
     End Sub
 
@@ -225,9 +236,12 @@ Class InstallLog
         For Each value In values
             line = line & vbTab & Plain(CStr(value))
         Next
+        ' A note of the script's own changes nothing on the computer, and
+        ' gives uninstall nothing to do.
+        Dim isChange As Boolean = (kind <> "Text" And kind <> AdministratorRecord And IsOpen)
+        If isChange Then mChanges = mChanges + 1
         If mWriting And LineIsRecorded Then
-            ' A note of the script's own gives uninstall nothing to do.
-            If kind <> "Text" And kind <> AdministratorRecord And IsOpen Then mUninstallRecords = mUninstallRecords + 1
+            If isChange Then mUninstallRecords = mUninstallRecords + 1
             Append line
         Else
             Append "~" & line

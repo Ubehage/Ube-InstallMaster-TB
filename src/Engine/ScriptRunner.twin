@@ -26,6 +26,20 @@ Class ScriptRunner
     Public RegisteredUninstall As UninstallDetails
     Public OpenedLogFile As String
 
+    ' Whether this program starts itself again when the script installs
+    ' for all users and the rights for that are missing (see Handover).
+    ' Setup does; Studio and the console runner have the rights they have.
+    Public RestartForRights As RightsRestart
+
+    ' Set by Handover in an instance that was started again: True, and the
+    ' answers the user gave before the restart, which are not asked for a
+    ' second time.
+    Public IsRestarted As Boolean
+    Public EarlierAnswers As GivenAnswers
+
+    Private mAsking As RememberingHost  ' stands before the host while the script runs
+    Private mForAllUsers As Boolean     ' what ALL_USERS said after the last line
+    Private mHandedOver As Boolean      ' True when the script was left to a new instance of the installer
     Private mStopped As Boolean
     Private mFailed As Boolean          ' True when an error stopped the script
     Private mUndo As Boolean            ' True when the installation ended early and is to be put back as it was
@@ -55,6 +69,7 @@ Class ScriptRunner
     Private Sub Class_Initialize()
         Set Variables = New ScriptVariables
         Set Log = New InstallLog
+        Set EarlierAnswers = New GivenAnswers
         ProgressBar = True
     End Sub
 
@@ -73,6 +88,14 @@ Class ScriptRunner
         mStopped = False
         mFailed = False
         mUndo = False
+        mHandedOver = False
+        ' Every question to the user goes through mAsking from here to the
+        ' end of the run, so that the answers can be handed over.
+        Dim ownHost As ISetupHost = Host
+        Set mAsking = New RememberingHost
+        Set mAsking.Host = ownHost
+        Set mAsking.Earlier = EarlierAnswers
+        Set Host = mAsking
         Set RegisteredUninstall = Nothing
         OpenedLogFile = ""
         ExitCode = 0
@@ -85,6 +108,10 @@ Class ScriptRunner
         For Each name In compilerVariables.Names
             If Not Variables.Exists(CStr(name)) Then Variables.SetValue CStr(name), compilerVariables.GetValue(CStr(name))
         Next
+        ' For all users or for the current user: from Settings, unless the
+        ' command line or an earlier instance has said.
+        StartInstallScope Variables, script.Settings
+        mForAllUsers = ForAllUsers(Variables)
         FindLabels script
         ResetTextLoops
         If Mode = rmSimulate Then BeginSandbox
@@ -127,16 +154,24 @@ Class ScriptRunner
             End Select
         Loop
         LeaveWizard
+        mAsking.ScriptLine = 0
         ' An installation that ended early is put back as it was. One that
         ' finished is made removable, or its record is thrown away.
         If mUndo Then
-            UndoChanges
+            ' A line that failed has undone the changes and said so. A
+            ' cancelled installation says it here, once, and only when
+            ' there was something to undo.
+            If UndoChanges() Then
+                Host.ShowProgress ""
+                Host.ShowMessage "", "The installation was cancelled. Everything it had changed has been undone.", "Information", "OK"
+            End If
         ElseIf Log.IsOpen Then
             FinishInstallation Me, script.Settings
         End If
         EndSandbox
         If Not Payload Is Nothing Then Payload.RemoveTemporaryFiles
         OfferRestart
+        Set Host = ownHost
         Return ExitCode
     End Function
 
@@ -146,21 +181,75 @@ Class ScriptRunner
     Private Function UndoChanges() As Boolean
         If Not Log.IsOpen Then Return False
         Dim recordPath As String = Log.Path
-        Dim hadRecords As Boolean = Log.HasRecords
+        Dim hadChanges As Boolean = Log.HasChanges
         Log.CloseLog
         If Mode <> rmInstall Then
-            If hadRecords Then Host.Note SourceLine, "The installer would now undo the changes it has made."
+            If hadChanges Then Host.Note SourceLine, "The installer would now undo the changes it has made."
             Return False
         End If
-        If hadRecords Then Host.ShowProgress "Undoing the changes made so far..."
+        If hadChanges Then Host.ShowProgress "Undoing the changes made so far..."
         RollBackInstallation recordPath
-        Return hadRecords
+        Return hadChanges
     End Function
+
+    ' ------------------------------------------------------------ all users, and the rights for it
+
+    ' Called after every line. Brings the folders that follow ALL_USERS
+    ' into line when the line changed it. Once the installer has changed
+    ' something on the computer the choice is settled, and a line that
+    ' changes it fails.
+    Private Sub KeepInstallScope()
+        Dim forAll As Boolean = ForAllUsers(Variables)
+        Dim written As String = IIf(forAll, "Yes", "No")
+        If forAll = mForAllUsers And Variables.GetValue(AllUsersVariable) = written Then Exit Sub
+        If forAll <> mForAllUsers And Log.HasChanges Then
+            Variables.SetValue AllUsersVariable, IIf(mForAllUsers, "Yes", "No")
+            Err.Raise vbObjectError + 1032, AllUsersVariable, AllUsersVariable & " can no longer be changed to " & written & ": the installer has already changed something on the computer. Whether the program is installed for all users or for the current user must be settled before the first line that changes anything."
+        End If
+        FollowInstallScope Variables
+        mForAllUsers = forAll
+    End Sub
+
+    ' Installing for all users needs administrator rights. When the script
+    ' has decided on it while running, the rights were not asked for at the
+    ' start. The last moment to get them is before the first line that
+    ' changes the computer: nothing has been done yet that would be done
+    ' twice. The installer then starts itself again through the Windows
+    ' consent prompt and hands over its variables and the answers the user
+    ' has given, and this instance ends with the exit code of the new one.
+    ' Returns True when the line was left to the new instance.
+    Private Function HandedOver(ByVal item As ScriptItem) As Boolean
+        If Mode <> rmInstall Or RestartForRights = rrNever Or IsRestarted Then Return False
+        If Not mForAllUsers Or Log.HasChanges Then Return False
+        If Not ItemMakesChanges(item) And StrComp(item.Action, "Require Administrator", vbTextCompare) <> 0 Then Return False
+        If RestartForRights = rrWithRights AndAlso IsElevated() Then Return False
+
+        LeaveWizard
+        Host.ShowProgress ""
+        Dim stateFile As String = WriteState(Variables, mAsking.Given)
+        Dim code As Long = RunAgainWithState(stateFile, RestartForRights)
+        DeleteLeftState stateFile
+        mHandedOver = True
+        If code = ElevationDeclined Then
+            mAsking.ScriptLine = 0
+            Host.ShowMessage "", "The installation needs administrator rights to install for all users, and they were not given. Nothing has been changed.", "Warning", "OK"
+            code = 1
+        End If
+        EndScript code, False
+        Return True
+    End Function
+
+    ' The new instance deletes the state file. It is still there when that
+    ' instance never started.
+    Private Sub DeleteLeftState(ByVal stateFile As String)
+        On Error Resume Next
+        If FileExists(stateFile) Then Kill stateFile
+    End Sub
 
     ' When the script ended without an error and RESTART is set, asks the
     ' user whether to restart Windows now. A test run only notes it.
     Private Sub OfferRestart()
-        If mFailed Or mUndo Or Not RestartWanted(Variables) Then Exit Sub
+        If mFailed Or mUndo Or mHandedOver Or Not RestartWanted(Variables) Then Exit Sub
         If Mode <> rmInstall Then
             Host.Note SourceLine, "The installer would now ask to restart the computer, because RESTART is " & Variables.GetValue(RestartVariable) & "."
             Exit Sub
@@ -323,7 +412,10 @@ Class ScriptRunner
     ' should run. An error stops the script.
     Private Function RunLine(ByVal item As ScriptItem) As Boolean
         On Error GoTo Failed
-        Return Execute(item)
+        mAsking.ScriptLine = LineNumber
+        Dim holds As Boolean = Execute(item)
+        KeepInstallScope
+        Return holds
     Failed:
         Dim message As String = Err.Description
         On Error GoTo 0
@@ -338,6 +430,7 @@ Class ScriptRunner
 
     Private Function Execute(ByVal item As ScriptItem) As Boolean
         If Not CarriedOut(item) Then Return True
+        If HandedOver(item) Then Return True
         ' A line can say that what it does is not to be undone by uninstall.
         ' Then the log records nothing while the line runs, whatever the
         ' handler does: the file, the directories made for it, a registry key.
@@ -393,7 +486,7 @@ Class ScriptRunner
             Case "start/stop service": DoStartStopService Me, item
             Case "check service": DoCheckService Me, item
             Case "add directory to path": DoAddDirectoryToPath Me, item
-            Case "open/close install.log": DoInstallLog Me, item
+            Case "stop/resume recording": DoStopResumeRecording Me, item
             Case "add text to install.log": DoAddTextToLog Me, item
             Case "register uninstall": DoRegisterUninstall Me, item
             Case "require administrator": DoRequireAdministrator Me, item

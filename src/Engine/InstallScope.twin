@@ -1,0 +1,40 @@
+Module InstallScope
+    ' Whether a program is installed for all users of the computer or for
+    ' the one who installs it.
+    '
+    ' The variable ALL_USERS says which, as Yes or No. It starts from the
+    ' script's Settings (Install For), unless the command line or an earlier
+    ' instance of the installer gave it a value, and a script may change it
+    ' until the installer has changed something on the computer. Three
+    ' variables follow it: APP_PROGRAMS, APP_STARTMENU and APP_DESKTOP are
+    ' the folders of all users or of the current user. So does the entry
+    ' under Installed apps, which UninstallSetup writes when the
+    ' installation finishes. docs/design.md tells the whole of it.
+
+    Public Const AllUsersVariable As String = "ALL_USERS"
+
+    ' Yes in an installer that was started again for administrator rights
+    ' (see Handover), No in every other run.
+    Public Const RestartedVariable As String = "RESTARTED"
+
+    ' True when the variables say the program is installed for all users.
+    ' Anything but Yes, in any capitals, is No.
+    Public Function ForAllUsers(ByVal variables As ScriptVariables) As Boolean
+        Return StrComp(Trim$(variables.GetValue(AllUsersVariable)), "Yes", vbTextCompare) = 0
+    End Function
+
+    ' Gives ALL_USERS its value before the first line of a script, from
+    ' the script's Settings, unless it has a value already.
+    Public Sub StartInstallScope(ByVal variables As ScriptVariables, ByVal settings As ScriptItem)
+        If Not variables.Exists(AllUsersVariable) Then variables.SetValue AllUsersVariable, IIf(InstallsForAllUsers(settings), "Yes", "No")
+        FollowInstallScope variables
+    End Sub
+
+    ' Brings everything into line with what ALL_USERS says now: the
+    ' variable itself, written as exactly Yes or No, and the three folders.
+    Public Sub FollowInstallScope(ByVal variables As ScriptVariables)
+        Dim forAll As Boolean = ForAllUsers(variables)
+        variables.SetValue AllUsersVariable, IIf(forAll, "Yes", "No")
+        DefineScopeFolders variables, forAll
+    End Sub
+End Module

@@ -290,11 +290,12 @@ Class MainForm
         Dim renamed As Boolean = UppercaseVariableNames(loaded)
         Set mScript = loaded
         mPath = path
-        mModified = renamed
+        mModified = renamed Or loaded.HadEarlierNames
         ClearHistory
         ClearMessages
         RefreshListing 1
         If renamed Then AddMessage "Variable names in this script were put in capitals. Save the script to keep the change.", 0
+        If loaded.HadEarlierNames Then AddMessage "This script was written with an earlier version: Open/Close Install.log is now Stop/Resume Recording. Its lines work as before. Save the script to keep the new names.", 0
         Exit Sub
     Failed:
         MsgBox "Cannot open " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
@@ -320,6 +321,8 @@ Class MainForm
         Dim template As New InstallScript
         On Error GoTo Failed
         template.LoadFile path
+        ' Every script started from a template is a product of its own.
+        template.Settings.RemoveField ProductIdField
         Set mScript = template
         RefreshListing 1
         Exit Sub
@@ -637,6 +640,9 @@ Class MainForm
 
         Dim restored As New InstallScript
         restored.Parse CStr(takeScripts(takeScripts.Count))
+        ' A Product ID that was made is not lost by going back to before
+        ' it was: an installer may have been built with it since.
+        If Len(ProductIdOf(restored.Settings)) = 0 And Len(ProductIdOf(mScript.Settings)) > 0 Then restored.Settings.SetField ProductIdField, ProductIdOf(mScript.Settings)
         Dim line As Long = CLng(takeLines(takeLines.Count))
         takeScripts.Remove takeScripts.Count
         takeLines.Remove takeLines.Count
@@ -659,9 +665,19 @@ Class MainForm
 
     Private Sub CompileScript()
         ClearMessages
+        ' Compile is when an installer comes to exist. A script with
+        ' uninstall support gets its Product ID here at the latest, so that
+        ' no installer is built without one; it is saved with the script.
+        Dim madeProductId As Boolean
+        If HasUninstallSupport(mScript.Settings) And Len(ProductIdOf(mScript.Settings)) = 0 Then
+            mScript.Settings.SetField ProductIdField, NewProductId()
+            mModified = True
+            madeProductId = True
+        End If
         If Len(mPath) = 0 Or mModified Then
             If Not SaveScript(False) Then Exit Sub
         End If
+        If madeProductId Then AddMessage "This script was given a Product ID, which tells Windows that later versions are the same program (Settings, Uninstall). It was saved with the script.", 0
 
         Dim compiler As New ScriptCompiler
         If Not CheckScript(compiler) Then Exit Sub
@@ -711,6 +727,9 @@ Class MainForm
         Set runner.Stepper = Me
         DefineStandardVariables runner.Variables
         If Len(mPath) > 0 Then runner.Variables.SetValue "INST", ScriptFolder()
+        ' ALL_USERS starts from the script's Settings. Set here, it is listed
+        ' with the variables every script starts with.
+        StartInstallScope runner.Variables, compiler.ExpandedScript.Settings
         mStandardVariables = runner.Variables.Names.Count
 
         ' The Pause switch may be turned off during the run by carrying on

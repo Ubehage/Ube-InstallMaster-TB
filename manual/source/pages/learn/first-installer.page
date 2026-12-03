@@ -14,7 +14,7 @@ see: learn/studio-window, learn/lines-and-blocks, learn/testing, learn/settings,
 <li><strong>Simulate it</strong>Press <kbd>F6</kbd>. This time every line really runs, with a real progress bar, but all changes go to a sandbox that is thrown away afterwards. <b>Messages</b>, at the bottom, lists what was done.</li>
 <li><strong>Build it</strong>Press <kbd>F7</kbd>. Studio checks the script and writes <code>MyApp.exe</code> beside it. That file is your installer.</li>
 </ol>
-<p>Now run <code>MyApp.exe</code>. Windows asks for permission, because the template installs to Program Files for all users. Click through the wizard, then look for your program in the Start menu and under <b>Installed apps</b> in Windows Settings, where it can be uninstalled.</p>
+<p>Now run <code>MyApp.exe</code>. Windows asks for permission, because the template installs for all users of the computer, as every new script does (<b>Install for</b> in <a href="@/learn/settings.html#install-for">Settings</a>). Click through the wizard, then look for your program in the Start menu and under <b>Installed apps</b> in Windows Settings, where it can be uninstalled.</p>
 <div class="callout"><strong>If Compile says "no file matches 'files\*.*'"</strong><p>the <code>files</code> folder is missing or empty. Messages names the line; selecting the message selects it.</p></div>
 
 <h2 id="the-script">What the script does</h2>
@@ -33,7 +33,7 @@ End
 Display Progress Message "Installing %APPTITLE%..."
 Install File(s) files\*.* to %MAINDIR%
 If STARTMENU_SHORTCUT Equals "Yes" then
-   Create Shortcut %COMMON_PROGRAMS%\%APPTITLE%.lnk to %MAINDIR%\MyApplication.exe
+   Create Shortcut %APP_PROGRAMS%\%APPTITLE%.lnk to %MAINDIR%\MyApplication.exe
 End
 Display Progress Message ""
 Custom Dialog "Finished"
@@ -42,10 +42,11 @@ Custom Dialog "Finished"
 <li>The [[Set Variable]] lines store the product's name, publisher and version once. <code>MAINDIR</code> is the suggested installation directory.</li>
 <li>[[Wizard Loop]] to its End is the wizard. Each [[Custom Dialog]] is one page. The Destination page has a box for <code>MAINDIR</code> and a tick box that sets <code>STARTMENU_SHORTCUT</code>. Double-click a page to open it in <a href="@/learn/designer.html">the designer</a>.</li>
 <li>[[Install File(s)]] installs your <code>files</code> folder, subfolders included, with a progress bar.</li>
-<li>The [[If Statement|If]] block creates the shortcut only when the box on the Destination page was ticked.</li>
+<li>The [[If Statement|If]] block creates the shortcut only when the box on the Destination page was ticked. <code>%APP_PROGRAMS%</code> is the Start menu of whomever the installer installs for: here, everyone.</li>
 <li>The last Custom Dialog says the installation is finished.</li>
 </ul>
 <p>Two things are missing from that list because no line does them. The installer <b>records</b> everything it changes, by itself. If the user cancels the wizard half-way, or a line fails, it <a href="@/learn/cancelling.html">puts everything back</a>. And when the script reaches its end, it writes the uninstaller and lists the program under Installed apps, with the name, publisher and version the template has set under <b>Uninstall</b> in <a href="@/learn/settings.html">Settings</a>: there they are given as <code>%APPTITLE%</code>, <code>%PUBLISHER%</code> and <code>%VERSION%</code>, so the three lines you changed are all it takes. <a href="@/learn/uninstall.html">Uninstall</a> tells the rest.</p>
+<p>When you pressed <kbd>F7</kbd>, Messages also said that the script was given a <b>Product ID</b>. That is how Windows will know version 2 of your program from a different program, whatever you call it by then. You never have to do anything with it; <a href="@/learn/settings.html#product-id">Settings</a> explains it.</p>
 
 <h2 id="next">Where to go next</h2>
 <p>Make it yours. Insert a [[Display Message]] or an [[Edit Registry]] line and simulate again. Open <a href="@/learn/settings.html">Settings</a> (the gear in the toolbar) to give the installer a name, an icon and a version. And when something behaves in a way you did not expect, select the line and press <kbd>F1</kbd>.</p>

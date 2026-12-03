@@ -2,7 +2,9 @@ Module Elevation
     ' Administrator rights. A running program cannot gain them; it has to be
     ' started again through the Windows consent prompt. So the need is
     ' decided before anything is done: ScriptCompiler works it out for an
-    ' installer, and the install log records it for the uninstaller.
+    ' installer, and the install log records it for the uninstaller. An
+    ' installer whose script decides to install for all users while it runs
+    ' starts itself again before its first change (see Handover).
 
     Private Const MaskNoCloseProcess As Long = &H40
     Private Const MaskNoErrorUi As Long = &H400
@@ -26,6 +28,35 @@ Module Elevation
         Process As LongPtr
     End Type
 
+    Private Type ElevationStartupInfo
+        Size As Long
+        Reserved As LongPtr
+        Desktop As LongPtr
+        Title As LongPtr
+        X As Long
+        Y As Long
+        XSize As Long
+        YSize As Long
+        XCountChars As Long
+        YCountChars As Long
+        FillAttribute As Long
+        Flags As Long
+        ShowWindow As Integer
+        Reserved2Bytes As Integer
+        Reserved2 As LongPtr
+        StdInput As LongPtr
+        StdOutput As LongPtr
+        StdError As LongPtr
+    End Type
+
+    Private Type ElevationProcessInformation
+        Process As LongPtr
+        Thread As LongPtr
+        ProcessId As Long
+        ThreadId As Long
+    End Type
+
+    Private Declare PtrSafe Function CreateProcessW Lib "kernel32" (ByVal applicationName As LongPtr, ByVal commandLine As LongPtr, ByVal processAttributes As LongPtr, ByVal threadAttributes As LongPtr, ByVal inheritHandles As Long, ByVal creationFlags As Long, ByVal environment As LongPtr, ByVal currentDirectory As LongPtr, ByRef startup As ElevationStartupInfo, ByRef information As ElevationProcessInformation) As Long
     Private Declare PtrSafe Function IsUserAnAdmin Lib "shell32" () As Long
     Private Declare PtrSafe Function ShellExecuteExW Lib "shell32" (ByRef info As ElevationExecuteInfo) As Long
     Private Declare PtrSafe Function WaitForSingleObject Lib "kernel32" (ByVal handle As LongPtr, ByVal milliseconds As Long) As Long
@@ -42,11 +73,11 @@ Module Elevation
 
     ' Starts this program again with the same command line, asking Windows
     ' for administrator rights, and waits for it. Returns its exit code, or
-    ' ElevationDeclined.
-    Public Function RunElevated() As Long
+    ' ElevationDeclined. 'extraArgument' is added to the command line.
+    Public Function RunElevated(Optional ByVal extraArgument As String = "") As Long
         Dim verb As String = "runas"
         Dim program As String = ProgramPath()
-        Dim arguments As String = Command$()
+        Dim arguments As String = Trim$(Command$() & " " & extraArgument)
 
         Dim info As ElevationExecuteInfo
         info.Size = LenB(info)
@@ -61,6 +92,27 @@ Module Elevation
         WaitForSingleObject info.Process, WaitForever
         GetExitCodeProcess info.Process, exitCode
         CloseHandle info.Process
+        Return exitCode
+    End Function
+
+    ' Starts this program again with the same command line and one more
+    ' argument, with the rights it has now, and waits for it. Returns its
+    ' exit code, or ElevationDeclined when it could not be started. The new
+    ' instance writes to the same console or pipe as this one. This is the
+    ' restart of RunElevated without the consent prompt, which is what a
+    ' test can run.
+    Public Function RunAgainAsIs(ByVal extraArgument As String) As Long
+        Dim commandLine As String = """" & ProgramPath() & """ " & Trim$(Command$() & " " & extraArgument)
+        Dim startup As ElevationStartupInfo
+        Dim information As ElevationProcessInformation
+        startup.Size = LenB(startup)
+        If CreateProcessW(0, StrPtr(commandLine), 0, 0, 1, 0, 0, 0, startup, information) = 0 Then Return ElevationDeclined
+
+        Dim exitCode As Long
+        WaitForSingleObject information.Process, WaitForever
+        GetExitCodeProcess information.Process, exitCode
+        CloseHandle information.Thread
+        CloseHandle information.Process
         Return exitCode
     End Function
 End Module
