@@ -40,7 +40,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | G-09 · Internet actions: check a connection, post, download | Done |
 | H-01 · The manual: HTML help shipped with the program | Done; approved by the owner, released with 0.10.0 |
 | W-10 · Test on Windows 10 | Done by the owner on 2026-12-02, with 0.10.1 |
-| L-01 · Language packs | Built and tested without a window on 2026-12-03, for 0.12.0; not committed, not released, nothing of it seen on screen yet; questions for the owner in the handoff log |
+| L-01 · Language packs | Done; seen on screen, released with 0.12.0 on 2026-12-04 |
 
 ## How to build and test
 
