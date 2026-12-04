@@ -2,6 +2,11 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 0.12.2 (4 December 2026)
+
+- Fixed the PATH after an uninstall or a cancelled installation: a PATH that ended with a semicolon lost it when the installer's directory was taken out again. It is now left exactly as it was.
+- Tested on Windows 10: every test suite, an installation for all users through the consent prompt, a new version removing the old one there, and the uninstaller.
+
 ### 0.12.1 (4 December 2026)
 
 - Fixed the language packs' `Translated By` line: it says Ube InstallMaster, as intended.

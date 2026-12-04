@@ -598,7 +598,7 @@ These actions record what they create or change:
 
 - `Install File(s)`, `Copy Local File(s)`, and `Download File`: each file written.
 - `Create Shortcut`: the shortcut file.
-- `Add Directory to Path`: the directory, when it was added and not there already.
+- `Add Directory to Path`: the directory, when it was added and not there already. Taking it out again leaves the rest of the PATH character for character: an empty part stays where it was, and a PATH that ended with a semicolon ends with one again (the action adds `directory;` to such a PATH).
 - `Self-Register OCXs/DLLs`: the registration. `Register Font`: the font. `Create Service`: the service, when it was created and not only updated.
 - Any action that creates a directory, whether asked to or to hold a file: each directory created.
 - `Edit Registry`: a value that is set, with the type and data it had when it was there already, and the key when setting the value or `Create Key` creates it. A value that was there with a type this action does not write is not recorded, and so left as it was set.

@@ -142,7 +142,9 @@ Module ActionsSystem
         ElseIf StrComp(ItemValue(item, "Position"), "At The Start", vbTextCompare) = 0 Then
             current = directory & ";" & current
         ElseIf Right$(current, 1) = ";" Then
-            current = current & directory
+            ' A PATH that ends with a semicolon keeps ending with one, so
+            ' that taking the directory out again leaves it as it was.
+            current = current & directory & ";"
         Else
             current = current & ";" & directory
         End If
@@ -151,8 +153,10 @@ Module ActionsSystem
         If Not SandboxActive() Then AnnounceEnvironmentChange
     End Sub
 
-    ' Takes a directory out of the PATH again, for uninstall. A PATH that
-    ' does not hold it is left as it is.
+    ' Takes a directory out of the PATH again, for uninstall and rollback.
+    ' A PATH that does not hold it is left as it is, and so is the rest of
+    ' one that does: an empty part, such as the one after a semicolon at
+    ' the end, stays where it was.
     Public Sub RemoveDirectoryFromPath(ByVal scope As String, ByVal directory As String)
         Dim root As String
         Dim key As String
@@ -161,14 +165,16 @@ Module ActionsSystem
         If Not ReadRegistryValue(root, key, PathValue, current, True) Then Exit Sub
 
         Dim kept As String
+        Dim keptAny As Boolean
         Dim found As Boolean
         Dim part As Variant
         For Each part In Split(current, ";")
-            If StrComp(WithoutTrailingBackslash(Trim$(CStr(part))), WithoutTrailingBackslash(directory), vbTextCompare) = 0 Then
+            If Len(Trim$(CStr(part))) > 0 AndAlso StrComp(WithoutTrailingBackslash(Trim$(CStr(part))), WithoutTrailingBackslash(directory), vbTextCompare) = 0 Then
                 found = True
-            ElseIf Len(CStr(part)) > 0 Then
-                If Len(kept) > 0 Then kept = kept & ";"
+            Else
+                If keptAny Then kept = kept & ";"
                 kept = kept & CStr(part)
+                keptAny = True
             End If
         Next
         If Not found Then Exit Sub
