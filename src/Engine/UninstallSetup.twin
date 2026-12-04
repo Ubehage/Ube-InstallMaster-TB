@@ -122,7 +122,10 @@ Module UninstallSetup
             Next
             AddSentence leftInPlace, list
         End If
-        ' A file of it that was in use goes when Windows next starts.
+        ' A file of it that was in use goes when Windows next starts, or
+        ' stays when Windows would not take that request.
+        Dim filesLeft As String = FilesLeftReport()
+        If Len(filesLeft) > 0 Then AddSentence leftInPlace, filesLeft
         If RemovalNeedsRestart() Then runner.Variables.SetValue RestartVariable, "1"
         Return True
     End Function

@@ -88,6 +88,8 @@ Module SetupTexts
         Define "Uninstalling", "Remove Question", "Do you want to remove %TITLE% from this computer?"
         Define "Uninstalling", "Removed", "%TITLE% has been removed."
         Define "Uninstalling", "Kept Files", "These files were changed after they were installed. They were kept, as the installer was set to do:"
+        Define "Uninstalling", "Left For Restart", "These files were in use and could not be removed now. Windows will remove them the next time it is restarted:"
+        Define "Uninstalling", "Left In Use", "These files were in use and could not be removed. Delete them yourself when they are no longer in use:"
         Define "Uninstalling", "This Program", "this program"
         Define "Uninstalling", "Log Missing", "The install log '%FILE%' does not exist. The program may have been removed already."
         Define "Uninstalling", "Not A Log", "'%FILE%' is not an install log."

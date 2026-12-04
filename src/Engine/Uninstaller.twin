@@ -10,6 +10,10 @@ Module Uninstaller
 
     ' Set while removing, when a file in use was left for the next restart.
     Private mRestartNeeded As Boolean
+    ' The files in use that were left: those Windows deletes when it next
+    ' starts, and those it would not take that request for.
+    Private mLeftForRestart As Collection
+    Private mLeftInUse As Collection
 
     ' The uninstaller cannot delete its own file while it runs, nor the
     ' directories that file keeps from being empty. They are left for a
@@ -103,7 +107,7 @@ Module Uninstaller
         Kill logPath
 
         Dim kept As New Collection
-        mRestartNeeded = False
+        ForgetFilesLeft
         Dim fields() As String
         Dim index As Long
         For index = UBound(lines) To 1 Step -1
@@ -121,7 +125,9 @@ Module Uninstaller
                 report = report & vbCrLf & CStr(path)
             Next
         End If
-        host.ShowMessage title, report, "Information", "OK"
+        Dim left As String = FilesLeftReport()
+        If Len(left) > 0 Then report = report & vbCrLf & vbCrLf & left
+        host.ShowMessage title, report, IIf(Len(left) > 0, "Warning", "Information"), "OK"
         If mRestartNeeded Then
             If host.ConfirmRestart(True) Then RestartWindows
             Return RestartExitCode
@@ -142,8 +148,36 @@ Module Uninstaller
         mOwnFile = ""
         mOwnFileLeft = False
         Set mLeftDirectories = New Collection
-        mRestartNeeded = False
+        ForgetFilesLeft
     End Sub
+
+    Private Sub ForgetFilesLeft()
+        mRestartNeeded = False
+        Set mLeftForRestart = New Collection
+        Set mLeftInUse = New Collection
+    End Sub
+
+    ' What to tell the user about the files that were in use and are still
+    ' there: which of them Windows removes at its next start, and which
+    ' are the user's to delete. "" when every file went.
+    Public Function FilesLeftReport() As String
+        Dim report As String
+        Dim path As Variant
+        If Not mLeftForRestart Is Nothing AndAlso mLeftForRestart.Count > 0 Then
+            report = SetupText("Uninstalling", "Left For Restart")
+            For Each path In mLeftForRestart
+                report = report & vbCrLf & CStr(path)
+            Next
+        End If
+        If Not mLeftInUse Is Nothing AndAlso mLeftInUse.Count > 0 Then
+            If Len(report) > 0 Then report = report & vbCrLf & vbCrLf
+            report = report & SetupText("Uninstalling", "Left In Use")
+            For Each path In mLeftInUse
+                report = report & vbCrLf & CStr(path)
+            Next
+        End If
+        Return report
+    End Function
 
     ' True when a file that was in use has been left for Windows to delete
     ' at its next start.
@@ -201,8 +235,14 @@ Module Uninstaller
                 If UBound(fields) >= 1 Then
                     On Error Resume Next
                     RmDir fields(1)
-                    ' It may only be the uninstaller's own file that is in the way.
-                    If Err.Number <> 0 And mOwnFileLeft Then mLeftDirectories.Add fields(1)
+                    If Err.Number <> 0 Then
+                        ' It may only be the uninstaller's own file that is in the way.
+                        If mOwnFileLeft Then mLeftDirectories.Add fields(1)
+                        ' Or a file Windows deletes when it next starts. The
+                        ' directory is asked for after its files, so it goes
+                        ' then too, unless it holds something else.
+                        If HoldsFileLeftForRestart(fields(1)) Then DeleteAtRestart fields(1)
+                    End If
                     On Error GoTo Skip
                 End If
             Case "RegValue"
@@ -278,12 +318,33 @@ Module Uninstaller
                 End If
         End Select
         ' A file that is in use is left for Windows to delete when it next
-        ' starts, which needs a restart to finish the removal.
+        ' starts, which needs a restart to finish the removal. Windows takes
+        ' that request only from an administrator; without the rights the
+        ' file stays, and the user is told so.
         On Error GoTo InUse
         SetAttr path, vbNormal
         Kill path
         Exit Sub
     InUse:
-        If DeleteAtRestart(path) Then mRestartNeeded = True
+        If mLeftForRestart Is Nothing Then ForgetFilesLeft
+        If DeleteAtRestart(path) Then
+            mRestartNeeded = True
+            mLeftForRestart.Add path
+        Else
+            mLeftInUse.Add path
+        End If
     End Sub
+
+    ' Whether a file that was left for the next start of Windows lies in a
+    ' directory, or below it.
+    Private Function HoldsFileLeftForRestart(ByVal directory As String) As Boolean
+        If mLeftForRestart Is Nothing Then Return False
+        Dim prefix As String = LCase$(directory)
+        If Right$(prefix, 1) <> "\" Then prefix = prefix & "\"
+        Dim path As Variant
+        For Each path In mLeftForRestart
+            If Left$(LCase$(CStr(path)), Len(prefix)) = prefix Then Return True
+        Next
+        Return False
+    End Function
 End Module

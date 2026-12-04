@@ -62,6 +62,8 @@ texts: Uninstalling
   Remove Question=Vil du fjerne %TITLE% fra denne computer?
   Removed=%TITLE% er fjernet.
   Kept Files=Disse filer er ændret, efter at de blev installeret. De er bevaret, som installationsprogrammet var sat til:
+  Left For Restart=Disse filer var i brug og kunne ikke fjernes nu. Windows fjerner dem, næste gang computeren genstartes:
+  Left In Use=Disse filer var i brug og kunne ikke fjernes. Slet dem selv, når de ikke længere er i brug:
   This Program=dette program
   Log Missing=Installationsloggen '%FILE%' findes ikke. Programmet er måske allerede fjernet.
   Not A Log='%FILE%' er ikke en installationslog.

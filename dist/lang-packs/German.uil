@@ -62,6 +62,8 @@ texts: Uninstalling
   Remove Question=Möchten Sie %TITLE% von diesem Computer entfernen?
   Removed=%TITLE% wurde entfernt.
   Kept Files=Diese Dateien wurden nach der Installation geändert. Sie wurden beibehalten, wie es das Installationsprogramm vorsah:
+  Left For Restart=Diese Dateien wurden verwendet und konnten jetzt nicht entfernt werden. Windows entfernt sie beim nächsten Neustart:
+  Left In Use=Diese Dateien wurden verwendet und konnten nicht entfernt werden. Löschen Sie sie selbst, sobald sie nicht mehr verwendet werden:
   This Program=dieses Programm
   Log Missing=Das Installationsprotokoll '%FILE%' ist nicht vorhanden. Das Programm wurde möglicherweise bereits entfernt.
   Not A Log='%FILE%' ist kein Installationsprotokoll.

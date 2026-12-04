@@ -33,7 +33,7 @@
 <ul>
 <li>In a <a href="../learn/silent-installs.html">silent installation</a> nothing is asked and nothing restarts. The exit code tells whoever started the installer.</li>
 <li>In a test run the need for a restart is noted in Messages, and nothing is asked.</li>
-<li>The uninstaller does the same: a file it cannot delete because it is in use is left for Windows to delete at the next start, and the user is asked.</li>
+<li>The uninstaller does the same: a file it cannot delete because it is in use is left for Windows to delete at the next start. Its closing message lists those files and says so, and then the user is asked about restarting. Without administrator rights Windows does not take that request: the file stays, and the message says it is the user's to delete.</li>
 </ul>
 
 </section>

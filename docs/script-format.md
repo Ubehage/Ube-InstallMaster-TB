@@ -345,7 +345,7 @@ The variable `RESTART` says whether Windows must be restarted to finish. It is `
 
 When the script ends without an error and `RESTART` holds anything but `0` or nothing, Setup asks the user whether to restart now or later. Setup's exit code is then `3010` when the script itself ended with `0`, the number Windows Installer uses for "restart needed". In silent mode nothing is asked and nothing restarts; the exit code tells whoever started Setup. In a test run the need for a restart is listed in Messages and nothing is asked.
 
-The uninstaller does the same. A file it cannot delete because it is in use is left for Windows to delete at the next start, and the user is asked about restarting when the uninstall is done.
+The uninstaller does the same. A file it cannot delete because it is in use is left for Windows to delete at the next start, together with a directory that only such files keep from being empty. The message that ends the uninstall lists those files and says that Windows removes them at the next restart, and the user is then asked about restarting. Windows takes that request only from an administrator. Without the rights the file stays; the message lists it and says that it is the user's to delete, and no restart is asked for.
 
 ### System
 
@@ -576,7 +576,7 @@ where the message has the buttons Yes/No, stores the answer in `ANSWER`, and say
 - What the new installation has made its own is not undone. A record is *dropped* when the new installation wrote the same thing afresh (the same file, registry value, INI key, service, font, directory in PATH): the new record takes care of it. A record is *carried* into the new install log, before the new records, when the new installation uses what the record made without removing it by a record of its own: a file its `Replace` rule left as it was, or that it only edited; a value it gave new data; a registry key it wrote into; a service it only updated; a directory that is still there. Uninstalling the new version then leads all the way back.
 - The new `Install.log` is not a continuation of the old one: it holds the carried records and the new installation's. The old uninstaller and the old log are gone when they were in another folder, and so is an old entry among those of all users when the new one is the current user's, or the other way round.
 - An earlier version that needs administrator rights to be removed (it was installed for all users, or its log says so) is left in place by an installer that does not have them. The installation finishes, with one warning: "The earlier version in *folder* was left in place, because removing it needs administrator rights." A problem while removing is said in the same way and never fails the installation.
-- A file of the earlier version that is in use is deleted when Windows next starts, and `RESTART` is set.
+- A file of the earlier version that is in use is deleted when Windows next starts, and `RESTART` is set. Without administrator rights it stays. Either way the message about the earlier version lists it, as uninstall does.
 - A simulation removes nothing; it notes "The installer would now remove the earlier version in *folder*." A preview does not finish an installation at all.
 
 The installer cannot tell a new version from a different product that was given the same ID, for instance through a copied script: with the option on, installing the one removes the other. That is why the option is off by default, why Studio asks at Save As, and why a script can check `INSTALLED_NAME`.
@@ -813,7 +813,7 @@ Inside a `Wizard Loop` the window is a page: it has Back, Next and Cancel, Back 
 
 ### The texts
 
-These are the sections and names of the built-in texts, 37 in all. `English.uil` shows each with its English.
+These are the sections and names of the built-in texts, 39 in all. `English.uil` shows each with its English.
 
 | Section | Names | Shown |
 | --- | --- | --- |
@@ -827,7 +827,7 @@ These are the sections and names of the built-in texts, 37 in all. `English.uil`
 | `Restarting` | `Install Needs Restart`, `Uninstall Needs Restart`, `Restart Question`, `Restart Later` | The question whether to restart Windows now. |
 | `Finishing` | `Uninstall Not Set Up` (`%REASON%`), `Not Listed`, `Installation Complete` | Warnings when a finished installation could not be made removable, or an earlier version was not removed. |
 | `Upgrading` | `Removing Earlier Version`, `Left In Place` (`%FOLDER%`), `Not Removed Completely` (`%FOLDER%`, `%REASON%`), `Kept Files` | Removing the earlier version. |
-| `Uninstalling` | `Remove Question` (`%TITLE%`), `Removed` (`%TITLE%`), `Kept Files`, `This Program`, `Log Missing` (`%FILE%`), `Not A Log` (`%FILE%`) | Everything the uninstaller says. |
+| `Uninstalling` | `Remove Question` (`%TITLE%`), `Removed` (`%TITLE%`), `Kept Files`, `Left For Restart`, `Left In Use`, `This Program`, `Log Missing` (`%FILE%`), `Not A Log` (`%FILE%`) | Everything the uninstaller says. |
 
 ### Uninstall
 

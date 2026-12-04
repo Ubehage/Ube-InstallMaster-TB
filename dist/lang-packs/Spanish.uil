@@ -62,6 +62,8 @@ texts: Uninstalling
   Remove Question=¿Desea quitar %TITLE% de este equipo?
   Removed=%TITLE% se ha quitado.
   Kept Files=Estos archivos se modificaron después de instalarse. Se han conservado, tal como establecía el instalador:
+  Left For Restart=Estos archivos estaban en uso y no se han podido quitar ahora. Windows los quitará la próxima vez que se reinicie:
+  Left In Use=Estos archivos estaban en uso y no se han podido quitar. Elimínelos usted mismo cuando ya no estén en uso:
   This Program=este programa
   Log Missing=El registro de instalación '%FILE%' no existe. Es posible que el programa ya se haya quitado.
   Not A Log='%FILE%' no es un registro de instalación.

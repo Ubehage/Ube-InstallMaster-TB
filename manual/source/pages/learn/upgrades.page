@@ -67,7 +67,7 @@ End
 <p>Two more things that can get in the way, and what happens then:</p>
 <ul>
 <li><b>The old version needs administrator rights to be removed</b>, because it was installed for all users, and the new installer runs without them. The old version is left in place, the new one is installed, and one message says so. Nothing is half removed.</li>
-<li><b>A file of the old version is in use.</b> It is deleted when Windows next starts, and the installer offers a <a href="@/learn/restarts.html">restart</a>.</li>
+<li><b>A file of the old version is in use.</b> It is deleted when Windows next starts, and the installer offers a <a href="@/learn/restarts.html">restart</a>. An installer without administrator rights has to leave it. Either way the user is told which file it was.</li>
 </ul>
 <p>Simulate does not remove anything real. It notes that the installer would now remove the earlier version, and where that version is.</p>
 
