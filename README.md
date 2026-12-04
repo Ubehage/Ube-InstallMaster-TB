@@ -1,4 +1,4 @@
-# Ube InstallMaster - Beta
+# Ube InstallMaster - Release Candidate
 
 Ube InstallMaster builds Windows installers from a script that you put together by picking actions from a list. There is no code to write. Each action becomes one readable line, and the finished script compiles into a single standalone installer.
 
@@ -26,7 +26,7 @@ Ready-to-run programs for 64-bit Windows 10 and 11 are on the [Releases](https:/
 
 ## Status
 
-A beta, close to a release candidate. Everything a typical installer needs is in place and tested on Windows 10 and 11. The script format is settling, but may still change in small ways.
+A release candidate: version 0.99. The program is complete, and everything a typical installer needs is in place and tested on Windows 10 and 11. It is still called a beta until it has been in use for a while; from here to 1.0 only faults are put right, and the script format stays as it is.
 
 The released programs are built with a twinBASIC licence and show no twinBASIC notice, and neither do the installers you compile with them. If you build the programs yourself with the free twinBASIC Community Edition, they and their installers show a twinBASIC notice for about five seconds when they start.
 

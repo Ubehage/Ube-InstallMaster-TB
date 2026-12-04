@@ -50,7 +50,7 @@ Reference `Github.md` for details on using GitHub.
 
 Every push is a release (owner's rule, 2026-12-01: "Pushing to Github is considered a new version (or a fix, whatever). And it must be accompanied by a release."). Nothing is pushed to `main` on its own. When a milestone is reached, a step in `workplan.md` is completed, or a fix is ready and verified:
 
-1. Raise the version in the three `projects/<Program>/Settings` files. It is three numbers: the last one for fixes and small additions (0.9.2 after 0.9.1), the middle one for something larger, 1.0.0 when the program leaves beta.
+1. Raise the version in the three `projects/<Program>/Settings` files. It is three numbers: the last one for fixes and small additions (0.9.2 after 0.9.1), the middle one for something larger, 1.0.0 when the program leaves beta. Since 0.99.0 (2026-12-04) the program is a release candidate: the owner calls it done, "officially still a beta, but it is the final version". Fixes are 0.99.1, 0.99.2 and so on, and nothing new is added before 1.0.0 unless the owner asks for it.
 2. Add the version's entry at the top of `CHANGELOG.md`, in a few short lines a user understands, each starting with Added, Changed or Fixed. It becomes the text of the release. `README.md` has no change log and stays short (owner's rule, 2026-12-02: "Make it short and presentable of this project"); touch it only when what it says is no longer true.
 3. Run `tools/release.ps1`, commit, and push to `main`.
 4. Run `tools/publish.ps1 -Publish`. It builds `Ube-InstallMaster_<version>.zip` (the programs) and `Ube-InstallMaster_<version>_source.zip`, tags the commit and creates the GitHub release with the change log entry as its text.

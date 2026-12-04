@@ -2,6 +2,11 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 0.99.0 (4 December 2026) - Release Candidate
+
+- Changed the version to 0.99.0: this is the release candidate. Ube InstallMaster is complete, and this is the version meant to become 1.0.0. It is still called a beta until it has been in use for a while.
+- Changed nothing in the programs themselves since 0.12.3. From here to 1.0.0 only faults are put right, and the script format stays as it is.
+
 ### 0.12.3 (4 December 2026)
 
 - Changed the uninstaller's closing message: it now lists the files it could not remove because they were in use, and says whether Windows removes them at the next restart or whether they are yours to delete. Until now it only said that the program had been removed.
