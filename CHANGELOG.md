@@ -7,6 +7,7 @@ What changed in each version of Ube InstallMaster, newest first. The text of a v
 - Changed the uninstaller's closing message: it now lists the files it could not remove because they were in use, and says whether Windows removes them at the next restart or whether they are yours to delete. Until now it only said that the program had been removed.
 - Changed what happens to the folder of such a file: it is removed at the restart together with the file.
 - Added the two texts for this to the English, German, Spanish and Danish language packs (`Left For Restart` and `Left In Use` under `Uninstalling`). A pack of your own shows them in English until you add them.
+- Changed on the same day, under the same version number: the programs are now built with a twinBASIC licence. They no longer show the twinBASIC notice at start, and neither do the installers you compile with them.
 
 ### 0.12.2 (4 December 2026)
 

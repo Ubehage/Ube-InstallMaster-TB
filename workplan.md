@@ -66,7 +66,7 @@ The build writes `src\Runner.twinproj`, `src\Setup.twinproj`, and `src\Studio.tw
 
 `UbeStudio.exe` expects `UbeSetup.exe` beside it; Compile copies it and adds the script. Studio writes `name.exe` beside `name.uis`.
 
-Programs built with the twinBASIC Community Edition show a five-second twinBASIC notice at start. That includes every `Setup.exe`. A paid twinBASIC licence removes it.
+The owner bought a twinBASIC licence on 2026-12-04, and the programs built on this machine show no twinBASIC notice since (a start of the console runner went from 5.1 s to under 0.1 s). Programs built with the Community Edition show a five-second notice at start, and so does every `Setup.exe` made from them.
 
 ## Tasks
 

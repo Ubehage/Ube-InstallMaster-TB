@@ -28,7 +28,7 @@ Ready-to-run programs for 64-bit Windows 10 and 11 are on the [Releases](https:/
 
 A beta, close to a release candidate. Everything a typical installer needs is in place and tested on Windows 10 and 11. The script format is settling, but may still change in small ways.
 
-Programs built with the free twinBASIC Community Edition show a twinBASIC notice for about five seconds when they start. That includes the installers you compile. A paid twinBASIC licence removes it.
+The released programs are built with a twinBASIC licence and show no twinBASIC notice, and neither do the installers you compile with them. If you build the programs yourself with the free twinBASIC Community Edition, they and their installers show a twinBASIC notice for about five seconds when they start.
 
 ## Building from source
 
