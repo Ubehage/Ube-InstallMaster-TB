@@ -28,8 +28,6 @@ Ready-to-run programs for 64-bit Windows 10 and 11 are on the [Releases](https:/
 
 A release candidate: version 0.99. The program is complete, and everything a typical installer needs is in place and tested on Windows 10 and 11. It is still called a beta until it has been in use for a while; from here to 1.0 only faults are put right, and the script format stays as it is.
 
-The released programs are built with a twinBASIC licence and show no twinBASIC notice, and neither do the installers you compile with them. If you build the programs yourself with the free twinBASIC Community Edition, they and their installers show a twinBASIC notice for about five seconds when they start.
-
 ## Building from source
 
 You need Windows 10 or 11 and the twinBASIC IDE (the project is developed with Beta 1046). Open `src/Studio.twinproj` and `src/Setup.twinproj`, choose the win64 target, and build each. Studio expects the Setup program beside it under the name `UbeSetup.exe`.
