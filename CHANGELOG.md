@@ -2,6 +2,10 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 0.12.1 (4 December 2026)
+
+- Fixed the language packs' `Translated By` line: it says Ube InstallMaster, as intended.
+
 ### 0.12.0 (4 December 2026)
 
 - Added languages: an installer can carry more than English. Tick the languages on the new Languages tab of Settings; they are compiled into the installer, and what Setup says itself (the cancel question, the message after a rollback, the restart question, everything the uninstaller says) is said in the language in use.
