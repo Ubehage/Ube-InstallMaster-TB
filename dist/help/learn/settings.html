@@ -9,12 +9,12 @@
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to the text</a>
-<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Installer</a><a href="#install-for">Install for</a><a href="#uninstall">Uninstall</a><a href="#product-id">Product ID</a><a href="#remove-earlier">Earlier version</a><a href="#compiler-variables">Compiler variables</a><a href="#languages">Languages</a><a href="#version">Version</a><a href="#consent">Consent prompt</a><a href="#one-script-several">Several installers</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/settings.html" target="_top">Show the topic tree</a></nav>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#details">Installer</a><a href="#install-for">Install for</a><a href="#look">Light or dark</a><a href="#uninstall">Uninstall</a><a href="#product-id">Product ID</a><a href="#remove-earlier">Earlier version</a><a href="#compiler-variables">Compiler variables</a><a href="#languages">Languages</a><a href="#version">Version</a><a href="#consent">Consent prompt</a><a href="#one-script-several">Several installers</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/settings.html" target="_top">Show the topic tree</a></nav>
 <main id="content" class="article">
 <p class="breadcrumbs">Ube InstallMaster help / Learn / Building / Settings</p>
 <section id="overview">
 <h1>Settings</h1>
-<p class="lede">Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.</p>
+<p class="lede">Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear near the end of the toolbar.</p>
 <p>The window has four tabs: <b>Installer</b>, <b>Uninstall</b>, <b>Compiler variables</b> and <b>Languages</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
 
 </section>
@@ -28,6 +28,7 @@
 <tr><td><b>Installer file name</b></td><td>The file Compile writes: a name, or a path relative to the script, such as <code>out\MyApp-Setup</code>. <code>.exe</code> is added when it is missing. Without this setting, the installer is named after the script.</td></tr>
 <tr><td><b>Ask for administrator rights when the installer starts</b></td><td>On unless you turn it off. See <a href="../learn/administrator-rights.html">Administrator rights</a> before you do.</td></tr>
 <tr><td><b>Install for</b></td><td><b>All users of the computer</b>, or <b>Only the user who installs it</b>. See below.</td></tr>
+<tr><td><b>Installer look</b></td><td><b>Follow Windows</b>, <b>Light</b> or <b>Dark</b>. See <a href="#look">Light or dark</a> below.</td></tr>
 </tbody></table></div>
 
 </section>
@@ -43,6 +44,13 @@
 </ul>
 <p>Where your <em>files</em> go is still up to your script. Install to <code>%PROGRAM_FILES%</code> for all users, and to a folder below <code>%LOCALAPPDATA%\Programs</code> for one.</p>
 <p>The setting is where a variable starts: <code>ALL_USERS</code>, which holds <code>Yes</code> or <code>No</code>. Your script can change it, which is how an installer lets the user choose. <a href="../learn/administrator-rights.html#asking">Administrator rights</a> shows how.</p>
+
+</section>
+<section id="look">
+<h2>Light or dark</h2>
+<p>With <b>Follow Windows</b>, which every script starts with, the installer is light or dark as the person who runs it has set Windows. <b>Light</b> and <b>Dark</b> make it look the same on every computer. The choice covers the installer's dialogs, its progress window and its messages, and the uninstaller it leaves looks the same. The windows for choosing a folder or a file are Windows' own, and look as Windows draws them.</p>
+<p>A test run from Studio shows its windows in the script's look, so <kbd>F8</kbd> shows you what your users will see. The <a href="../learn/designer.html">dialog designer</a> draws in Studio's own look.</p>
+<p>Dark needs Windows 10 version 1903 or later. On an earlier Windows, and for someone who uses high contrast, the installer keeps the colours Windows gives it.</p>
 
 </section>
 <section id="uninstall">

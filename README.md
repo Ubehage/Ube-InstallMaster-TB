@@ -4,7 +4,7 @@ Ube InstallMaster builds Windows installers from a script that you put together 
 
 It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script Editor of Wise Installation System 9: the same way of working, with a modern look.
 
-![The Studio script editor with the Standard installer template open](media/screenshot.png)
+![The Studio script editor in dark mode, with the Standard installer template open](media/screenshot.png)
 
 ## What you get
 
@@ -14,6 +14,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 - **Uninstall** that removes what the installer created, listed under Installed apps in Windows.
 - **Safe test runs**: simulate a whole installation in a sandbox, or step through a script line by line and watch its variables.
 - **One file to ship**: an installer with your product's name, version and icon, which also installs silently.
+- **Light or dark**: Studio and your installers follow Windows, or the look you choose.
 - **A manual** that works offline, with a guide and a page for every action. Press F1 in Studio.
 
 ## Try it
@@ -26,7 +27,7 @@ Ready-to-run programs for 64-bit Windows 10 and 11 are on the [Releases](https:/
 
 ## Status
 
-Version 1.0. The program is complete, and everything a typical installer needs is in place and tested on Windows 10 and 11. The script format is stable.
+Version 1.1. The program is complete, and everything a typical installer needs is in place and tested on Windows 10 and 11. The script format is stable.
 
 ## Building from source
 

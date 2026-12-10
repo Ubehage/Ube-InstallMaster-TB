@@ -2,6 +2,12 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 1.1.0 (10 December 2026)
+
+- Added dark mode to Studio. It follows the light or dark setting of Windows, and changes with it. The new palette button on the toolbar chooses Follow Windows, Light or Dark, and Studio remembers the choice.
+- Added a light and dark look to installers. Settings has a new choice, **Installer look**: Follow Windows (the default), Light or Dark. It covers the installer's dialogs, progress window and messages, and the uninstaller looks the same.
+- Changed test runs in Studio (Run, Simulate, Preview) to show their windows in the script's look, so you see what your users will see.
+
 ### 1.0.0 (10 December 2026)
 
 - Changed the version to 1.0.0: Ube InstallMaster is out of beta.
