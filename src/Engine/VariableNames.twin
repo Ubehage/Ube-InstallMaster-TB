@@ -17,9 +17,11 @@ Module VariableNames
         For line = 1 To script.Count
             Set item = script.Item(line)
             If UppercaseItem(item, FindAction(item.Action)) Then changed = True
-            For Each control In item.Controls
-                If UppercaseItem(control, FindControlType(control.Action)) Then changed = True
-            Next
+            If item.HasControls Then
+                For Each control In item.Controls
+                    If UppercaseItem(control, FindControlType(control.Action)) Then changed = True
+                Next
+            End If
         Next
 
         ' The compiler variables in the settings are NAME=value.

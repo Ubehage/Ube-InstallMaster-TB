@@ -13,6 +13,10 @@ Module RegistryAccess
     Private Const AnyTypeExpanded As Long = &HFFFF&
     Private Const DoNotExpand As Long = &H10000000
     Private Const ErrorFileNotFound As Long = 2
+    ' 2^64, the count of the values a QWORD can hold: added to a QWORD read
+    ' as negative to give it without a sign, and taken from a number above
+    ' the largest signed one before it is stored.
+    Private Const QwordRange As String = "18446744073709551616"
 
     Private Declare PtrSafe Function RegCreateKeyExW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr, ByVal reserved As Long, ByVal className As LongPtr, ByVal options As Long, ByVal access As Long, ByVal security As LongPtr, ByRef result As LongPtr, ByVal disposition As LongPtr) As Long
     Private Declare PtrSafe Function RegOpenKeyExW Lib "advapi32" (ByVal root As LongPtr, ByVal subKey As LongPtr, ByVal options As Long, ByVal access As Long, ByRef result As LongPtr) As Long
@@ -74,7 +78,8 @@ Module RegistryAccess
                 Dim bigNumber As LongLong
                 dataBytes = 8
                 If RegGetValueW(root, StrPtr(subKey), StrPtr(valueName), wanted, valueType, VarPtr(bigNumber), dataBytes) <> 0 Then Return False
-                value = CStr(bigNumber)
+                ' A QWORD has no sign either. Decimal holds 2^64 exactly.
+                If bigNumber < 0 Then value = CStr(CDec(bigNumber) + CDec(QwordRange)) Else value = CStr(bigNumber)
                 Return True
             Case TypeMultiString
                 value = ""
@@ -116,7 +121,7 @@ Module RegistryAccess
                 If amount > 2147483647# Then amount = amount - 4294967296#
             Case "qword"
                 If Not IsNumber(data) Then Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is not a number, so it cannot be stored as a QWORD."
-                bigNumber = CLngLng(Trim$(data))
+                bigNumber = QwordOf(data)
             Case "binary"
                 bytes = HexToBytes(data, byteCount)
         End Select
@@ -145,6 +150,25 @@ Module RegistryAccess
         RegCloseKey key
         CheckStatus status, "write the value '" & valueName & "' in " & rootName & "\" & subKey
     End Sub
+
+    ' The 64 bits of a QWORD written as a whole number from
+    ' -9223372036854775808 to 18446744073709551615. A number above the
+    ' largest signed one is stored as it is written, as for a DWORD.
+    ' Decimal is used because a Double cannot hold such numbers exactly.
+    Private Function QwordOf(ByVal data As String) As LongLong
+        ' Only digits after an optional sign: CDec would read a full stop
+        ' the way the computer's region says, as a thousands separator.
+        Dim amount As Variant
+        If InStr(data, ".") > 0 Then GoTo NotWhole
+        On Error GoTo NotWhole
+        amount = CDec(Trim$(data))
+        On Error GoTo 0
+        If amount < CDec("-9223372036854775808") Or amount >= CDec(QwordRange) Then Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is too large for a QWORD."
+        If amount > CDec("9223372036854775807") Then amount = amount - CDec(QwordRange)
+        Return CLngLng(amount)
+    NotWhole:
+        Err.Raise vbObjectError + 1060, "Edit Registry", "'" & data & "' is not a whole number, so it cannot be stored as a QWORD."
+    End Function
 
     Public Sub CreateRegistryKey(ByVal rootName As String, ByVal subKey As String)
         RegCloseKey CreateKeyHandle(rootName, subKey)

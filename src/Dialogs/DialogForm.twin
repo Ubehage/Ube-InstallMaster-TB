@@ -167,12 +167,17 @@ Class DialogForm
         Next
 
         ' Tab from control to control in the order the author listed them.
+        ' That is also the order they are drawn in, as the designer shows
+        ' it: each is brought to the front in turn, so that a later control
+        ' covers an earlier one where they overlap. Windows itself would
+        ' keep the one made first on top.
         Dim order As Long
         Dim index As Long
         For Each part In mDialog.Controls
             For index = 1 To mParts.Count
                 If mParts(index) Is part Then
                     mWindows(index).TabIndex = order
+                    mWindows(index).ZOrder 0
                     order = order + 1
                 End If
             Next

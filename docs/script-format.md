@@ -370,7 +370,7 @@ The uninstaller does the same. A file it cannot delete because it is in use is l
 | `String`, `Expandable String` | The text. An expandable string may hold `%NAME%` parts for Windows to fill in; write them `%%NAME%%`, since one percent sign on each side would name a script variable. |
 | `Multi-String` | One string per line. In a script line that is `%CRLF%` between them: `first%CRLF%second`. |
 | `DWORD` | A whole number from 0 to 4294967295. |
-| `QWORD` | A whole number of up to 64 bits. |
+| `QWORD` | A whole number of up to 64 bits: from -9223372036854775808 to 18446744073709551615. A number above the largest signed one is stored as it is written, as for a DWORD. |
 | `Binary` | The bytes as hex, two digits each: `01 00 FF`. Spaces and commas between bytes are allowed and not needed. |
 
 Data that does not fit its type stops the script before anything is written. Uninstall deletes a value that was not there before, whatever its type, and gives one that was there its earlier type and data back.

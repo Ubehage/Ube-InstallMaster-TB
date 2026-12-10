@@ -97,13 +97,15 @@ Class InstallScript
             For index = 0 To current.FieldCount - 1
                 AppendLine parts, used, "  " & current.FieldKey(index) & "=" & current.FieldValue(index)
             Next
-            For Each control In current.Controls
-                AppendLine parts, used, "  control: " & control.Action
-                For index = 0 To control.FieldCount - 1
-                    AppendLine parts, used, "    " & control.FieldKey(index) & "=" & control.FieldValue(index)
+            If current.HasControls Then
+                For Each control In current.Controls
+                    AppendLine parts, used, "  control: " & control.Action
+                    For index = 0 To control.FieldCount - 1
+                        AppendLine parts, used, "    " & control.FieldKey(index) & "=" & control.FieldValue(index)
+                    Next
+                    AppendLine parts, used, "  end"
                 Next
-                AppendLine parts, used, "  end"
-            Next
+            End If
             AppendLine parts, used, "end"
         Next
         ReDim Preserve parts(0 To used - 1)

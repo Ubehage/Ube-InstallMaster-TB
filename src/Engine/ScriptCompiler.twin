@@ -301,9 +301,11 @@ Class ScriptCompiler
         If definition.ChangesComputer Then mChangesComputer = True
         NoteVariablesSet item, definition
         Dim control As ScriptItem
-        For Each control In item.Controls
-            If Not FindControlType(control.Action) Is Nothing Then NoteVariablesSet control, FindControlType(control.Action)
-        Next
+        If item.HasControls Then
+            For Each control In item.Controls
+                If Not FindControlType(control.Action) Is Nothing Then NoteVariablesSet control, FindControlType(control.Action)
+            Next
+        End If
 
         Select Case LCase$(item.Action)
             Case "register uninstall"
@@ -332,11 +334,13 @@ Class ScriptCompiler
         If ItemMakesChanges(item) Then mChangeLines.Add line
         Dim stores As Boolean = StoresIntoAllUsers(item, definition)
         Dim control As ScriptItem
-        For Each control In item.Controls
-            If Not FindControlType(control.Action) Is Nothing Then
-                If StoresIntoAllUsers(control, FindControlType(control.Action)) Then stores = True
-            End If
-        Next
+        If item.HasControls Then
+            For Each control In item.Controls
+                If Not FindControlType(control.Action) Is Nothing Then
+                    If StoresIntoAllUsers(control, FindControlType(control.Action)) Then stores = True
+                End If
+            Next
+        End If
         If stores Then mScopeLines.Add line
     End Sub
 
@@ -730,7 +734,7 @@ Class ScriptCompiler
     ' Checks the controls of a Custom Dialog line against their types.
     Private Sub CheckControls(ByVal line As Long, ByVal item As ScriptItem)
         If StrComp(item.Action, "Custom Dialog", vbTextCompare) <> 0 Then
-            If item.Controls.Count > 0 Then AddError line, item.Action & ": only a Custom Dialog can hold controls."
+            If item.HasControls Then AddError line, item.Action & ": only a Custom Dialog can hold controls."
             Exit Sub
         End If
         Dim control As ScriptItem

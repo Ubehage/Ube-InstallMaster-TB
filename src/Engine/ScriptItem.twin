@@ -18,19 +18,28 @@ Class ScriptItem
     Private mKeys() As String
     Private mValues() As String
     Private mCount As Long
+    ' Made when it is first asked for. A Collection costs about 100 KB in
+    ' twinBASIC, and only a Custom Dialog line has controls: made for every
+    ' line, a script of 5,000 lines took half a gigabyte to open.
     Private mControls As Collection
-
-    Private Sub Class_Initialize()
-        Set mControls = New Collection
-    End Sub
 
     ' The controls of a Custom Dialog line, in order. Empty for other lines.
     Public Property Get Controls() As Collection
+        If mControls Is Nothing Then Set mControls = New Collection
         Return mControls
+    End Property
+
+    ' Whether the line has controls. Asks without making the collection,
+    ' so that code which looks at every line of a script stays light.
+    Public Property Get HasControls() As Boolean
+        If mControls Is Nothing Then Return False
+        Return mControls.Count > 0
     End Property
 
     ' Replaces the controls with the ones given.
     Public Sub SetControls(ByVal newControls As Collection)
+        Set mControls = Nothing
+        If newControls.Count = 0 Then Exit Sub
         Set mControls = New Collection
         Dim control As ScriptItem
         For Each control In newControls
@@ -147,10 +156,12 @@ Class ScriptItem
         For index = 0 To mCount - 1
             copy.AddField mKeys(index), mValues(index)
         Next
-        Dim control As ScriptItem
-        For Each control In mControls
-            copy.Controls.Add control.Clone()
-        Next
+        If HasControls Then
+            Dim control As ScriptItem
+            For Each control In mControls
+                copy.Controls.Add control.Clone()
+            Next
+        End If
         Return copy
     End Function
 

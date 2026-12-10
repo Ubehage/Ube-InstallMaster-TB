@@ -2,6 +2,14 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 1.0.0 (10 December 2026)
+
+- Changed the version to 1.0.0: Ube InstallMaster is out of beta.
+- Fixed large scripts using far too much memory: every script line took about 100 KB, whether it was a dialog or not. A script of 5,000 lines needed about 500 MB to open and 1.4 GB to compile; now it needs well under 100 MB, and opening, editing and compiling it is two to three times faster.
+- Fixed Edit Registry with a QWORD: a number above 9223372036854775807 stopped the installer with "Overflow". Every 64-bit number up to 18446744073709551615 is now stored, a QWORD is read back without a sign as the manual says, and a fraction is refused with a clear message.
+- Fixed dialogs whose controls overlap: in the installer, a control listed earlier covered a later one, the opposite of what the dialog designer shows. A later control is now drawn on top, as in the designer.
+- Tested before release: every test suite; a script of 4,800 lines using every action; hundreds of edits in Studio with undo and redo, checked against the expected result; a dialog with 110 controls built in the designer; and a 400-file installer that was installed, uninstalled and rolled back.
+
 ### 0.99.0 (4 December 2026) - Release Candidate
 
 - Changed the version to 0.99.0: this is the release candidate. Ube InstallMaster is complete, and this is the version meant to become 1.0.0. It is still called a beta until it has been in use for a while.
