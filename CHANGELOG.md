@@ -2,6 +2,12 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 1.2.0 (10 December 2026)
+
+- Added Import to Studio's toolbar: pick a twinBASIC project, and Studio writes a script with the files its program needs, in a template or on its own. It reads the project's references, every `Declare ... Lib` and `CreateObject` in its sources (with `#If` taken into account), and the libraries the built program loads. Windows' own files are left out, and what it cannot settle is marked with a `Check:` remark.
+- Added an add-in for the twinBASIC IDE, in the new `addins` folder. Its entry in the Add-Ins menu saves the project and opens it in Studio.
+- Added a guide to the manual: "twinBASIC projects".
+
 ### 1.1.0 (10 December 2026)
 
 - Added dark mode to Studio. It follows the light or dark setting of Windows, and changes with it. The new palette button on the toolbar chooses Follow Windows, Light or Dark, and Studio remembers the choice.

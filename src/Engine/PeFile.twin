@@ -1,0 +1,183 @@
+Class PeFile
+    ' What a program or library file says about itself in its headers:
+    ' whether it is 32-bit or 64-bit, which DLLs it loads when it starts
+    ' (its imports, and those it loads on first use, its delay imports),
+    ' and whether it registers itself (it exports DllRegisterServer).
+    ' The layout is Microsoft's "PE Format" specification.
+
+    Private Const Pe32Magic As Long = &H10B
+    Private Const Pe32PlusMagic As Long = &H20B
+    Private Const ExportDirectory As Long = 0
+    Private Const ImportDirectory As Long = 1
+    Private Const DelayImportDirectory As Long = 13
+    Private Const ImportDescriptorBytes As Long = 20
+    Private Const DelayDescriptorBytes As Long = 32
+    Private Const SectionHeaderBytes As Long = 40
+    ' A real file has a few dozen imports; more is a damaged table.
+    Private Const MostImports As Long = 4096
+
+    Public Is64Bit As Boolean
+    Public SelfRegisters As Boolean
+
+    Private mData() As Byte
+    Private mLength As Long
+    Private mImports() As String
+    Private mImportCount As Long
+    Private mSectionsAt As Long
+    Private mSectionCount As Long
+    Private mDirectoriesAt As Long
+    Private mDirectoryCount As Long
+
+    ' Reads the file. Returns False when it is not a program or library.
+    Public Function Load(ByVal path As String) As Boolean
+        mImportCount = 0
+        ReDim mImports(0 To 15)
+        Is64Bit = False
+        SelfRegisters = False
+        On Error GoTo NotPe
+        mData = ReadFileBytes(path, mLength)
+        If mLength < 64 Then Return False
+        If mData(0) <> &H4D Or mData(1) <> &H5A Then Return False        ' MZ
+        Dim header As Long = Dword(&H3C)
+        If Dword(header) <> &H4550& Then Return False                     ' PE\0\0
+        Dim optionalAt As Long = header + 24
+        mSectionCount = Word(header + 6)
+        mSectionsAt = optionalAt + Word(header + 20)
+        Select Case Word(optionalAt)
+            Case Pe32Magic
+                mDirectoryCount = Dword(optionalAt + 92)
+                mDirectoriesAt = optionalAt + 96
+            Case Pe32PlusMagic
+                Is64Bit = True
+                mDirectoryCount = Dword(optionalAt + 108)
+                mDirectoriesAt = optionalAt + 112
+            Case Else
+                Return False
+        End Select
+        ReadImports
+        ReadDelayImports
+        SelfRegisters = ExportsName("DllRegisterServer")
+        Return True
+    NotPe:
+        Return False
+    End Function
+
+    Public Property Get ImportCount() As Long
+        Return mImportCount
+    End Property
+
+    ' index runs from 0 to ImportCount - 1. The name as the file gives it,
+    ' such as "KERNEL32.dll".
+    Public Function ImportName(ByVal index As Long) As String
+        Return mImports(index)
+    End Function
+
+    ' ------------------------------------------------------------ tables
+
+    Private Sub ReadImports()
+        Dim at As Long = DirectoryOffset(ImportDirectory)
+        If at < 0 Then Exit Sub
+        Dim count As Long
+        Do While count < MostImports
+            Dim nameRva As Long = Dword(at + 12)
+            If nameRva = 0 Then Exit Do
+            AddImport TextAt(Offset(nameRva))
+            at = at + ImportDescriptorBytes
+            count = count + 1
+        Loop
+    End Sub
+
+    ' A delay import descriptor names its DLL by address. Files made by
+    ' compilers of the last twenty-five years give the address relative to
+    ' the image (attribute bit 0 set); older ones are passed over.
+    Private Sub ReadDelayImports()
+        Dim at As Long = DirectoryOffset(DelayImportDirectory)
+        If at < 0 Then Exit Sub
+        Dim count As Long
+        Do While count < MostImports
+            Dim nameRva As Long = Dword(at + 4)
+            If nameRva = 0 Then Exit Do
+            If (Dword(at) And 1) <> 0 Then AddImport TextAt(Offset(nameRva))
+            at = at + DelayDescriptorBytes
+            count = count + 1
+        Loop
+    End Sub
+
+    Private Function ExportsName(ByVal wanted As String) As Boolean
+        Dim at As Long = DirectoryOffset(ExportDirectory)
+        If at < 0 Then Return False
+        Dim nameCount As Long = Dword(at + 24)
+        Dim namesAt As Long = Offset(Dword(at + 32))
+        If namesAt < 0 Or nameCount > 65535 Then Return False
+        Dim index As Long
+        For index = 0 To nameCount - 1
+            If TextAt(Offset(Dword(namesAt + index * 4))) = wanted Then Return True
+        Next
+        Return False
+    End Function
+
+    Private Sub AddImport(ByVal name As String)
+        If Len(name) = 0 Then Exit Sub
+        Dim index As Long
+        For index = 0 To mImportCount - 1
+            If StrComp(mImports(index), name, vbTextCompare) = 0 Then Exit Sub
+        Next
+        If mImportCount > UBound(mImports) Then ReDim Preserve mImports(0 To mImportCount * 2 - 1)
+        mImports(mImportCount) = name
+        mImportCount = mImportCount + 1
+    End Sub
+
+    ' The file offset of a data directory, or -1 when the file has none.
+    Private Function DirectoryOffset(ByVal directory As Long) As Long
+        If directory >= mDirectoryCount Then Return -1
+        Dim rva As Long = Dword(mDirectoriesAt + directory * 8)
+        If rva = 0 Then Return -1
+        Return Offset(rva)
+    End Function
+
+    ' The file offset of an address relative to the image, found through
+    ' the section that holds it; -1 when no section does.
+    Private Function Offset(ByVal rva As Long) As Long
+        Dim section As Long
+        For section = 0 To mSectionCount - 1
+            Dim at As Long = mSectionsAt + section * SectionHeaderBytes
+            Dim virtualAddress As Long = Dword(at + 12)
+            Dim size As Long = Dword(at + 8)
+            If size < Dword(at + 16) Then size = Dword(at + 16)
+            If rva >= virtualAddress And rva < virtualAddress + size Then
+                Return rva - virtualAddress + Dword(at + 20)
+            End If
+        Next
+        Return -1
+    End Function
+
+    ' The ANSI text that starts at a file offset and ends with a zero byte.
+    Private Function TextAt(ByVal at As Long) As String
+        If at < 0 Or at >= mLength Then Return ""
+        Dim finish As Long = at
+        Do While finish < mLength And finish - at < 260
+            If mData(finish) = 0 Then Exit Do
+            finish = finish + 1
+        Loop
+        Dim text As String
+        Dim index As Long
+        For index = at To finish - 1
+            text = text & Chr$(mData(index))
+        Next
+        Return text
+    End Function
+
+    Private Function Word(ByVal at As Long) As Long
+        If at < 0 Or at + 2 > mLength Then Err.Raise vbObjectError + 1220, "PeFile", "Past the end of the file."
+        Return mData(at) Or (CLng(mData(at + 1)) * &H100&)
+    End Function
+
+    ' A 4-byte number. Above 2 GB it is read as negative, which no offset
+    ' or address in a file that fits in memory is.
+    Private Function Dword(ByVal at As Long) As Long
+        If at < 0 Or at + 4 > mLength Then Err.Raise vbObjectError + 1220, "PeFile", "Past the end of the file."
+        Dim high As Long = mData(at + 3)
+        If high >= &H80 Then high = high - &H100
+        Return mData(at) Or (CLng(mData(at + 1)) * &H100&) Or (CLng(mData(at + 2)) * &H10000) Or (high * &H1000000)
+    End Function
+End Class

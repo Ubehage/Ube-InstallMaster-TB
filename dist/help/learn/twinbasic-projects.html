@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-doc-path="learn/twinbasic-projects.html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>twinBASIC projects - Ube InstallMaster help</title>
+<link rel="stylesheet" href="../assets/help.css">
+<script src="../assets/article.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to the text</a>
+<nav class="page-nav" aria-label="This page and the manual"><a href="#overview" aria-current="location">Overview</a><a href="#importing">Importing a project</a><a href="#what-it-reads">What it reads</a><a href="#tb-project">TB_PROJECT</a><a href="#add-in">The add-in</a><a href="#limits">What Import does not do</a><a class="global" href="../about/contents.html">Contents</a><a href="../actions/a-z.html">A&ndash;Z</a><a class="viewer-link" href="../index.html#learn/twinbasic-projects.html" target="_top">Show the topic tree</a></nav>
+<main id="content" class="article">
+<p class="breadcrumbs">Ube InstallMaster help / Learn / Building / twinBASIC projects</p>
+<section id="overview">
+<h1>twinBASIC projects</h1>
+<p class="lede">A program made with twinBASIC needs more than its own file: the libraries it declares, the controls it references, sometimes a runtime. Import reads the project and writes those files into a script for you.</p>
+<p>Import does not make the installer. It writes an ordinary script, with the same lines you would have picked from the list yourself, and you go on from there as with any other script.</p>
+
+</section>
+<section id="importing">
+<h2>Importing a project</h2>
+<ol>
+<li>Build the program in twinBASIC first. Import looks at the built file as well as the project, and a program that has not been built can only be guessed at.</li>
+<li>In Studio, press <b>Import</b> on the toolbar and pick the project's <code>.twinproj</code> file.</li>
+<li>Pick a template, or <b>Blank script</b>. With Standard installer, the files go where the template had its example file, and its title, publisher and version are the project's. Without a template you get only the files, the folder they go in and, for a program, a Start menu shortcut.</li>
+<li>Read the <b>Messages</b> pane, and every line in the script that starts with <code>Check:</code>. Those are the things Import found and could not settle on its own.</li>
+</ol>
+<p>The script is new and unsaved. Save it wherever you like.</p>
+
+</section>
+<section id="what-it-reads">
+<h2>What Import looks at</h2>
+<ul>
+<li><b>The project's Settings</b>: its name, title, publisher, description, copyright, version, build type and where it builds to, and its references.</li>
+<li><b>The built program</b>, and the libraries it loads, and the libraries those load in turn.</li>
+<li><b>Every <code>Declare ... Lib</code> line</b> in the sources, with <code>#If</code> and <code>#Const</code> taken into account, so that a library declared only for 32-bit is left out of a 64-bit installer.</li>
+<li><b>Every <code>CreateObject("...")</code></b> with a name written out, to see whether the object is registered on your computer.</li>
+</ul>
+<p>Files that are part of Windows are left out and listed in Messages. A library or control that registers itself gets a <a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a> line. A library shared by several programs, such as an old control from Visual Basic 6, goes to the system folder, is kept at uninstall and only replaces an older copy.</p>
+<p>Some things only you can know, and those become <code>Check:</code> remarks: a library that was not found, a reference registered for the other bitness, the Visual C++ runtime, the WebView2 runtime, an object that is not registered. Each one says what to do about it.</p>
+
+</section>
+<section id="tb-project">
+<h2>Where the files come from</h2>
+<p>The script finds the project's files through a <a href="../learn/compiler-variables.html">compiler variable</a>, <code>TB_PROJECT</code>, which holds the project's folder:</p>
+<pre class="script"><code>Install File(s) %TB_PROJECT%\Build\MyTool_win64.exe to %MAINDIR%\MyTool.exe</code></pre>
+<p>When the project moves, change <code>TB_PROJECT</code> in <a href="../learn/settings.html">Settings</a> and every line follows.</p>
+<p>Import again when the project's references change. Import writes a new script; it does not change one you have already worked on, so copy the new lines across.</p>
+
+</section>
+<section id="add-in">
+<h2>From inside twinBASIC</h2>
+<p>The <code>addins</code> folder that comes with InstallMaster holds an add-in for the twinBASIC IDE. Copy its <code>win32</code> and <code>win64</code> folders into the <code>addins</code> folder of your twinBASIC installation, and start twinBASIC again.</p>
+<p>The IDE's <b>Add-Ins</b> menu then has <b>Make an Installer Script with Ube InstallMaster</b>. It saves the project and opens it in Studio, just as Import does. The add-in finds the Studio you started last, so start Studio once before you use it.</p>
+
+</section>
+<section id="limits">
+<h2>What Import does not do</h2>
+<ul>
+<li>It builds nothing. If the program has not been built, Import says so and writes the script from the project alone.</li>
+<li>It does not read a library's name from a variable, or the name of an object made from a string put together while the program runs. Only names written out in the source are seen.</li>
+<li>It refuses projects that build a package or a type library. Those are not installed on their own.</li>
+</ul>
+
+</section>
+<section class="see-also"><h2>See also</h2><div class="related"><a href="../learn/templates.html">Templates</a><a href="../learn/compiler-variables.html">Compiler variables</a><a href="../learn/installing-files.html">Installing files</a><a href="../actions/install-file-s.html">Install File(s)</a><a href="../actions/self-register-ocxs-dlls.html">Self-Register OCXs/DLLs</a><a href="../actions/remark.html">Remark</a></div></section>
+<nav class="article-nav" aria-label="Previous and next page"><a href="../learn/templates.html">&larr; Templates</a><a class="next" href="../learn/script-file.html">The script file &rarr;</a></nav>
+<footer class="article-footer">Ube InstallMaster help</footer>
+</main>
+</body>
+</html>

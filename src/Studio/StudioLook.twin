@@ -1,11 +1,12 @@
 Module StudioLook
     ' Studio's own look, as its author chose it from the toolbar: Follow
     ' Windows, the default, Light or Dark. The choice is kept for the user
-    ' in the registry. While Studio follows Windows, it turns light or dark
+    ' in the registry, with where Studio is. While Studio follows Windows, it turns light or dark
     ' when Windows does, without being started again.
 
     Private Const SettingsKey As String = "Software\Ube InstallMaster\Studio"
     Private Const LookValue As String = "Look"
+    Private Const PathValue As String = "Path"
     Private Const WatchId As Long = 1
     Private Const WmSettingChange As Long = &H1A
     Private Const WmNcDestroy As Long = &H82
@@ -25,6 +26,13 @@ Module StudioLook
     Public Sub SaveStudioLookChoice(ByVal choice As String)
         On Error Resume Next
         WriteRegistryValue "HKEY_CURRENT_USER", SettingsKey, LookValue, choice, "String"
+    End Sub
+
+    ' Keeps where this Studio is, for the twinBASIC add-in, which starts
+    ' the Studio that was started last.
+    Public Sub SaveStudioPath()
+        On Error Resume Next
+        WriteRegistryValue "HKEY_CURRENT_USER", SettingsKey, PathValue, ProgramPath(), "String"
     End Sub
 
     ' Watches the main window for a change in the settings of Windows, the

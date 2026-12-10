@@ -1,0 +1,80 @@
+Module AddinMain
+    ' The twinBASIC IDE add-in. It puts one entry in the IDE's Add-Ins
+    ' menu, which saves the open project and starts Ube InstallMaster
+    ' Studio with it, as Studio's own Import does. Everything else happens
+    ' in Studio: the add-in only knows where Studio is, from the path
+    ' Studio keeps in the registry each time it starts.
+
+    [DllExport]
+    Public Function tbCreateCompilerAddin(ByVal Host As Host) As AddIn
+        ' The IDE calls this when it loads the add-in, and releases the
+        ' object it gets when it closes the add-in.
+        Return New InstallMasterAddin(Host)
+    End Function
+End Module
+
+Private Class InstallMasterAddin
+    Implements AddIn
+
+    Private Const StudioKey As String = "Software\Ube InstallMaster\Studio"
+    Private Const StudioPathValue As String = "Path"
+    Private Const MenuCaption As String = "Make an Installer Script with Ube InstallMaster"
+    Private Const MessageTitle As String = "Ube InstallMaster"
+
+    ' The 32-bit value &H80000001, sign-extended to pointer size.
+    Private Const HkeyCurrentUser As LongPtr = -2147483647
+    Private Const RrfRtRegSz As Long = &H2
+
+    Private Declare PtrSafe Function RegGetValueW Lib "advapi32" (ByVal key As LongPtr, ByVal subKey As LongPtr, ByVal valueName As LongPtr, ByVal flags As Long, ByVal valueType As LongPtr, ByVal data As LongPtr, ByRef dataBytes As Long) As Long
+
+    Private WithEvents Host As Host
+    Private WithEvents MakeScriptEntry As MenuEntry
+
+    Public Sub New(ByVal Host As Host)
+        Set Me.Host = Host
+    End Sub
+
+    Private Property Get AddIn_Name() As String
+        Return "Ube InstallMaster"
+    End Property
+
+    Private Sub Host_OnProjectLoaded()
+        ' A project loaded again would add a second entry.
+        Host.Menus.AddinsMenu.RemoveAllAddedEntries
+        Set MakeScriptEntry = Host.Menus.AddinsMenu.AddEntry(MenuCaption)
+    End Sub
+
+    Private Sub MakeScriptEntry_Click()
+        Dim projectPath As String = Host.CurrentProject.Path
+        If Len(projectPath) = 0 Then
+            Host.ShowMessageBox "Save the project first. Ube InstallMaster reads the project's file.", "OK", MessageTitle
+            Exit Sub
+        End If
+
+        Dim studio As String = StudioPath()
+        If Len(studio) = 0 Then
+            Host.ShowMessageBox "Ube InstallMaster Studio was not found. Start it once, so that this add-in knows where it is, and try again.", "OK", MessageTitle
+            Exit Sub
+        End If
+
+        Host.CurrentProject.Save
+        On Error GoTo NotStarted
+        Shell """" & studio & """ /import """ & projectPath & """", vbNormalFocus
+        Exit Sub
+    NotStarted:
+        Host.ShowMessageBox "Ube InstallMaster Studio could not be started: " & Err.Description, "OK", MessageTitle
+    End Sub
+
+    ' The Studio that was started last, when it is still there.
+    Private Function StudioPath() As String
+        Dim bytes As Long
+        If RegGetValueW(HkeyCurrentUser, StrPtr(StudioKey), StrPtr(StudioPathValue), RrfRtRegSz, 0, 0, bytes) <> 0 Then Return ""
+        If bytes < 2 Then Return ""
+        Dim buffer As String = String$(bytes \ 2, vbNullChar)
+        If RegGetValueW(HkeyCurrentUser, StrPtr(StudioKey), StrPtr(StudioPathValue), RrfRtRegSz, 0, StrPtr(buffer), bytes) <> 0 Then Return ""
+        Dim path As String = Left$(buffer, InStr(buffer & vbNullChar, vbNullChar) - 1)
+        If Len(path) = 0 Then Return ""
+        If Len(Dir$(path)) = 0 Then Return ""
+        Return path
+    End Function
+End Class

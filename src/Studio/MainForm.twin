@@ -15,6 +15,7 @@ Class MainForm
 
     Private Const AppTitle As String = "Ube InstallMaster Studio"
     Private Const ScriptFilter As String = "Ube InstallMaster scripts (*.uis)|*.uis|All files|*.*"
+    Private Const ProjectFilter As String = "twinBASIC projects (*.twinproj)|*.twinproj|All files|*.*"
     Private Const StubName As String = "UbeSetup.exe"
     Private Const UndoLimit As Long = 200
     Private Const VariablesWidth As Long = 280
@@ -62,6 +63,7 @@ Class MainForm
         mToolbar.Attach ToolbarCanvas
         mToolbar.AddButton "New", "", &HE7C3&, "New script (Ctrl+N)"
         mToolbar.AddButton "Open", "", &HE8E5&, "Open a script (Ctrl+O)"
+        mToolbar.AddButton "Import", "", &HE8B5&, "Import a twinBASIC project: a new script with the files its program needs"
         mToolbar.AddButton "Save", "", &HE74E&, "Save the script (Ctrl+S)"
         mToolbar.AddButton "SaveAs", "", &HE792&, "Save the script under a new name (Ctrl+Shift+S)"
         mToolbar.AddSeparator
@@ -294,6 +296,7 @@ Class MainForm
         Select Case key
             Case "New": If ConfirmDiscard() Then StartFromTemplate
             Case "Open": ChooseAndOpenScript
+            Case "Import": ImportProject
             Case "Save": SaveScript False
             Case "SaveAs": SaveScript True
             Case "Undo": StepHistory mUndoScripts, mUndoLines, mRedoScripts, mRedoLines
@@ -348,11 +351,8 @@ Class MainForm
     ' templates are the scripts in the "templates" folder beside Studio. A
     ' script started from a template is new and unsaved, like a blank one.
     Private Sub StartFromTemplate()
-        Dim folder As String = ParentPath(ProgramPath()) & "\templates"
         Dim path As String
-        If DirectoryExists(folder) Then
-            If Not TemplateForm.Choose(folder, path) Then Exit Sub
-        End If
+        If Not ChooseTemplate(path) Then Exit Sub
         StartNewScript
         If Len(path) = 0 Then Exit Sub
         Dim template As New InstallScript
@@ -365,6 +365,48 @@ Class MainForm
         Exit Sub
     Failed:
         MsgBox "Cannot read the template " & path & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
+    End Sub
+
+    ' Asks for a template from the "templates" folder beside Studio. path
+    ' receives it, or "" for a blank script. False when the author cancels.
+    Private Function ChooseTemplate(ByRef path As String, Optional ByVal importing As String) As Boolean
+        Dim folder As String = ParentPath(ProgramPath()) & "\templates"
+        path = ""
+        If Not DirectoryExists(folder) Then Return True
+        Return TemplateForm.Choose(folder, path, importing)
+    End Function
+
+    ' Starts a script from a twinBASIC project: the files the program
+    ' needs, gathered by ProjectImport, in the template the author picks.
+    ' The twinBASIC add-in starts Studio with /import <project>, which
+    ' comes here with the project's path. The script is new and unsaved.
+    Public Sub ImportProject(Optional ByVal projectPath As String)
+        If Not ConfirmDiscard() Then Exit Sub
+        If Len(projectPath) = 0 Then
+            projectPath = ChooseFileToOpen(Me.hWnd, "Import twinBASIC project", ProjectFilter, ScriptFolder())
+            If Len(projectPath) = 0 Then Exit Sub
+        End If
+        Dim templatePath As String
+        If Not ChooseTemplate(templatePath, FileNamePart(projectPath)) Then Exit Sub
+        Dim report As String
+        Dim imported As InstallScript
+        On Error GoTo Failed
+        Set imported = ImportTwinProject(projectPath, templatePath, "", report)
+        On Error GoTo 0
+        StartNewScript
+        Set mScript = imported
+        ' Unsaved work: closing Studio asks about it, as for any change.
+        mModified = True
+        RefreshListing 1
+        UpdateTitle
+        AddMessage "Imported " & FileNamePart(projectPath) & ". Read the lines that start with Check, here and in the script.", 0
+        Dim line As Variant
+        For Each line In Split(report, vbCrLf)
+            If Len(line) > 0 Then AddMessage CStr(line), 0
+        Next
+        Exit Sub
+    Failed:
+        MsgBox "Cannot import " & projectPath & "." & vbCrLf & vbCrLf & Err.Description, vbExclamation, AppTitle
     End Sub
 
     Private Sub StartNewScript()

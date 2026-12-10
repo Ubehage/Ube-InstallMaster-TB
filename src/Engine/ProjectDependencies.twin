@@ -1,0 +1,879 @@
+Class ProjectDependencies
+    ' What a twinBASIC project's program needs on another computer: the
+    ' program itself, and the files it uses that are not part of Windows.
+    ' ProjectImport turns the result into script lines.
+    '
+    ' Found from the project:
+    ' - the program, where project.buildPath says twinBASIC builds it;
+    ' - the references in project.references, of the project and of every
+    '   package inside it: a type library is found by its registration, or
+    '   else by the path stored with it; a package is compiled into the
+    '   program, and the few that need something installed are named;
+    ' - the DLLs that Declare ... Lib names in the sources, honouring
+    '   #If Win64 and the like as far as they can be decided;
+    ' - the DLLs each file to be installed loads (its PE import table),
+    '   followed to the files those need in turn;
+    ' - as guesses only, never installed: what CreateObject("...") makes.
+    ' A file Windows protects (Windows File Protection) is Windows' own and
+    ' is never installed. A file in a system folder that Windows does not
+    ' protect, such as MSCOMCTL.OCX, is shared with other programs.
+    ' What cannot be decided is kept as a note for the author.
+
+    Private Const DefaultBuildPath As String = "${SourcePath}\Build\${ProjectName}_${Architecture}.${FileExtension}"
+    Private Const WebView2PackageId As String = "{5D19653F-F49E-41F2-ABF8-16E473A89A7C}"
+    ' The CEF packages differ only in their second group (the CEF version).
+    Private Const CefPackageIdStart As String = "{AD2CF9ED-"
+    Private Const CefPackageIdEnd As String = "-43B7-8B4C-671D0E840620}"
+    Private Const SourceExtensions As String = "|twin|bas|cls|frm|ctl|dsr|pag|dob|"
+    Private Const MostNesting As Long = 64
+
+    Private Declare PtrSafe Function SfcIsFileProtected Lib "sfc" (ByVal rpcHandle As LongPtr, ByVal fileName As LongPtr) As Long
+
+    ' From the project's Settings.
+    Public ProjectName As String
+    Public Title As String
+    Public Company As String
+    Public Description As String
+    Public Copyright As String
+    Public Version As String
+    Public BuildType As String
+
+    ' "win64" or "win32": the build whose files are gathered.
+    Public Architecture As String
+    ' The built program or library, and the name it is installed under:
+    ' twinBASIC's "_win64" or "_win32" is taken off.
+    Public ProgramPath As String
+    Public ProgramName As String
+    Public ProgramBuilt As Boolean
+    ' True for an ActiveX DLL or ActiveX Control, which is registered.
+    Public ProgramRegisters As Boolean
+    ' True for a Standard EXE, which a shortcut can start.
+    Public IsProgram As Boolean
+
+    Private mProject As TwinProject
+    Private mFilePaths() As String
+    Private mFileShared() As Boolean
+    Private mFileRegisters() As Boolean
+    Private mFileReasons() As String
+    Private mFileCount As Long
+    Private mNotes() As String
+    Private mNoteCount As Long
+    Private mWindowsFiles() As String
+    Private mWindowsCount As Long
+    Private mCompileOnly() As String
+    Private mCompileOnlyCount As Long
+    Private mMissing() As String
+    Private mMissingCount As Long
+
+    ' #If nesting while a source file is read: for each level, whether
+    ' the lines are compiled (1 yes, 0 no, -1 cannot tell), whether a
+    ' branch of it was taken already, and the state of the level outside.
+    Private mBranch(0 To MostNesting) As Long
+    Private mTaken(0 To MostNesting) As Long
+    Private mOuter(0 To MostNesting) As Long
+    Private mDepth As Long
+    Private mTokens() As String
+    Private mToken As Long
+    ' The conditional compilation constants of the file being read, by
+    ' name in small letters; a value "" is one that cannot be told.
+    Private mConstantNames() As String
+    Private mConstantValues() As String
+    Private mConstantCount As Long
+
+    ' architecture is "win64", "win32", or "" for the build that exists,
+    ' the newer of the two when both do.
+    Public Sub Analyze(ByVal project As TwinProject, Optional ByVal requestedArchitecture As String = "")
+        Set mProject = project
+        mFileCount = 0
+        mNoteCount = 0
+        mWindowsCount = 0
+        mCompileOnlyCount = 0
+        mMissingCount = 0
+        ReDim mMissing(0 To 15)
+        ReDim mFilePaths(0 To 15)
+        ReDim mFileShared(0 To 15)
+        ReDim mFileRegisters(0 To 15)
+        ReDim mFileReasons(0 To 15)
+        ReDim mNotes(0 To 15)
+        ReDim mWindowsFiles(0 To 15)
+        ReDim mCompileOnly(0 To 15)
+
+        Dim rootIndex As Long = project.FileIndex("Settings")
+        If rootIndex < 0 Then Err.Raise vbObjectError + 1230, "Import", project.Path & " has no Settings file."
+        Dim settings As New JsonDocument
+        ParseSettings settings, rootIndex
+        ReadProjectDetails settings
+        ChooseProgram settings, LCase$(Trim$(requestedArchitecture))
+
+        ' The references of the project, then of each package inside it.
+        ReadReferences settings
+        Dim index As Long
+        Dim packageSettings As JsonDocument
+        For index = 0 To project.FileCount - 1
+            If IsPackageSettings(project.FilePath(index)) Then
+                Set packageSettings = New JsonDocument
+                ParseSettings packageSettings, index
+                ReadReferences packageSettings
+            End If
+        Next
+        For index = 0 To project.FileCount - 1
+            If IsSourceFile(project.FilePath(index)) Then ScanSource index
+        Next
+        FollowImports
+    End Sub
+
+    Public Property Get FileCount() As Long
+        Return mFileCount
+    End Property
+
+    ' index runs from 0 to FileCount - 1: a file to install besides the
+    ' program, as it is on this computer.
+    Public Function FilePath(ByVal index As Long) As String
+        Return mFilePaths(index)
+    End Function
+
+    ' True for a file shared with other programs, found in a system folder.
+    Public Function FileShared(ByVal index As Long) As Boolean
+        Return mFileShared(index)
+    End Function
+
+    Public Function FileRegisters(ByVal index As Long) As Boolean
+        Return mFileRegisters(index)
+    End Function
+
+    ' Why the file is needed, such as "Declare in Sources/Main.twin".
+    Public Function FileReason(ByVal index As Long) As String
+        Return mFileReasons(index)
+    End Function
+
+    Public Property Get NoteCount() As Long
+        Return mNoteCount
+    End Property
+
+    ' Something the author must look at, as a sentence.
+    Public Function Note(ByVal index As Long) As String
+        Return mNotes(index)
+    End Function
+
+    ' What was found, for the author to read: the program, the files, the
+    ' notes, and what was left out because it is Windows' own.
+    Public Function Report() As String
+        Dim lines As String
+        lines = "Project: " & ProjectName & " (" & BuildType & ", " & Architecture & ")" & vbCrLf
+        If ProgramBuilt Then
+            lines = lines & "Program: " & ProgramPath & vbCrLf
+        Else
+            lines = lines & "Program: " & ProgramPath & " (not built yet)" & vbCrLf
+        End If
+        Dim index As Long
+        For index = 0 To mFileCount - 1
+            lines = lines & IIf(mFileShared(index), "Shared file: ", "File: ") & mFilePaths(index) & IIf(mFileRegisters(index), ", registered", "") & " (" & mFileReasons(index) & ")" & vbCrLf
+        Next
+        If mCompileOnlyCount > 0 Then lines = lines & "Used when compiling only, not installed: " & JoinedNames(mCompileOnly, mCompileOnlyCount) & vbCrLf
+        If mWindowsCount > 0 Then lines = lines & "Part of Windows, not installed: " & JoinedNames(mWindowsFiles, mWindowsCount) & vbCrLf
+        For index = 0 To mNoteCount - 1
+            lines = lines & "Check: " & mNotes(index) & vbCrLf
+        Next
+        Return lines
+    End Function
+
+    ' ------------------------------------------------------------ the project
+
+    Private Sub ParseSettings(ByVal settings As JsonDocument, ByVal index As Long)
+        On Error GoTo Unreadable
+        settings.Parse mProject.FileText(index)
+        Exit Sub
+    Unreadable:
+        Err.Raise vbObjectError + 1231, "Import", "The project's " & mProject.FilePath(index) & " cannot be read: " & Err.Description
+    End Sub
+
+    Private Sub ReadProjectDetails(ByVal settings As JsonDocument)
+        Dim root As Long = settings.Root
+        ProjectName = settings.MemberText(root, "project.name")
+        Title = settings.MemberText(root, "project.appTitle")
+        If Len(Title) = 0 Then Title = settings.MemberText(root, "project.versionProductName")
+        If Len(Title) = 0 Then Title = ProjectName
+        Company = settings.MemberText(root, "project.versionCompanyName")
+        Description = settings.MemberText(root, "project.versionFileDescription")
+        Copyright = settings.MemberText(root, "project.versionLegalCopyright")
+        Version = VersionText(settings)
+        BuildType = settings.MemberText(root, "project.buildType")
+        If Len(BuildType) = 0 Then BuildType = "Standard EXE"
+    End Sub
+
+    ' Major.Minor.Build, and the revision when it is not 0.
+    Private Function VersionText(ByVal settings As JsonDocument) As String
+        Dim root As Long = settings.Root
+        Dim parts(0 To 3) As String
+        Dim names As Variant = Array("project.versionMajor", "project.versionMinor", "project.versionBuild", "project.versionRevision")
+        Dim index As Long
+        For index = 0 To 3
+            parts(index) = settings.MemberText(root, CStr(names(index)))
+            If Len(parts(index)) = 0 Then parts(index) = "0"
+        Next
+        If parts(3) = "0" Then Return parts(0) & "." & parts(1) & "." & parts(2)
+        Return Join(parts, ".")
+    End Function
+
+    Private Sub ChooseProgram(ByVal settings As JsonDocument, ByVal requested As String)
+        Dim extension As String
+        Select Case LCase$(BuildType)
+            Case "standard exe"
+                extension = "exe"
+                IsProgram = True
+            Case "activex dll"
+                extension = "dll"
+                ProgramRegisters = True
+            Case "activex control"
+                extension = "ocx"
+                ProgramRegisters = True
+            Case "standard dll"
+                extension = "dll"
+            Case Else
+                Err.Raise vbObjectError + 1232, "Import", "The project builds a " & BuildType & ", which other twinBASIC projects use when they are compiled; it is not installed. Import the project that uses it."
+        End Select
+
+        Dim pattern As String = settings.MemberText(settings.Root, "project.buildPath")
+        If Len(pattern) = 0 Then pattern = DefaultBuildPath
+        Dim path64 As String = ExpandBuildPath(pattern, settings, "win64", extension)
+        Dim path32 As String = ExpandBuildPath(pattern, settings, "win32", extension)
+        Select Case requested
+            Case "win64": Architecture = "win64"
+            Case "win32": Architecture = "win32"
+            Case ""
+                If FileExists(path64) And FileExists(path32) Then
+                    Architecture = IIf(FileDateTime(path32) > FileDateTime(path64), "win32", "win64")
+                ElseIf FileExists(path32) Then
+                    Architecture = "win32"
+                Else
+                    Architecture = "win64"
+                End If
+            Case Else
+                Err.Raise vbObjectError + 1233, "Import", "The architecture '" & requested & "' is not win64 or win32."
+        End Select
+        ProgramPath = IIf(Architecture = "win64", path64, path32)
+        ProgramBuilt = FileExists(ProgramPath)
+        ProgramName = InstalledName(FileNamePart(ProgramPath))
+        If Not ProgramBuilt Then
+            AddNote "The program has not been built yet: twinBASIC builds it as " & ProgramPath & ". Build it (" & Architecture & ") before you compile this script."
+        End If
+    End Sub
+
+    ' The build path with twinBASIC's variables filled in.
+    Private Function ExpandBuildPath(ByVal pattern As String, ByVal settings As JsonDocument, ByVal arch As String, ByVal extension As String) As String
+        Dim root As Long = settings.Root
+        Dim path As String = Replace(pattern, "/", "\")
+        path = Replace(path, "${SourcePath}", WithoutTrailingBackslash(mProject.Folder), , , vbTextCompare)
+        path = Replace(path, "${ProjectName}", ProjectName, , , vbTextCompare)
+        path = Replace(path, "${ProjectID}", settings.MemberText(root, "project.id"), , , vbTextCompare)
+        path = Replace(path, "${FileExtension}", extension, , , vbTextCompare)
+        path = Replace(path, "${Architecture}", arch, , , vbTextCompare)
+        path = Replace(path, "${Bitness}", IIf(arch = "win64", "64", "32"), , , vbTextCompare)
+        path = Replace(path, "${AppData}", Environ$("APPDATA"), , , vbTextCompare)
+        path = Replace(path, "${VersionMajor}", settings.MemberText(root, "project.versionMajor"), , , vbTextCompare)
+        path = Replace(path, "${VersionMinor}", settings.MemberText(root, "project.versionMinor"), , , vbTextCompare)
+        path = Replace(path, "${VersionBuild}", settings.MemberText(root, "project.versionBuild"), , , vbTextCompare)
+        path = Replace(path, "${VersionRevision}", settings.MemberText(root, "project.versionRevision"), , , vbTextCompare)
+        If Not IsAbsolutePath(path) Then path = WithoutTrailingBackslash(mProject.Folder) & "\" & path
+        Return path
+    End Function
+
+    ' "MyApp_win64.exe" gives "MyApp.exe".
+    Private Function InstalledName(ByVal builtName As String) As String
+        Dim dot As Long = InStrRev(builtName, ".")
+        If dot = 0 Then dot = Len(builtName) + 1
+        Dim stem As String = Left$(builtName, dot - 1)
+        Dim suffix As String = LCase$(Right$(stem, 6))
+        If suffix = "_win64" Or suffix = "_win32" Then stem = Left$(stem, Len(stem) - 6)
+        Return stem & Mid$(builtName, dot)
+    End Function
+
+    Private Function IsPackageSettings(ByVal innerPath As String) As Boolean
+        Return StrComp(Left$(innerPath, 9), "Packages/", vbTextCompare) = 0 And StrComp(Right$(innerPath, 9), "/Settings", vbTextCompare) = 0
+    End Function
+
+    Private Function IsSourceFile(ByVal innerPath As String) As Boolean
+        Dim dot As Long = InStrRev(innerPath, ".")
+        If dot = 0 Or dot < InStrRev(innerPath, "/") Then Return False
+        Return InStr(SourceExtensions, "|" & LCase$(Mid$(innerPath, dot + 1)) & "|") > 0
+    End Function
+
+    ' ------------------------------------------------------------ references
+
+    Private Sub ReadReferences(ByVal settings As JsonDocument)
+        Dim reference As Long = settings.FirstChild(settings.Member(settings.Root, "project.references"))
+        Do While reference >= 0
+            Dim id As String = UCase$(settings.MemberText(reference, "id"))
+            Dim name As String = settings.MemberText(reference, "name")
+            Dim stored As String = settings.MemberText(reference, IIf(Architecture = "win64", "path64", "path32"))
+            If Left$(stored, 1) = "/" Or settings.MemberIsTrue(reference, "isCompilerPackage") Then
+                PackageNeeds id
+            Else
+                ReferenceFile id, name, stored, settings.MemberText(reference, "versionMajor"), settings.MemberText(reference, "versionMinor")
+            End If
+            reference = settings.NextSibling(reference)
+        Loop
+    End Sub
+
+    ' A package is compiled into the program. A few load something that
+    ' is not: the author is told what.
+    Private Sub PackageNeeds(ByVal id As String)
+        If id = WebView2PackageId Then
+            AddNote "The project uses the WebView2 package, which needs Microsoft's WebView2 Runtime. Windows 11 has it, and so does Windows 10 with a current Microsoft Edge. For other computers, get Microsoft's Evergreen Bootstrapper with Download File and run it with Execute Program."
+        ElseIf Left$(id, Len(CefPackageIdStart)) = CefPackageIdStart And Right$(id, Len(CefPackageIdEnd)) = CefPackageIdEnd Then
+            Dim runtime As String = Environ$("LOCALAPPDATA") & "\twinBASIC_CEF_Runtime"
+            Dim found As String
+            If DirectoryExists(runtime) Then found = " (on this computer: " & runtime & ")"
+            AddNote "The project uses a twinBASIC CEF package. It loads the Chromium runtime from %LOCALAPPDATA%\twinBASIC_CEF_Runtime" & found & ", unless the program sets BrowserExecutableFolder. Install the runtime's folder with the program and set BrowserExecutableFolder to it."
+        End If
+    End Sub
+
+    Private Sub ReferenceFile(ByVal id As String, ByVal name As String, ByVal stored As String, ByVal major As String, ByVal minor As String)
+        Dim path As String = RegisteredTypeLibrary(id, major, minor, Architecture)
+        If Len(path) = 0 Or Not FileExists(path) Then
+            ' A path stored on another computer may carry \\?\ before it.
+            path = stored
+            If Left$(path, 4) = "\\?\" Then path = Mid$(path, 5)
+        End If
+        If Len(path) = 0 Or Not FileExists(path) Then
+            Dim other As String = IIf(Architecture = "win64", "win32", "win64")
+            If Len(RegisteredTypeLibrary(id, major, minor, other)) > 0 Then
+                AddNote "The reference '" & name & "' is registered on this computer for " & IIf(other = "win32", "32", "64") & "-bit programs only, and the program is " & IIf(Architecture = "win64", "64", "32") & "-bit. If the program needs it when it runs, it needs a " & IIf(Architecture = "win64", "64", "32") & "-bit version of its file."
+            Else
+                AddNote "The reference '" & name & "' is not registered on this computer, and its file " & IIf(Len(stored) > 0, stored & " ", "") & "is not there. If the program needs it when it runs, add its file."
+            End If
+            Exit Sub
+        End If
+        If IsWindowsFile(path) Then
+            AddWindowsFile path
+            Exit Sub
+        End If
+        Select Case LCase$(Mid$(path, InStrRev(path, ".") + 1))
+            Case "tlb", "olb"
+                ' A type library describes what the compiler needs; the
+                ' program does not load it.
+                AddName mCompileOnly, mCompileOnlyCount, FileNamePart(path)
+            Case "exe"
+                AddFile path, "the reference '" & name & "'"
+                AddNote FileNamePart(path) & " (the reference '" & name & "') is an ActiveX EXE. It registers itself when it runs with /regserver: add an Execute Program line that does that after it is installed."
+            Case Else
+                AddFile path, "the reference '" & name & "'"
+        End Select
+    End Sub
+
+    ' The file Windows has registered for a type library, for "win64" or
+    ' "win32". The version is the one asked for, or else the highest with
+    ' the same major version. "" when there is none.
+    Private Function RegisteredTypeLibrary(ByVal id As String, ByVal major As String, ByVal minor As String, ByVal platform As String) As String
+        If Len(id) = 0 Then Return ""
+        Dim base As String = "TypeLib\" & id
+        Dim versionKey As String
+        If IsNumeric(major) And IsNumeric(minor) Then versionKey = LCase$(Hex$(CLng(major)) & "." & Hex$(CLng(minor)))
+        Dim values As New Collection
+        Dim keys As New Collection
+        If Len(versionKey) = 0 OrElse Not RegistryKeyExists("HKCR", base & "\" & versionKey) Then
+            ListRegistryKey "HKCR", base, values, keys
+            versionKey = ""
+            Dim bestMinor As Long = -1
+            Dim key As Variant
+            For Each key In keys
+                Dim dot As Long = InStr(key, ".")
+                If dot > 1 Then
+                    Dim keyMajor As Long = HexNumber(Left$(key, dot - 1))
+                    Dim keyMinor As Long = HexNumber(Mid$(key, dot + 1))
+                    If (Not IsNumeric(major) OrElse keyMajor = CLng(major)) And keyMinor > bestMinor Then
+                        bestMinor = keyMinor
+                        versionKey = key
+                    End If
+                End If
+            Next
+            If Len(versionKey) = 0 Then Return ""
+        End If
+        ' Below the version, a key for each language; 0 is the usual one.
+        Set values = New Collection
+        Set keys = New Collection
+        ListRegistryKey "HKCR", base & "\" & versionKey, values, keys
+        Dim language As Variant
+        Dim path As String
+        If ReadRegistryValue("HKCR", base & "\" & versionKey & "\0\" & platform, "", path) Then Return path
+        For Each language In keys
+            If ReadRegistryValue("HKCR", base & "\" & versionKey & "\" & language & "\" & platform, "", path) Then Return path
+        Next
+        Return ""
+    End Function
+
+    Private Function HexNumber(ByVal text As String) As Long
+        On Error GoTo NotHex
+        Return CLng("&H" & text)
+    NotHex:
+        Return -1
+    End Function
+
+    ' ------------------------------------------------------------ sources
+
+    ' Reads a source file for Declare ... Lib and CreateObject, on the
+    ' lines that are compiled for the architecture, or may be.
+    Private Sub ScanSource(ByVal index As Long)
+        Dim where As String = mProject.FilePath(index)
+        Dim lines() As String = Split(Replace(mProject.FileText(index), vbCr, ""), vbLf)
+        mDepth = 0
+        LoadConstants where
+        Dim number As Long
+        Dim line As String
+        For number = 0 To UBound(lines)
+            line = Trim$(lines(number))
+            ' A line that goes on below ends in " _".
+            Do While Right$(line, 2) = " _" And number < UBound(lines)
+                number = number + 1
+                line = Left$(line, Len(line) - 1) & Trim$(lines(number))
+            Loop
+            If Left$(line, 1) = "#" Then
+                Directive line
+            ElseIf CurrentState() <> 0 And Len(line) > 0 And Left$(line, 1) <> "'" Then
+                FindDeclare line, where
+                FindCreateObject line, where
+            End If
+        Next
+    End Sub
+
+    Private Sub FindDeclare(ByVal line As String, ByVal where As String)
+        If InStr(1, " " & line, " Declare ", vbTextCompare) = 0 Then Exit Sub
+        Dim libraryAt As Long = InStr(1, line, " Lib """, vbTextCompare)
+        If libraryAt = 0 Then Exit Sub
+        Dim start As Long = libraryAt + 6
+        Dim finish As Long = InStr(start, line, """")
+        If finish <= start Then Exit Sub
+        Dim library As String = Mid$(line, start, finish - start)
+        If IsRedirectedLibrary(LibraryFileName(library)) Then Exit Sub
+        NeedLibrary library, Architecture = "win64", ParentPath(ProgramPath), "Declare in " & where, _
+            "Declare ... Lib """ & library & """ in " & where & " names " & LibraryFileName(library)
+    End Sub
+
+    Private Sub FindCreateObject(ByVal line As String, ByVal where As String)
+        Dim at As Long = InStr(1, line, "CreateObject(""", vbTextCompare)
+        Do While at > 0
+            ' Not in a remark at the end of the line.
+            If InStr(Left$(line, at), "'") > 0 Then Exit Sub
+            Dim start As Long = at + 14
+            Dim finish As Long = InStr(start, line, """")
+            If finish <= start Then Exit Sub
+            ProgIdNeeds Mid$(line, start, finish - start), where
+            at = InStr(finish, line, "CreateObject(""", vbTextCompare)
+        Loop
+    End Sub
+
+    ' What makes a ProgID on this computer. Its file is only named: the
+    ' line may never run, and the object may be made in another way.
+    Private Sub ProgIdNeeds(ByVal progId As String, ByVal where As String)
+        Dim classId As String
+        If Not ReadRegistryValue("HKCR", progId & "\CLSID", "", classId) Then
+            Dim current As String
+            If ReadRegistryValue("HKCR", progId & "\CurVer", "", current) Then ReadRegistryValue "HKCR", current & "\CLSID", "", classId
+        End If
+        Dim server As String
+        If Len(classId) > 0 Then
+            Dim classKey As String = IIf(Architecture = "win64", "CLSID\", "WOW6432Node\CLSID\") & classId
+            If Not ReadRegistryValue("HKCR", classKey & "\InprocServer32", "", server) Then ReadRegistryValue "HKCR", classKey & "\LocalServer32", "", server
+            server = ServerFile(server)
+        End If
+        If Len(server) = 0 Then
+            AddNote "The program makes """ & progId & """ with CreateObject (in " & where & "), which is not registered on this computer. If the program needs it, install and register the file that provides it."
+        ElseIf IsWindowsFile(server) Then
+            AddWindowsFile server
+        ElseIf Not HasFile(server) Then
+            AddNote "The program makes """ & progId & """ with CreateObject (in " & where & "). On this computer that is " & server & ", which is not part of Windows. If the program needs it, install that file and register it with Self-Register OCXs/DLLs."
+        End If
+    End Sub
+
+    ' The file of a server's registry value, without quotes and arguments.
+    Private Function ServerFile(ByVal value As String) As String
+        value = Trim$(value)
+        If Left$(value, 1) = """" Then
+            Dim closing As Long = InStr(2, value, """")
+            If closing > 0 Then Return Mid$(value, 2, closing - 2)
+            Return Mid$(value, 2)
+        End If
+        If FileExists(value) Then Return value
+        ' An unquoted path with arguments after it.
+        Dim space As Long = InStr(LCase$(value), ".exe ")
+        If space > 0 Then Return Left$(value, space + 3)
+        Return value
+    End Function
+
+    ' ------------------------------------------------------------ #If
+
+    ' The constants of project.conditionalCompilationArguments in the
+    ' Settings of the package the file is in, or else of the project:
+    ' "NAME = 1", several separated by colons as in VB6.
+    Private Sub LoadConstants(ByVal innerPath As String)
+        mConstantCount = 0
+        ReDim mConstantNames(0 To 7)
+        ReDim mConstantValues(0 To 7)
+        Dim owner As String = "Settings"
+        Dim search As Long = 1
+        Dim at As Long
+        ' The deepest Packages/<name>/ that holds the file and has Settings.
+        Do
+            at = InStr(search, innerPath, "Packages/", vbTextCompare)
+            If at = 0 Then Exit Do
+            Dim slash As Long = InStr(at + 9, innerPath, "/")
+            If slash = 0 Then Exit Do
+            If mProject.FileIndex(Left$(innerPath, slash) & "Settings") >= 0 Then owner = Left$(innerPath, slash) & "Settings"
+            search = slash + 1
+        Loop
+        Dim index As Long = mProject.FileIndex(owner)
+        If index < 0 Then Exit Sub
+        Dim settings As New JsonDocument
+        On Error GoTo Unreadable
+        settings.Parse mProject.FileText(index)
+        On Error GoTo 0
+        DefineConstants settings.MemberText(settings.Root, "project.conditionalCompilationArguments"), True
+        Exit Sub
+    Unreadable:
+        ' Analyze has read every Settings file already and said so.
+    End Sub
+
+    ' Defines each NAME = value of a list. A value that is not a number,
+    ' True or False, or a definition that may not be compiled, is unknown.
+    Private Sub DefineConstants(ByVal text As String, ByVal certain As Boolean)
+        Dim part As Variant
+        For Each part In Split(Replace(Replace(text, ";", ":"), ",", ":"), ":")
+            Dim equals As Long = InStr(part, "=")
+            If equals > 1 Then
+                Dim name As String = LCase$(Trim$(Left$(part, equals - 1)))
+                Dim value As String = OperandValue(LCase$(Trim$(Mid$(part, equals + 1))))
+                If Not certain Then value = ""
+                Dim index As Long
+                For index = 0 To mConstantCount - 1
+                    If mConstantNames(index) = name Then Exit For
+                Next
+                If index = mConstantCount Then
+                    If mConstantCount > UBound(mConstantNames) Then
+                        ReDim Preserve mConstantNames(0 To mConstantCount * 2 - 1)
+                        ReDim Preserve mConstantValues(0 To mConstantCount * 2 - 1)
+                    End If
+                    mConstantCount = mConstantCount + 1
+                End If
+                mConstantNames(index) = name
+                mConstantValues(index) = value
+            End If
+        Next
+    End Sub
+
+    ' A number for a token: a literal, True (-1) or False (0), one of the
+    ' constants every build has, or a constant defined so far. "" when it
+    ' cannot be told.
+    Private Function OperandValue(ByVal token As String) As String
+        Select Case token
+            Case "": Return ""
+            Case "true": Return "-1"
+            Case "false": Return "0"
+            Case "win64": Return IIf(Architecture = "win64", "-1", "0")
+            Case "win32", "vba7", "vba6", "twinbasic": Return "-1"
+            Case "mac", "win16": Return "0"
+        End Select
+        If IsNumeric(token) Then Return CStr(CDbl(token))
+        Dim index As Long
+        For index = 0 To mConstantCount - 1
+            If mConstantNames(index) = token Then Return mConstantValues(index)
+        Next
+        Return ""
+    End Function
+
+    Private Function CurrentState() As Long
+        If mDepth = 0 Then Return 1
+        Return AndOf(mOuter(mDepth), mBranch(mDepth))
+    End Function
+
+    Private Sub Directive(ByVal line As String)
+        Dim words As String = LCase$(line)
+        If Left$(words, 4) = "#if " Then
+            If mDepth = MostNesting Then Exit Sub
+            Dim outer As Long = CurrentState()
+            mDepth = mDepth + 1
+            mOuter(mDepth) = outer
+            mBranch(mDepth) = Condition(Mid$(line, 5))
+            mTaken(mDepth) = mBranch(mDepth)
+        ElseIf Left$(words, 8) = "#elseif " Then
+            If mDepth = 0 Then Exit Sub
+            Dim test As Long = Condition(Mid$(line, 9))
+            mBranch(mDepth) = AndOf(NotOf(mTaken(mDepth)), test)
+            mTaken(mDepth) = OrOf(mTaken(mDepth), test)
+        ElseIf Left$(words, 5) = "#else" Then
+            If mDepth = 0 Then Exit Sub
+            mBranch(mDepth) = NotOf(mTaken(mDepth))
+            mTaken(mDepth) = 1
+        ElseIf Left$(words, 7) = "#end if" Or Left$(words, 6) = "#endif" Then
+            If mDepth > 0 Then mDepth = mDepth - 1
+        ElseIf Left$(words, 7) = "#const " Then
+            Dim state As Long = CurrentState()
+            If state <> 0 Then DefineConstants Mid$(line, 8), state = 1
+        End If
+    End Sub
+
+    ' 1 when a condition holds for the architecture, 0 when not, -1 when
+    ' it cannot be told. Known are Win64, Win32 (true on 64-bit Windows too,
+    ' as in VBA), VBA7, VBA6, TWINBASIC and Mac, and the constants of the
+    ' project's Settings and of #Const; with Not, And, Or, brackets, and
+    ' comparisons of numbers. A constant defined nowhere that is read here
+    ' cannot be told, so that its lines are read rather than missed.
+    Private Function Condition(ByVal text As String) As Long
+        text = Trim$(text)
+        If LCase$(Right$(text, 5)) = " then" Then text = Left$(text, Len(text) - 5)
+        text = Replace(Replace(text, "(", " ( "), ")", " ) ")
+        Dim raw() As String = Split(text, " ")
+        ReDim mTokens(0 To UBound(raw) + 1)
+        Dim count As Long
+        Dim index As Long
+        For index = 0 To UBound(raw)
+            If Len(raw(index)) > 0 Then
+                mTokens(count) = LCase$(raw(index))
+                count = count + 1
+            End If
+        Next
+        mTokens(count) = ""
+        mToken = 0
+        Dim result As Long = OrExpression()
+        If Len(mTokens(mToken)) > 0 Then Return -1
+        Return result
+    End Function
+
+    Private Function OrExpression() As Long
+        Dim result As Long = AndExpression()
+        Do While mTokens(mToken) = "or"
+            mToken = mToken + 1
+            result = OrOf(result, AndExpression())
+        Loop
+        Return result
+    End Function
+
+    Private Function AndExpression() As Long
+        Dim result As Long = NotExpression()
+        Do While mTokens(mToken) = "and"
+            mToken = mToken + 1
+            result = AndOf(result, NotExpression())
+        Loop
+        Return result
+    End Function
+
+    Private Function NotExpression() As Long
+        If mTokens(mToken) = "not" Then
+            mToken = mToken + 1
+            Return NotOf(NotExpression())
+        End If
+        Return Primary()
+    End Function
+
+    Private Function Primary() As Long
+        Dim token As String = mTokens(mToken)
+        If Len(token) = 0 Then Return -1
+        mToken = mToken + 1
+        If token = "(" Then
+            Dim inside As Long = OrExpression()
+            If mTokens(mToken) = ")" Then mToken = mToken + 1
+            Return inside
+        End If
+        Dim leftValue As String = OperandValue(token)
+        Dim comparison As String = mTokens(mToken)
+        Select Case comparison
+            Case "=", "<>", "<", ">", "<=", ">="
+                mToken = mToken + 1
+                Dim rightValue As String = OperandValue(mTokens(mToken))
+                If Len(mTokens(mToken)) > 0 Then mToken = mToken + 1
+                If Len(leftValue) = 0 Or Len(rightValue) = 0 Then Return -1
+                Dim first As Double = CDbl(leftValue)
+                Dim second As Double = CDbl(rightValue)
+                Dim holds As Boolean
+                Select Case comparison
+                    Case "=": holds = (first = second)
+                    Case "<>": holds = (first <> second)
+                    Case "<": holds = (first < second)
+                    Case ">": holds = (first > second)
+                    Case "<=": holds = (first <= second)
+                    Case ">=": holds = (first >= second)
+                End Select
+                Return IIf(holds, 1, 0)
+        End Select
+        If Len(leftValue) = 0 Then Return -1
+        Return IIf(CDbl(leftValue) <> 0, 1, 0)
+    End Function
+
+    Private Function NotOf(ByVal value As Long) As Long
+        If value = -1 Then Return -1
+        Return 1 - value
+    End Function
+
+    Private Function AndOf(ByVal first As Long, ByVal second As Long) As Long
+        If first = 0 Or second = 0 Then Return 0
+        If first = 1 And second = 1 Then Return 1
+        Return -1
+    End Function
+
+    Private Function OrOf(ByVal first As Long, ByVal second As Long) As Long
+        If first = 1 Or second = 1 Then Return 1
+        If first = 0 And second = 0 Then Return 0
+        Return -1
+    End Function
+
+    ' ------------------------------------------------------------ libraries
+
+    ' The program and each file to install, in turn, for the DLLs they load.
+    ' The list grows while it is read, so the files those need are read too.
+    Private Sub FollowImports()
+        Dim index As Long = -1
+        Dim path As String
+        Dim file As PeFile
+        Dim name As Long
+        Do While index < mFileCount
+            If index < 0 Then path = ProgramPath Else path = mFilePaths(index)
+            Set file = New PeFile
+            If FileExists(path) AndAlso file.Load(path) Then
+                For name = 0 To file.ImportCount - 1
+                    NeedLibrary file.ImportName(name), file.Is64Bit, ParentPath(path), "needed by " & FileNamePart(path), FileNamePart(path) & " loads " & file.ImportName(name)
+                Next
+            End If
+            index = index + 1
+        Loop
+    End Sub
+
+    ' twinBASIC runs a Declare of these libraries' best-known functions
+    ' (VarPtr, GetMem4 and the like) with code of its own, in 32-bit and
+    ' 64-bit builds alike: its FAQ, "So some of my projects won't work?",
+    ' and compiler hint TB0015. Nothing is installed for them.
+    Private Function IsRedirectedLibrary(ByVal name As String) As Boolean
+        Select Case LCase$(name)
+            Case "msvbvm60.dll", "msvbvm50.dll", "vbe6.dll", "vbe7.dll", "olepro32.dll": Return True
+        End Select
+        Return False
+    End Function
+
+    ' "user32" gives "user32.dll", as Windows reads a name without one.
+    Private Function LibraryFileName(ByVal library As String) As String
+        Dim name As String = FileNamePart(Replace(library, "/", "\"))
+        If InStr(name, ".") = 0 Then name = name & ".dll"
+        Return name
+    End Function
+
+    ' Finds a DLL by name as Windows would for a program: beside the file
+    ' that loads it, beside the program, in the project's folder, then in
+    ' the system folder of its bitness. 'subject' says who needs the file,
+    ' for a note: "Main.dll loads Helper.dll".
+    Private Sub NeedLibrary(ByVal library As String, ByVal is64Bit As Boolean, ByVal besideFolder As String, ByVal reason As String, ByVal subject As String)
+        Dim name As String = LibraryFileName(library)
+        Dim lowered As String = LCase$(name)
+        ' API sets are names that Windows maps to its own files.
+        If Left$(lowered, 7) = "api-ms-" Or Left$(lowered, 7) = "ext-ms-" Then Exit Sub
+        If IsVisualCppRuntime(lowered) Then
+            AddNote "The program needs " & name & ", which is part of the Microsoft Visual C++ Redistributable, not of Windows. Install the redistributable with the program (Microsoft's vc_redist." & IIf(is64Bit, "x64", "x86") & ".exe, run with /install /quiet /norestart), or make sure the computers you install on have it."
+            Exit Sub
+        End If
+
+        Dim candidates As New Collection
+        If IsAbsolutePath(library) Then
+            candidates.Add library
+        Else
+            ' A relative path, such as "native\Helper", from the project's folder.
+            Dim relative As String = Replace(library, "/", "\")
+            If InStr(relative, "\") > 0 Then candidates.Add WithoutTrailingBackslash(mProject.Folder) & "\" & ParentPath(relative) & "\" & name
+            candidates.Add WithoutTrailingBackslash(besideFolder) & "\" & name
+            candidates.Add WithoutTrailingBackslash(ParentPath(ProgramPath)) & "\" & name
+            candidates.Add WithoutTrailingBackslash(mProject.Folder) & "\" & name
+        End If
+        candidates.Add SystemFolder(is64Bit) & "\" & name
+        Dim candidate As Variant
+        For Each candidate In candidates
+            If FileExists(candidate) Then
+                If StrComp(candidate, ProgramPath, vbTextCompare) <> 0 Then AddFile candidate, reason
+                Exit Sub
+            End If
+        Next
+        ' Said once for each library, at the first place that needs it.
+        Dim before As Long = mMissingCount
+        AddName mMissing, mMissingCount, lowered
+        If is64Bit = (Architecture = "win64") And mMissingCount > before Then
+            AddNote subject & ", which is not beside the program, in the project's folder, or part of Windows. If the program uses it, add its file."
+        End If
+    End Sub
+
+    Private Function IsVisualCppRuntime(ByVal lowered As String) As Boolean
+        If lowered Like "vcruntime*.dll" Or lowered Like "msvcp1*.dll" Or lowered Like "msvcr1*.dll" Then Return True
+        If lowered Like "mfc1*.dll" Or lowered Like "vcomp1*.dll" Or lowered Like "concrt1*.dll" Or lowered Like "vccorlib1*.dll" Then Return True
+        Return False
+    End Function
+
+    ' System32 for 64-bit files, SysWOW64 for 32-bit ones. This program
+    ' is 64-bit, so Windows does not redirect either.
+    Private Function SystemFolder(ByVal is64Bit As Boolean) As String
+        Return WithoutTrailingBackslash(Environ$("WINDIR")) & IIf(is64Bit, "\System32", "\SysWOW64")
+    End Function
+
+    Private Function IsWindowsFile(ByVal path As String) As Boolean
+        Return SfcIsFileProtected(0, StrPtr(path)) <> 0
+    End Function
+
+    Private Function IsSystemFolder(ByVal folder As String) As Boolean
+        Return StrComp(folder, SystemFolder(True), vbTextCompare) = 0 Or StrComp(folder, SystemFolder(False), vbTextCompare) = 0
+    End Function
+
+    Private Function HasFile(ByVal path As String) As Boolean
+        Dim index As Long
+        For index = 0 To mFileCount - 1
+            If StrComp(mFilePaths(index), path, vbTextCompare) = 0 Then Return True
+        Next
+        Return False
+    End Function
+
+    ' Adds a file to install, unless it is Windows' own or listed already.
+    Private Sub AddFile(ByVal path As String, ByVal reason As String)
+        If IsWindowsFile(path) Then
+            AddWindowsFile path
+            Exit Sub
+        End If
+        If HasFile(path) Then Exit Sub
+        If mFileCount > UBound(mFilePaths) Then
+            ReDim Preserve mFilePaths(0 To mFileCount * 2 - 1)
+            ReDim Preserve mFileShared(0 To mFileCount * 2 - 1)
+            ReDim Preserve mFileRegisters(0 To mFileCount * 2 - 1)
+            ReDim Preserve mFileReasons(0 To mFileCount * 2 - 1)
+        End If
+        Dim file As New PeFile
+        Dim isPe As Boolean = file.Load(path)
+        mFilePaths(mFileCount) = path
+        mFileShared(mFileCount) = IsSystemFolder(ParentPath(path))
+        mFileRegisters(mFileCount) = isPe And file.SelfRegisters
+        mFileReasons(mFileCount) = reason
+        mFileCount = mFileCount + 1
+        If isPe And file.Is64Bit <> (Architecture = "win64") Then
+            AddNote FileNamePart(path) & " is a " & IIf(file.Is64Bit, "64", "32") & "-bit file, and the program is " & IIf(Architecture = "win64", "64", "32") & "-bit: the program cannot load it."
+        End If
+    End Sub
+
+    Private Sub AddWindowsFile(ByVal path As String)
+        AddName mWindowsFiles, mWindowsCount, FileNamePart(path)
+    End Sub
+
+    Private Sub AddNote(ByVal text As String)
+        AddName mNotes, mNoteCount, text
+    End Sub
+
+    ' Adds text to a list unless it is in it already.
+    Private Sub AddName(ByRef list() As String, ByRef count As Long, ByVal text As String)
+        Dim index As Long
+        For index = 0 To count - 1
+            If StrComp(list(index), text, vbTextCompare) = 0 Then Exit Sub
+        Next
+        If count > UBound(list) Then ReDim Preserve list(0 To count * 2 - 1)
+        list(count) = text
+        count = count + 1
+    End Sub
+
+    Private Function JoinedNames(ByRef list() As String, ByVal count As Long) As String
+        Dim text As String
+        Dim index As Long
+        For index = 0 To count - 1
+            If index > 0 Then text = text & ", "
+            text = text & list(index)
+        Next
+        Return text
+    End Function
+End Class

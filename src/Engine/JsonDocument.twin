@@ -1,0 +1,258 @@
+Class JsonDocument
+    ' A JSON text, read into a tree of nodes kept in flat arrays: a
+    ' twinBASIC Collection costs about 100 KB, too much for one per object.
+    ' A node is a number from 0; node 0 is the outermost value. -1 means
+    ' "no such node", and every function here accepts it and gives nothing.
+    ' twinBASIC's project Settings file is the text this reads.
+
+    Private Enum JsonKind
+        jkNull
+        jkBoolean
+        jkNumber
+        jkString
+        jkArray
+        jkObject
+    End Enum
+
+    Private mText As String
+    Private mPosition As Long
+    Private mKinds() As JsonKind
+    Private mKeys() As String
+    Private mValues() As String
+    Private mFirstChild() As Long
+    Private mNextSibling() As Long
+    Private mCount As Long
+
+    ' Reads text. Raises an error that says where, when it is not JSON.
+    Public Sub Parse(ByVal text As String)
+        mText = text
+        mPosition = 1
+        mCount = 0
+        ReDim mKinds(0 To 63)
+        ReDim mKeys(0 To 63)
+        ReDim mValues(0 To 63)
+        ReDim mFirstChild(0 To 63)
+        ReDim mNextSibling(0 To 63)
+        ' A byte order mark may start the text.
+        If AscW(Left$(mText, 1) & " ") = &HFEFF Then mPosition = 2
+        ParseValue ""
+        SkipSpace
+        If mPosition <= Len(mText) Then Fail "Unexpected text after the end"
+    End Sub
+
+    Public Property Get Root() As Long
+        If mCount = 0 Then Return -1
+        Return 0
+    End Property
+
+    ' The member of an object with the given name, or -1.
+    Public Function Member(ByVal node As Long, ByVal key As String) As Long
+        If node < 0 Then Return -1
+        If mKinds(node) <> jkObject Then Return -1
+        Dim child As Long = mFirstChild(node)
+        Do While child >= 0
+            If mKeys(child) = key Then Return child
+            child = mNextSibling(child)
+        Loop
+        Return -1
+    End Function
+
+    ' The first element of an array or member of an object, or -1.
+    Public Function FirstChild(ByVal node As Long) As Long
+        If node < 0 Then Return -1
+        Return mFirstChild(node)
+    End Function
+
+    Public Function NextSibling(ByVal node As Long) As Long
+        If node < 0 Then Return -1
+        Return mNextSibling(node)
+    End Function
+
+    ' A string's text, a number or true/false as written, "" otherwise.
+    Public Function Text(ByVal node As Long) As String
+        If node < 0 Then Return ""
+        Return mValues(node)
+    End Function
+
+    ' The text of an object's member, or "" when it has none.
+    Public Function MemberText(ByVal node As Long, ByVal key As String) As String
+        Return Text(Member(node, key))
+    End Function
+
+    Public Function MemberIsTrue(ByVal node As Long, ByVal key As String) As Boolean
+        Dim found As Long = Member(node, key)
+        If found < 0 Then Return False
+        Return mKinds(found) = jkBoolean And mValues(found) = "true"
+    End Function
+
+    ' ------------------------------------------------------------ reading
+
+    Private Function ParseValue(ByVal key As String) As Long
+        SkipSpace
+        Dim node As Long = NewNode(key)
+        Select Case Peek()
+            Case "{"
+                mKinds(node) = jkObject
+                mPosition = mPosition + 1
+                ParseMembers node
+            Case "["
+                mKinds(node) = jkArray
+                mPosition = mPosition + 1
+                ParseElements node
+            Case """"
+                mKinds(node) = jkString
+                mValues(node) = ReadString()
+            Case "t", "f", "n"
+                Dim word As String
+                Do While InStr("truefalsn", Peek()) > 0 And Len(Peek()) > 0
+                    word = word & Peek()
+                    mPosition = mPosition + 1
+                Loop
+                Select Case word
+                    Case "true", "false": mKinds(node) = jkBoolean
+                    Case "null": mKinds(node) = jkNull
+                    Case Else: Fail "Unknown word '" & word & "'"
+                End Select
+                mValues(node) = word
+            Case Else
+                Dim number As String
+                Do While InStr("-+.0123456789eE", Peek()) > 0 And Len(Peek()) > 0
+                    number = number & Peek()
+                    mPosition = mPosition + 1
+                Loop
+                If Len(number) = 0 Then Fail "Expected a value"
+                mKinds(node) = jkNumber
+                mValues(node) = number
+        End Select
+        Return node
+    End Function
+
+    Private Sub ParseMembers(ByVal parent As Long)
+        Dim previous As Long = -1
+        SkipSpace
+        If Peek() = "}" Then
+            mPosition = mPosition + 1
+            Exit Sub
+        End If
+        Do
+            SkipSpace
+            If Peek() <> """" Then Fail "Expected the name of a member"
+            Dim key As String = ReadString()
+            SkipSpace
+            If Peek() <> ":" Then Fail "Expected ':'"
+            mPosition = mPosition + 1
+            Link parent, previous, ParseValue(key)
+            SkipSpace
+            Select Case Peek()
+                Case ",": mPosition = mPosition + 1
+                Case "}"
+                    mPosition = mPosition + 1
+                    Exit Sub
+                Case Else: Fail "Expected ',' or '}'"
+            End Select
+        Loop
+    End Sub
+
+    Private Sub ParseElements(ByVal parent As Long)
+        Dim previous As Long = -1
+        SkipSpace
+        If Peek() = "]" Then
+            mPosition = mPosition + 1
+            Exit Sub
+        End If
+        Do
+            Link parent, previous, ParseValue("")
+            SkipSpace
+            Select Case Peek()
+                Case ",": mPosition = mPosition + 1
+                Case "]"
+                    mPosition = mPosition + 1
+                    Exit Sub
+                Case Else: Fail "Expected ',' or ']'"
+            End Select
+        Loop
+    End Sub
+
+    ' Adds child after previous among parent's children.
+    Private Sub Link(ByVal parent As Long, ByRef previous As Long, ByVal child As Long)
+        If previous < 0 Then mFirstChild(parent) = child Else mNextSibling(previous) = child
+        previous = child
+    End Sub
+
+    ' Reads a string that starts at the current position, quotes included.
+    Private Function ReadString() As String
+        Dim result As String
+        Dim runStart As Long
+        mPosition = mPosition + 1
+        runStart = mPosition
+        Do
+            If mPosition > Len(mText) Then Fail "A string has no end"
+            Dim character As String = Mid$(mText, mPosition, 1)
+            If character = """" Then
+                result = result & Mid$(mText, runStart, mPosition - runStart)
+                mPosition = mPosition + 1
+                Return result
+            ElseIf character = "\" Then
+                result = result & Mid$(mText, runStart, mPosition - runStart)
+                Dim escaped As String = Mid$(mText, mPosition + 1, 1)
+                mPosition = mPosition + 2
+                Select Case escaped
+                    Case """", "\", "/": result = result & escaped
+                    Case "b": result = result & ChrW(8)
+                    Case "f": result = result & ChrW(12)
+                    Case "n": result = result & vbLf
+                    Case "r": result = result & vbCr
+                    Case "t": result = result & vbTab
+                    Case "u"
+                        Dim hexDigits As String = Mid$(mText, mPosition, 4)
+                        If Len(hexDigits) < 4 Then Fail "A \u escape is cut short"
+                        result = result & ChrW(CLng("&H" & hexDigits))
+                        mPosition = mPosition + 4
+                    Case Else: Fail "Unknown escape '\" & escaped & "'"
+                End Select
+                runStart = mPosition
+            Else
+                mPosition = mPosition + 1
+            End If
+        Loop
+    End Function
+
+    Private Sub SkipSpace()
+        Do While mPosition <= Len(mText)
+            Select Case AscW(Mid$(mText, mPosition, 1))
+                Case 9, 10, 13, 32: mPosition = mPosition + 1
+                Case Else: Exit Sub
+            End Select
+        Loop
+    End Sub
+
+    Private Function Peek() As String
+        Return Mid$(mText, mPosition, 1)
+    End Function
+
+    Private Function NewNode(ByVal key As String) As Long
+        If mCount > UBound(mKinds) Then
+            Dim larger As Long = mCount * 2 - 1
+            ReDim Preserve mKinds(0 To larger)
+            ReDim Preserve mKeys(0 To larger)
+            ReDim Preserve mValues(0 To larger)
+            ReDim Preserve mFirstChild(0 To larger)
+            ReDim Preserve mNextSibling(0 To larger)
+        End If
+        mKinds(mCount) = jkNull
+        mKeys(mCount) = key
+        mValues(mCount) = ""
+        mFirstChild(mCount) = -1
+        mNextSibling(mCount) = -1
+        mCount = mCount + 1
+        Return mCount - 1
+    End Function
+
+    Private Sub Fail(ByVal message As String)
+        ' The line and column, counted from 1, of the current position.
+        Dim before As String = Left$(mText, mPosition - 1)
+        Dim lineNumber As Long = UBound(Split(before, vbLf)) + 1
+        Dim column As Long = mPosition - InStrRev(before, vbLf)
+        Err.Raise vbObjectError + 1201, "JsonDocument", message & " at line " & lineNumber & ", column " & column & "."
+    End Sub
+End Class

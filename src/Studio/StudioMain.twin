@@ -1,17 +1,32 @@
 Module StudioMain
     ' Ube InstallMaster Studio: the Script Editor.
     ' A script named on the command line is opened at start.
+    ' "/import <project.twinproj>" imports a twinBASIC project instead, as
+    ' the toolbar's Import does; the twinBASIC add-in starts Studio so.
+
+    Private Const ImportSwitch As String = "/import "
 
     Public Sub Main()
         Dim path As String = Trim$(Command$())
+        Dim importing As Boolean
+        If StrComp(Left$(path, Len(ImportSwitch)), ImportSwitch, vbTextCompare) = 0 Then
+            importing = True
+            path = Trim$(Mid$(path, Len(ImportSwitch) + 1))
+        End If
         If Len(path) > 1 And Left$(path, 1) = """" And Right$(path, 1) = """" Then path = Mid$(path, 2, Len(path) - 2)
         UseLook StudioLookChoice()
+        SaveStudioPath
         MainForm.Show
         ' Once more now that the window is on the screen: the icon given
         ' while the form loads does not always reach the taskbar. Setup's
         ' windows get theirs at this point and always show it.
         ShowProgramIcon MainForm.hWnd
         WatchWindowsLook MainForm.hWnd
-        If Len(path) > 0 Then MainForm.OpenScript FullPath(path)
+        If Len(path) = 0 Then Exit Sub
+        If importing Then
+            MainForm.ImportProject FullPath(path)
+        Else
+            MainForm.OpenScript FullPath(path)
+        End If
     End Sub
 End Module

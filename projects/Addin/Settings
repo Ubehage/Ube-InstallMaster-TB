@@ -1,0 +1,53 @@
+{
+	"configuration.inherits": "Defaults",
+	"project.appTitle": "Ube InstallMaster Add-in for twinBASIC",
+	"project.buildPath": "${SourcePath}\\Build\\${ProjectName}_${Architecture}.${FileExtension}",
+	"project.buildType": "Standard DLL",
+	"project.description": "Ube InstallMaster Add-in for twinBASIC",
+	"project.exportPathIsV2": true,
+	"project.id": "{6E0C3B52-7A41-4C1D-9A53-1F2B5C8D0A04}",
+	"project.name": "UbeInstallMaster",
+	"project.optionExplicit": true,
+	"project.references": [
+		{
+			"id": "{00020430-0000-0000-C000-000000000046}",
+			"lcid": 0,
+			"name": "OLE Automation",
+			"path32": "C:\\Windows\\SysWow64\\stdole2.tlb",
+			"path64": "C:\\Windows\\System32\\stdole2.tlb",
+			"symbolId": "stdole",
+			"versionMajor": 2,
+			"versionMinor": 0
+		},
+		{
+			"id": "{99DEC38C-75F6-4488-8EE7-2D52D83881D2}",
+			"isCompilerPackage": true,
+			"licence": "MIT",
+			"name": "[COMPILER PACKAGE] twinBASIC IDE Extensibility Package",
+			"path32": "",
+			"path64": "",
+			"publisher": "TWINBASIC-COMPILER",
+			"symbolId": "tbIDE",
+			"versionBuild": 0,
+			"versionMajor": 0,
+			"versionMinor": 0,
+			"versionRevision": 1
+		}
+	],
+	"project.settingsVersion": 1,
+	"project.versionBuild": 0,
+	"project.versionCompanyName": "Ubehage",
+	"project.versionFileDescription": "Ube InstallMaster Add-in for twinBASIC",
+	"project.versionLegalCopyright": "Copyright © 2026 Ube Hage",
+	"project.versionMajor": 1,
+	"project.versionMinor": 2,
+	"project.versionProductName": "Ube InstallMaster",
+	"project.versionRevision": 0,
+	"project.warnings": {
+		"errors": [],
+		"hints": [],
+		"ignored": [],
+		"info": []
+	},
+	"runtime.useUnicodeStandardLibrary": true
+}

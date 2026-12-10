@@ -9,6 +9,7 @@ Module RunnerMain
     '   UbeRunner uninstall <Install.log> [--no] [--packs-from=<program.exe>]
     '   UbeRunner english-pack <output.uil>
     '   UbeRunner check-pack <pack.uil>
+    '   UbeRunner import <project.twinproj> <output.uis> [--template=<script.uis>] [--arch=win64|win32]
     '
     ' "uninstall" removes the installation recorded in an install log, as
     ' Setup.exe /U does, printing its screens. It speaks the language the
@@ -121,6 +122,8 @@ Module RunnerMain
                 Return 0
             Case "check-pack"
                 Return CheckPack(FullPath(CStr(arguments(2))))
+            Case "import"
+                Return ImportProject(arguments)
         End Select
 
         Dim scriptPath As String = FullPath(CStr(arguments(2)))
@@ -305,6 +308,31 @@ Module RunnerMain
         Next
     End Sub
 
+    ' Writes a script made from a twinBASIC project, as Studio's Import
+    ' twinBASIC Project does, and prints what was found.
+    Private Function ImportProject(ByVal arguments As Collection) As Long
+        If arguments.Count < 3 Then Return Usage()
+        Dim templatePath As String
+        Dim architecture As String
+        Dim index As Long
+        Dim argument As String
+        For index = 4 To arguments.Count
+            argument = CStr(arguments(index))
+            If LCase$(Left$(argument, 11)) = "--template=" Then
+                templatePath = FullPath(Mid$(argument, 12))
+            ElseIf LCase$(Left$(argument, 7)) = "--arch=" Then
+                architecture = Mid$(argument, 8)
+            Else
+                Return Usage()
+            End If
+        Next
+        Dim report As String
+        Dim script As InstallScript = ImportTwinProject(FullPath(CStr(arguments(2))), templatePath, architecture, report)
+        script.SaveFile FullPath(CStr(arguments(3)))
+        PrintLine report
+        Return 0
+    End Function
+
     Private Function Usage() As Long
         PrintLine "Usage:"
         PrintLine "  UbeRunner run   <script.uis> [--no] [--simulate | --preview] [--press=a,b,...] [--cancel-prompt] [--restart-as-is] [NAME=value ...]"
@@ -317,6 +345,7 @@ Module RunnerMain
         PrintLine "  UbeRunner catalog"
         PrintLine "  UbeRunner english-pack <output.uil>"
         PrintLine "  UbeRunner check-pack <pack.uil>"
+        PrintLine "  UbeRunner import <project.twinproj> <output.uis> [--template=<script.uis>] [--arch=win64|win32]"
         Return 2
     End Function
 End Module

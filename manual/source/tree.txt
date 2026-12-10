@@ -53,6 +53,7 @@ learn/settings
 learn/compiler-variables
 learn/included-scripts
 learn/templates
+learn/twinbasic-projects
 learn/script-file
 
 = Action reference

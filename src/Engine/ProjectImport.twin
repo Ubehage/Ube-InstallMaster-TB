@@ -1,0 +1,241 @@
+Module ProjectImport
+    ' Makes an ordinary script from a twinBASIC project: what
+    ' ProjectDependencies found, as Install File(s) and Self-Register lines,
+    ' put into a template the author chose, or into a short script of its
+    ' own. Nothing about the result is special: it is edited like any other.
+    '
+    ' In a template:
+    ' - the Set Variable lines for APPTITLE, PUBLISHER and VERSION get the
+    '   project's title, company and version;
+    ' - the first Install File(s) line is replaced by the gathered lines;
+    '   a template without one gets them at its end;
+    ' - "MyApplication.exe", the placeholder of the shipped templates, is
+    '   replaced by the program's name wherever it is written;
+    ' - the Standard installer's remarks that ask for that work by hand
+    '   say instead that the import has done it.
+    ' The installer details in Settings come from the project's version
+    ' information, and the compiler variable TB_PROJECT holds the project's
+    ' folder, so that the sources read %TB_PROJECT%\Build\....
+
+    Public Const ProjectFolderVariable As String = "TB_PROJECT"
+    Private Const Placeholder As String = "MyApplication.exe"
+    Private Const SharedReplace As String = "If Existing Is Older"
+
+    ' templatePath may be "" for no template. architecture is "win64",
+    ' "win32", or "" for the build that exists. report receives what was
+    ' found, for the author to read.
+    Public Function ImportTwinProject(ByVal projectPath As String, ByVal templatePath As String, ByVal architecture As String, ByRef report As String) As InstallScript
+        Dim project As New TwinProject
+        project.Load projectPath
+        Dim found As New ProjectDependencies
+        found.Analyze project, architecture
+
+        Dim script As New InstallScript
+        If Len(templatePath) > 0 Then
+            script.LoadFile templatePath
+            ' A script made from a template is a product of its own.
+            script.Settings.RemoveField ProductIdField
+        End If
+        FillSettings script.Settings, found, project.Folder
+
+        Dim lines As Collection = GatheredLines(found, FileNamePart(projectPath), project.Folder)
+        If Len(templatePath) > 0 Then
+            FillTemplate script, found, lines
+        Else
+            WriteOwnScript script, found, lines
+        End If
+        report = found.Report()
+        Return script
+    End Function
+
+    Private Sub FillSettings(ByVal settings As ScriptItem, ByVal found As ProjectDependencies, ByVal projectFolder As String)
+        SetIfGiven settings, ProductNameField, found.Title
+        SetIfGiven settings, CompanyField, found.Company
+        SetIfGiven settings, DescriptionField, found.Description
+        SetIfGiven settings, CopyrightField, found.Copyright
+        If Len(VersionProblem(found.Version)) = 0 Then settings.SetField VersionField, found.Version
+        Dim variables As ScriptVariables = CompilerVariablesOfSettings(settings)
+        variables.SetValue ProjectFolderVariable, WithoutTrailingBackslash(projectFolder)
+        StoreCompilerVariables settings, variables
+    End Sub
+
+    Private Sub SetIfGiven(ByVal settings As ScriptItem, ByVal key As String, ByVal value As String)
+        If Len(Trim$(value)) > 0 Then settings.SetField key, Trim$(value)
+    End Sub
+
+    ' The compiler variables of a Settings item, as CompilerVariablesOf
+    ' reads them from a script.
+    Private Function CompilerVariablesOfSettings(ByVal settings As ScriptItem) As ScriptVariables
+        Dim holder As New InstallScript
+        Set holder.Settings = settings
+        Return CompilerVariablesOf(holder)
+    End Function
+
+    Private Sub FillTemplate(ByVal script As InstallScript, ByVal found As ProjectDependencies, ByVal lines As Collection)
+        Dim index As Long
+        Dim item As ScriptItem
+        Dim installAt As Long
+        Dim hasShortcut As Boolean
+        For index = 1 To script.Count
+            Set item = script.Item(index)
+            Select Case item.Action
+                Case "Set Variable"
+                    Select Case UCase$(item.GetField("Variable"))
+                        Case "APPTITLE": item.SetField "Value", found.Title
+                        Case "PUBLISHER": If Len(found.Company) > 0 Then item.SetField "Value", found.Company
+                        Case "VERSION": item.SetField "Value", found.Version
+                    End Select
+                Case "Install File(s)"
+                    If installAt = 0 Then installAt = index
+                Case "Create Shortcut"
+                    hasShortcut = True
+                Case "Remark"
+                    item.SetField "Text", UpdatedRemark(item.GetField("Text"), found.ProjectName)
+            End Select
+            ReplacePlaceholder item, found.ProgramName
+        Next
+        If hasShortcut And Not found.IsProgram Then
+            lines.Add RemarkLine("Check: the project builds a library, not a program, and the shortcut of the template starts " & found.ProgramName & ". Delete the Create Shortcut line.")
+        End If
+        If installAt = 0 Then
+            For Each item In lines
+                script.Append item
+            Next
+        Else
+            script.Remove installAt
+            For index = lines.Count To 1 Step -1
+                script.Insert lines(index), installAt
+            Next
+        End If
+    End Sub
+
+    ' The Standard installer template tells the author to fill it in by
+    ' hand. Once the import has done that, its two such remarks say so.
+    Private Function UpdatedRemark(ByVal text As String, ByVal projectName As String) As String
+        If InStr(1, text, "folder named ""files""", vbTextCompare) > 0 Then
+            Return "Made from the twinBASIC project " & projectName & ": the title, publisher and version below, the files, and the program the shortcut starts come from it."
+        End If
+        Const ChangeTarget As String = "Change the target to your program's own file. "
+        If StrComp(Left$(text, Len(ChangeTarget)), ChangeTarget, vbTextCompare) = 0 Then Return Mid$(text, Len(ChangeTarget) + 1)
+        Return text
+    End Function
+
+    Private Sub ReplacePlaceholder(ByVal item As ScriptItem, ByVal programName As String)
+        Dim index As Long
+        For index = 0 To item.FieldCount - 1
+            If InStr(1, item.FieldValue(index), Placeholder, vbTextCompare) > 0 Then
+                item.SetFieldValue index, Replace(item.FieldValue(index), Placeholder, programName, , , vbTextCompare)
+            End If
+        Next
+    End Sub
+
+    ' A script for when no template was chosen: the folder, the files,
+    ' and a shortcut in the Start menu for a program.
+    Private Sub WriteOwnScript(ByVal script As InstallScript, ByVal found As ProjectDependencies, ByVal lines As Collection)
+        Dim item As ScriptItem
+        Set item = New ScriptItem
+        item.Action = "Set Variable"
+        item.AddField "Variable", "MAINDIR"
+        item.AddField "Value", "%PROGRAM_FILES%\" & found.Title
+        script.Append item
+        For Each item In lines
+            script.Append item
+        Next
+        If found.IsProgram Then
+            Set item = New ScriptItem
+            item.Action = "Create Shortcut"
+            item.AddField "Shortcut", "%APP_PROGRAMS%\" & found.Title & ".lnk"
+            item.AddField "Target", "%MAINDIR%\" & found.ProgramName
+            script.Append item
+        End If
+    End Sub
+
+    ' The lines that install the program and what it needs.
+    Private Function GatheredLines(ByVal found As ProjectDependencies, ByVal projectFileName As String, ByVal projectFolder As String) As Collection
+        Dim lines As New Collection
+        lines.Add RemarkLine("The files below were gathered from the twinBASIC project " & projectFileName & " (" & found.Architecture & ") on " & Format$(Date, "yyyy-mm-dd") & ". Import the project again when its references change.")
+        If found.Architecture = "win32" Then
+            lines.Add RemarkLine("The program is 32-bit and this installer is 64-bit, so %PROGRAM_FILES% is C:\Program Files rather than C:\Program Files (x86). The program runs from either.")
+        End If
+
+        Dim installed As New Collection        ' the names in MAINDIR, to find two alike
+        lines.Add InstallLine(SourceText(found.ProgramPath, projectFolder),"%MAINDIR%\" & found.ProgramName, False)
+        installed.Add found.ProgramName, LCase$(found.ProgramName)
+        If found.ProgramRegisters Then lines.Add RegisterLine("%MAINDIR%\" & found.ProgramName, False)
+
+        Dim index As Long
+        Dim name As String
+        Dim target As String
+        For index = 0 To found.FileCount - 1
+            name = FileNamePart(found.FilePath(index))
+            If found.FileShared(index) Then
+                target = SharedFolder(found.FilePath(index)) & "\" & name
+                lines.Add RemarkLine(name & " is shared with other programs: it replaces only an older copy, and stays on the computer, registered, when the program is uninstalled.")
+            Else
+                target = "%MAINDIR%\" & name
+                If Contains(installed, LCase$(name)) Then
+                    lines.Add RemarkLine("Check: two files are named " & name & ". This one is " & found.FilePath(index) & ".")
+                Else
+                    installed.Add name, LCase$(name)
+                End If
+            End If
+            lines.Add InstallLine(SourceText(found.FilePath(index), projectFolder), target, found.FileShared(index))
+            If found.FileRegisters(index) Then lines.Add RegisterLine(target, found.FileShared(index))
+        Next
+
+        For index = 0 To found.NoteCount - 1
+            lines.Add RemarkLine("Check: " & found.Note(index))
+        Next
+        Return lines
+    End Function
+
+    ' A file below the project's folder is named through TB_PROJECT.
+    Private Function SourceText(ByVal path As String, ByVal projectFolder As String) As String
+        Dim folder As String = WithoutTrailingBackslash(projectFolder) & "\"
+        If StrComp(Left$(path, Len(folder)), folder, vbTextCompare) = 0 Then
+            Return "%" & ProjectFolderVariable & "%\" & Mid$(path, Len(folder) + 1)
+        End If
+        Return path
+    End Function
+
+    ' %SYS32% for System32; SysWOW64 has no variable of its own.
+    Private Function SharedFolder(ByVal path As String) As String
+        If StrComp(FileNamePart(ParentPath(path)), "SysWOW64", vbTextCompare) = 0 Then Return "%WIN%\SysWOW64"
+        Return "%SYS32%"
+    End Function
+
+    Private Function InstallLine(ByVal source As String, ByVal destination As String, ByVal isShared As Boolean) As ScriptItem
+        Dim item As New ScriptItem
+        item.Action = "Install File(s)"
+        item.AddField "Source", source
+        item.AddField "Destination", destination
+        If isShared Then
+            item.AddField "Replace", SharedReplace
+            item.AddField "On Uninstall", "Keep"
+        End If
+        Return item
+    End Function
+
+    Private Function RegisterLine(ByVal file As String, ByVal isShared As Boolean) As ScriptItem
+        Dim item As New ScriptItem
+        item.Action = "Self-Register OCXs/DLLs"
+        item.AddField "File", file
+        If isShared Then item.AddField "Undo On Uninstall", "No"
+        Return item
+    End Function
+
+    Private Function RemarkLine(ByVal text As String) As ScriptItem
+        Dim item As New ScriptItem
+        item.Action = "Remark"
+        item.AddField "Text", text
+        Return item
+    End Function
+
+    Private Function Contains(ByVal list As Collection, ByVal key As String) As Boolean
+        On Error GoTo Missing
+        Dim value As Variant = list(key)
+        Return True
+    Missing:
+        Return False
+    End Function
+End Module

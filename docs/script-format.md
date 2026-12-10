@@ -144,6 +144,8 @@ While the script runs, a compiler variable is an ordinary variable that starts w
 
 The console runner's `build` takes `NAME=value` after the output file, which replaces or adds a compiler variable for that build only: one script, several installers.
 
+**A script imported from a twinBASIC project** (Studio's Import, `UbeStudio /import <project.twinproj>`, or `UbeRunner import <project.twinproj> <script.uis> [--template=<script.uis>] [--arch=win32|win64]`) is an ordinary script. Its Settings carry the project's name, publisher, description, copyright and version, and the compiler variable `TB_PROJECT` holds the project's folder; the sources of its `Install File(s)` lines start with `%TB_PROJECT%`, so a project that moves needs one change. What the import could not settle is in `Remark` lines that start with `Check:`. Without `--arch`, the import takes the newest build of the program there is, and win64 when there is none. Projects that build a package or a type library are refused. See `docs/design.md`, twinBASIC projects.
+
 ## Blocks
 
 `If Statement` and `While Statement` open a block. `ElseIf Statement` and `Else Statement` divide an `If` block. `End Statement` closes the innermost block. Some actions can open a block when asked to, exactly as an `If` would: `Display Message` with `Start Block=Yes` (the block runs when the user chooses Yes or OK) and `Check If File/Dir Exists` with `Action=Start Block`.

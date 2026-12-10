@@ -40,6 +40,7 @@ window.HELP_PAGES = [
 "learn/studio-window.html",
 "learn/templates.html",
 "learn/testing.html",
+"learn/twinbasic-projects.html",
 "learn/uninstall.html",
 "learn/upgrades.html",
 "learn/variables.html",

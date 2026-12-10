@@ -44,12 +44,13 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | W-10 · Test on Windows 10 | Done by the owner on 2026-12-02, with 0.10.1 |
 | L-01 · Language packs | Done; seen on screen, released with 0.12.0 on 2026-12-04 |
 | V-01 · Light and dark look for Studio and for installers | Done; seen in the VM, released with 1.1.0 on 2026-12-10 |
+| T-01 · Import a twinBASIC project: gather its files into a script; a twinBASIC add-in | Done; seen in the VM, released with 1.2.0 on 2026-12-10 |
 
 ## How to build and test
 
 ```powershell
 .\tools\bootstrap.ps1        # once: fetches portable Node.js and the twinBASIC build harness into .build\tools
-.\tools\build.ps1            # builds .build\bin\UbeRunner.exe, UbeSetup.exe, UbeStudio.exe; prints compiler diagnostics
+.\tools\build.ps1            # builds .build\bin\UbeRunner.exe, UbeSetup.exe, UbeStudio.exe and addins\win32|win64\UbeInstallMaster.dll; prints compiler diagnostics
 .\tools\test.ps1             # runs tests\*.uis through the interpreter and compares with tests\*.expected
 .\tools\test-package.ps1     # builds a Setup.exe, runs it silently, checks the installed files
 .\tools\test-uninstall.ps1   # installs with a log and uninstalls, through the runner and as a packaged Setup
@@ -61,11 +62,12 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 .\tools\test-replace.ps1     # the Replace rules of the file actions
 .\tools\test-fileedits.ps1   # Insert Line Into Text File in five encodings, Set File Attributes
 .\tools\test-languages.ps1   # language packs: the language in use, the packs inside a Setup, the uninstaller's language, Select Language
-.\tools\release.ps1          # all of the above, then copies the three programs to dist\ (committed)
+.\tools\test-import.ps1      # a twinBASIC project made into a script: each kind of dependency, a template, 32-bit, refusals
+.\tools\release.ps1          # all of the above, then copies the three programs and the add-in to dist\ (committed)
 .\tools\export.ps1 -Project Studio   # after editing src\Studio.twinproj in the IDE: writes the changes back to src
 ```
 
-The build writes `src\Runner.twinproj`, `src\Setup.twinproj`, and `src\Studio.twinproj`. It stops if one of them was changed in the IDE and not exported. Source files use Windows line endings, as twinBASIC writes them.
+The build writes `src\Runner.twinproj`, `src\Setup.twinproj`, `src\Studio.twinproj`, and `src\Addin.twinproj`. It stops if one of them was changed in the IDE and not exported. Source files use Windows line endings, as twinBASIC writes them.
 
 `UbeStudio.exe` expects `UbeSetup.exe` beside it; Compile copies it and adds the script. Studio writes `name.exe` beside `name.uis`.
 
@@ -189,6 +191,18 @@ The texts an installer shows in a language the author chooses, from files a user
 Built on 2026-12-03 as proposed, and waiting for the owner's eyes: a Languages tab in Settings; the dialog as an action, `Select Language`, so that Setup still shows nothing a script line did not ask for; a `variables` section in a pack for the author's own texts (`%TEXT_WELCOME%`); the file in the conventions of a `.uis` script, with the extension `.uil`; the shipped English pack written by the build from the built-in texts, so that the two cannot drift apart. The German and Spanish packs were written without a native speaker; the owner can review the Danish one. `docs\script-format.md` ("Languages") specifies it, `docs\design.md` ("Languages") says how it is built, and the handoff log has what was verified and what the owner is asked.
 
 **Done when** the owner has seen the Languages tab and an installer in another language on screen, has read the Danish pack, and it is released.
+
+### T-01 · Import a twinBASIC project (owner, 2026-12-10)
+
+Started as the owner's idea of a "Package & Deployment Wizard" for twinBASIC. The owner on the product direction: "I do not consider this a wizard. [...] It will only automate gathering linked files into an ordinary script. It does not make the installer (technically)." The result is an ordinary script that the author edits like any other; nothing about it is fixed.
+
+- **The analyzer** (`src/Engine`) reads a `.twinproj` itself, without twinBASIC installed. The container format was worked out on 2026-12-10 and checked against twinBASIC's own `export` on all 50 projects and packages of Beta 1046: every file byte for byte, apart from the IDE's private `.meta` files. It finds the built program from `project.buildPath`; the references (a type library by its registration, else by its stored path; packages compiled in, with the few that need something installed, such as WebView2 and CEF); the DLLs named by `Declare ... Lib`, in the project and its embedded packages, with `#If Win64` honoured; the import tables of every file it ships, followed to the files they need; and, as guesses only, `CreateObject("...")`. Windows' own files are recognised by Windows File Protection and left out. A file that is not Windows' own but lives in a system folder is a shared component: installed there only when older, kept and left registered at uninstall.
+- **The script.** A template the author picks, filled in (title, publisher, version, the program's name in the shortcut), with the gathered lines in place of its `Install File(s)` line; without a template a short script of its own. What could not be decided is said in remarks in the script and in the report.
+- **Studio**: *Import twinBASIC project* and `UbeStudio.exe /import <project.twinproj>`. **Runner**: `import`, for the tests.
+- **The add-in** for the twinBASIC IDE: a menu entry that saves the project and opens Studio with it.
+- Setup stays 64-bit (owner, 2026-12-10: "Stick to 64bit"), so a 32-bit program is installed below `C:\Program Files`; the generated script says so.
+
+**Done when** a test project with each kind of dependency gives the expected script, the script compiles, the add-in opens Studio from the IDE, and it is released as 1.2.0.
 
 ## Handoff log
 
@@ -677,3 +691,9 @@ Noticed and not changed: at 1024 x 768 the dialog designer (1,186 pixels wide) d
 Noticed and not changed: (1) in a dark window a *disabled* Check Box shows Windows' old embossed grey text, readable but not pretty; drawing it ourselves would need custom painting. (2) Pressing Enter on the licence page of `templates\Dialog examples.uis` presses "I do not accept", the button that has the focus, not the default button; 1.0.0 does the same (checked with the released Setup in the VM), so it is not part of this change. (3) With the Look button the toolbar takes a second row at about 1,040 pixels wide.
 
 Released as 1.1.0 at the owner's word ("Yes, bump up the version. Then take a new screenshot of the dark mode and push the release to Github."): `tools\release.ps1` 0 errors and 0 warnings, 633 checks passed, none failed. `media\screenshot.png` is now Studio in dark mode with the Standard installer template, 1104 by 892, taken in the VM "ube test" from the released build (snapshot restored and deleted afterwards); the README says light or dark.
+
+**2026-12-10 · T-01, importing a twinBASIC project, and the add-in; 1.2.0.** The owner asked what a twinBASIC "Package & Deployment Wizard" would take, approved the plan, and set the direction: "I do not consider this a wizard. [...] It will only automate gathering linked files into an ordinary script. It does not make the installer (technically). Yes, let's bump the version up to 1.2.0 after this." And on a 32-bit InstallMaster: "Stick to 64bit." New in `src/Engine`: `TwinProject` (the `.twinproj` container, checked byte for byte against twinBASIC's `export` on all 50 projects and packages of Beta 1046 and 52 of Beta 1056, the IDE's `.meta` files apart), `JsonDocument`, `PeFile`, `ProjectDependencies`, `ProjectImport`. Studio: an Import button (after Open), `/import <project>`, and the template window worded for an import; Studio writes its path to `HKCU\Software\Ube InstallMaster\Studio`, value `Path`, at each start. Runner: `import`. New program `src/Addin` (`projects/Addin`, a Standard DLL built for win32 and win64 against the tbIDE package; `build.ps1`, `release.ps1`, `publish.ps1` and `export.ps1` know it; `dist\addins`). The msvbvm60 family is skipped because twinBASIC redirects it (twinBASIC FAQ, hint TB0015). Manual: guide "twinBASIC projects" (127 pages); `docs/design.md` and `docs/script-format.md`.
+- *Verified:* `tools\test-import.ps1` (a project written by the test, checked with twinBASIC's own export: every kind of reference, Declares under `#If`/`#Const` in the project and an embedded package, CreateObject, imports followed, a template, a 32-bit import with MSCOMCTL.OCX as a shared file, a package and a damaged file refused; both scripts pass `UbeRunner check`). `tools\release.ps1`: five builds with 0 errors and 0 warnings, 666 checks passed, none failed. Real samples of 1046 (WebView2, VBCCR, SQLite, CEF, an ActiveX Control) import sensibly.
+- *Seen in the VM "ube test"* (snapshot first, started headless, shared folder, the agent script; restored and the snapshot deleted afterwards): Studio writes its path at start; `/import` shows the template window and fills in Standard installer (title, publisher, version, `%TB_PROJECT%` sources) and a blank script (MAINDIR, files, Register lines, Check remarks, shortcut), with the report in Messages. twinBASIC 1046 in the VM, given a copy of the host's WebView2 runtime through `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` (the VM has neither the runtime nor internet; the licence screen was accepted and error reports declined there): the Add-Ins menu lists the add-in and its entry; the entry saved the project and started `"C:\uimtest\uim\UbeStudio.exe" /import "C:\uimtest\proj\ImportDemo.twinproj"`, Studio in front; with the registry value removed it shows "Ube InstallMaster Studio was not found. Start it once...".
+- *Not verified:* the win64 add-in. The IDE ran its 32-bit compiler; switched to win64, the compiler stopped with "INTERNAL ERROR: OUT OF MEMORY" and then hung at 5% even with our add-in taken out, so it is the VM or the IDE, not the add-in. The template window's new wording was built after the VM session and not seen.
+- *Next:* the owner may try the win64 add-in in their own IDE.

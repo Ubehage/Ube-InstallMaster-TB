@@ -15,6 +15,7 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 - **Safe test runs**: simulate a whole installation in a sandbox, or step through a script line by line and watch its variables.
 - **One file to ship**: an installer with your product's name, version and icon, which also installs silently.
 - **Light or dark**: Studio and your installers follow Windows, or the look you choose.
+- **twinBASIC projects**: import one, and Studio writes the files its program needs into a script. An add-in does the same from the twinBASIC IDE.
 - **A manual** that works offline, with a guide and a page for every action. Press F1 in Studio.
 
 ## Try it
@@ -27,7 +28,7 @@ Ready-to-run programs for 64-bit Windows 10 and 11 are on the [Releases](https:/
 
 ## Status
 
-Version 1.1. The program is complete, and everything a typical installer needs is in place and tested on Windows 10 and 11. The script format is stable.
+Version 1.2. The program is complete, and everything a typical installer needs is in place and tested on Windows 10 and 11. The script format is stable.
 
 ## Building from source
 

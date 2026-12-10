@@ -7,14 +7,25 @@ Class TemplateForm
 
     Private Const BlankName As String = "Blank script"
     Private Const BlankDescription As String = "An empty script. Add actions from the list on the left."
+    Private Const ImportBlankDescription As String = "Only the project's files, the folder they go in and, for a program, a shortcut. Add the rest from the list on the left."
 
     Private mFolder As String
     Private mAccepted As Boolean
+    Private mBlankDescription As String
 
     ' Returns False when the author cancels. path receives the template's
-    ' file, or "" for a blank script.
-    Public Function Choose(ByVal folder As String, ByRef path As String) As Boolean
+    ' file, or "" for a blank script. importing names the twinBASIC
+    ' project whose files go into the script, when there is one.
+    Public Function Choose(ByVal folder As String, ByRef path As String, Optional ByVal importing As String) As Boolean
         mFolder = folder
+        If Len(importing) > 0 Then
+            Me.Caption = "Import twinBASIC project"
+            PromptLabel.Caption = "Put the files of " & importing & " into:"
+            mBlankDescription = ImportBlankDescription
+        Else
+            mBlankDescription = BlankDescription
+        End If
+        DescriptionText.Caption = mBlankDescription
         TemplatesList.Clear
         TemplatesList.AddItem BlankName
         Dim name As String = Dir$(folder & "\*.uis")
@@ -38,7 +49,7 @@ Class TemplateForm
 
     Private Sub TemplatesList_Click()
         If TemplatesList.ListIndex <= 0 Then
-            DescriptionText.Caption = BlankDescription
+            DescriptionText.Caption = mBlankDescription
             Exit Sub
         End If
         ' The description is the text of the template's first Remark.

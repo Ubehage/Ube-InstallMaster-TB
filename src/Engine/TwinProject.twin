@@ -1,0 +1,166 @@
+Class TwinProject
+    ' A twinBASIC project file (.twinproj), read without twinBASIC.
+    '
+    ' The file is a container of folders and files. Worked out on 2026-12-10
+    ' and checked against twinBASIC's own "export" on the 50 projects and
+    ' packages of Beta 1046; every number is little-endian:
+    '   the bytes 1C A5 0B EA, then a 2-byte format version (1),
+    '   then the root folder.
+    '   A folder: a 4-byte name length, the name in UTF-8, 13 bytes that
+    '     are not read here, a 4-byte count of the entries in it, then
+    '     each entry: a 2-byte type (1 a file, 2 a folder) and the entry.
+    '   A file: a 4-byte name length, the name, 13 bytes not read, a 4-byte
+    '     length, the content, then a 4-byte length of extra data and that
+    '     data (always none in the projects seen).
+    ' The files are kept as the project names them, with forward slashes:
+    ' "Settings", "Sources/MainModule.twin", "Packages/X/Settings".
+
+    Private Const FormatVersion As Long = 1
+    Private Const EntryFile As Long = 1
+    Private Const EntryFolder As Long = 2
+    Private Const UnreadBytes As Long = 13
+
+    Private Declare PtrSafe Sub RtlMoveMemory Lib "kernel32" (ByVal target As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    ' The full path of the .twinproj file.
+    Public Path As String
+
+    Private mData() As Byte
+    Private mLength As Long
+    Private mPosition As Long
+    Private mPaths() As String
+    Private mStarts() As Long
+    Private mLengths() As Long
+    Private mCount As Long
+
+    Public Sub Load(ByVal projectPath As String)
+        Path = projectPath
+        mCount = 0
+        ReDim mPaths(0 To 31)
+        ReDim mStarts(0 To 31)
+        ReDim mLengths(0 To 31)
+        mData = ReadFileBytes(projectPath, mLength)
+        If mLength < 6 Then NotAProject
+        If mData(0) <> &H1C Or mData(1) <> &HA5 Or mData(2) <> &HB Or mData(3) <> &HEA Then NotAProject
+        mPosition = 4
+        If ReadWord() <> FormatVersion Then
+            Err.Raise vbObjectError + 1211, "TwinProject", projectPath & " is a twinBASIC project of a format this version does not know."
+        End If
+        ReadFolder ""
+    End Sub
+
+    ' The folder the project file is in, which twinBASIC calls SourcePath.
+    Public Property Get Folder() As String
+        Return ParentPath(Path)
+    End Property
+
+    Public Property Get FileCount() As Long
+        Return mCount
+    End Property
+
+    ' index runs from 0 to FileCount - 1.
+    Public Function FilePath(ByVal index As Long) As String
+        Return mPaths(index)
+    End Function
+
+    ' The index of the file the project names innerPath, in any case, or -1.
+    Public Function FileIndex(ByVal innerPath As String) As Long
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If StrComp(mPaths(index), innerPath, vbTextCompare) = 0 Then Return index
+        Next
+        Return -1
+    End Function
+
+    ' A file's content as text, read as UTF-8.
+    Public Function FileText(ByVal index As Long) As String
+        If mLengths(index) = 0 Then Return ""
+        Dim bytes() As Byte
+        ReDim bytes(0 To mLengths(index) - 1)
+        RtlMoveMemory VarPtr(bytes(0)), VarPtr(mData(mStarts(index))), mLengths(index)
+        Return Utf8ToText(bytes, mLengths(index))
+    End Function
+
+    ' ------------------------------------------------------------ reading
+
+    Private Sub ReadFolder(ByVal prefix As String)
+        ReadName        ' the folder's own name; the caller has it already
+        Skip UnreadBytes
+        Dim entries As Long = ReadLong()
+        Dim entry As Long
+        For entry = 1 To entries
+            Select Case ReadWord()
+                Case EntryFolder
+                    ' The folder reads its own name; peek at it for the prefix.
+                    Dim start As Long = mPosition
+                    Dim folderName As String = ReadName()
+                    mPosition = start
+                    ReadFolder prefix & folderName & "/"
+                Case EntryFile
+                    Dim fileName As String = ReadName()
+                    Skip UnreadBytes
+                    Dim length As Long = ReadLong()
+                    Need length
+                    AddFile prefix & fileName, mPosition, length
+                    mPosition = mPosition + length
+                    Skip ReadLong()
+                Case Else
+                    NotAProject
+            End Select
+        Next
+    End Sub
+
+    Private Sub AddFile(ByVal innerPath As String, ByVal start As Long, ByVal length As Long)
+        If mCount > UBound(mPaths) Then
+            ReDim Preserve mPaths(0 To mCount * 2 - 1)
+            ReDim Preserve mStarts(0 To mCount * 2 - 1)
+            ReDim Preserve mLengths(0 To mCount * 2 - 1)
+        End If
+        mPaths(mCount) = innerPath
+        mStarts(mCount) = start
+        mLengths(mCount) = length
+        mCount = mCount + 1
+    End Sub
+
+    Private Function ReadName() As String
+        Dim length As Long = ReadLong()
+        Need length
+        If length = 0 Then Return ""
+        Dim bytes() As Byte
+        ReDim bytes(0 To length - 1)
+        RtlMoveMemory VarPtr(bytes(0)), VarPtr(mData(mPosition)), length
+        mPosition = mPosition + length
+        Return Utf8ToText(bytes, length)
+    End Function
+
+    Private Function ReadWord() As Long
+        Need 2
+        Dim value As Long = mData(mPosition) Or (CLng(mData(mPosition + 1)) * &H100&)
+        mPosition = mPosition + 2
+        Return value
+    End Function
+
+    ' A 4-byte length. None in a project comes near 2 GB, so a larger one
+    ' means the file is not what it seems.
+    Private Function ReadLong() As Long
+        Need 4
+        If mData(mPosition + 3) >= &H80 Then NotAProject
+        Dim value As Long = mData(mPosition) Or (CLng(mData(mPosition + 1)) * &H100&) Or (CLng(mData(mPosition + 2)) * &H10000) Or (CLng(mData(mPosition + 3)) * &H1000000)
+        mPosition = mPosition + 4
+        Return value
+    End Function
+
+    Private Sub Skip(ByVal byteCount As Long)
+        Need byteCount
+        mPosition = mPosition + byteCount
+    End Sub
+
+    ' Stops when fewer than byteCount bytes are left.
+    Private Sub Need(ByVal byteCount As Long)
+        If byteCount < 0 Or mPosition + byteCount > mLength Then NotAProject
+    End Sub
+
+    Private Sub NotAProject()
+        Err.Raise vbObjectError + 1210, "TwinProject", Path & " is not a twinBASIC project file, or it is damaged."
+    End Sub
+End Class
