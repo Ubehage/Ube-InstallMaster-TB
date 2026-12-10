@@ -22,6 +22,10 @@ Class MainForm
     Private Const PausedCommands As String = "Next|Run|Stop"
 
     Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal milliseconds As Long)
+    Private Declare PtrSafe Function CreatePopupMenu Lib "user32" () As LongPtr
+    Private Declare PtrSafe Function AppendMenuW Lib "user32" (ByVal menu As LongPtr, ByVal flags As Long, ByVal id As LongPtr, ByVal text As LongPtr) As Long
+    Private Declare PtrSafe Function TrackPopupMenu Lib "user32" (ByVal menu As LongPtr, ByVal flags As Long, ByVal x As Long, ByVal y As Long, ByVal reserved As Long, ByVal owner As LongPtr, ByVal area As LongPtr) As Long
+    Private Declare PtrSafe Function DestroyMenu Lib "user32" (ByVal menu As LongPtr) As Long
 
     Private WithEvents mToolbar As ToolbarView
     Private WithEvents mView As ScriptView
@@ -84,6 +88,7 @@ Class MainForm
         mToolbar.AddButton "Down", "", &HE74B&, "Move the selected lines down (Ctrl+Down)"
         mToolbar.AddSeparator
         mToolbar.AddButton "Settings", "", &HE713&, "Settings: the installer's details and the compiler variables"
+        mToolbar.AddButton "Look", "", &HE790&, "Studio's look: light, dark, or as Windows is set"
         mToolbar.AddButton "Help", "", &HE897&, "The manual (F1). With an action selected in the list, F1 opens that action."
         mToolbar.Layout
         mToolbar.SetUsable IdleOnlyCommands, False
@@ -92,9 +97,40 @@ Class MainForm
         mView.Attach ScriptCanvas, ScriptScroll
 
         Set mMessageLines = New Collection
+        ApplyLook Me
         FillPalette
         StartNewScript
         Form_Resize
+    End Sub
+
+    ' Gives the window the look in use again, after it changed.
+    Public Sub ShowLook()
+        ApplyLook Me
+        mToolbar.LookChanged
+        mView.LookChanged
+    End Sub
+
+    ' The Look button's menu: Follow Windows, Light or Dark.
+    Private Sub ChooseLook()
+        Const MenuString As Long = &H0
+        Const MenuChecked As Long = &H8
+        Const MenuRadioCheck As Long = &H200
+        Const ReturnChoice As Long = &H100
+        Dim choices As Variant = Array(LookFollowWindows, LookLight, LookDark)
+        Dim current As String = StudioLookChoice()
+        Dim menu As LongPtr = CreatePopupMenu()
+        Dim index As Long
+        For index = 0 To 2
+            AppendMenuW menu, MenuString Or MenuRadioCheck Or IIf(choices(index) = current, MenuChecked, 0), index + 1, StrPtr(CStr(choices(index)))
+        Next
+        Dim x As Long, y As Long
+        mToolbar.ButtonCorner "Look", x, y
+        Dim chosen As Long = TrackPopupMenu(menu, ReturnChoice, x, y, 0, Me.hWnd, 0)
+        DestroyMenu menu
+        If chosen = 0 Then Exit Sub
+        SaveStudioLookChoice CStr(choices(chosen - 1))
+        UseLook CStr(choices(chosen - 1))
+        ShowLook
     End Sub
 
     Private Sub Form_Resize()
@@ -276,6 +312,7 @@ Class MainForm
             Case "Up": MoveSelectedLines -1
             Case "Down": MoveSelectedLines 1
             Case "Settings": EditSettings
+            Case "Look": ChooseLook
             Case "Filter": FilterText.SetFocus
         End Select
     End Sub
@@ -785,9 +822,13 @@ Class MainForm
         ' with Run; it is put back afterwards.
         Dim pauseWasOn As Boolean = mPauseAtLines
         mStopAsked = False
+        ' The windows of the run look as the installer's will; Studio's own
+        ' keep their look, which is taken up again afterwards.
+        UseLook LookOf(compiler.ExpandedScript.Settings)
         SetRunning True
         Dim exitCode As Long = runner.Run(compiler.ExpandedScript)
         runner.Host.ShowProgress ""
+        UseLook StudioLookChoice()
         ' The language of the run was the script's. Studio's own windows
         ' are in English.
         UseLanguages Nothing

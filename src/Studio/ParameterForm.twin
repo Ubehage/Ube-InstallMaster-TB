@@ -25,6 +25,7 @@ Class ParameterForm
         ShowList 0
 
         mAccepted = False
+        ApplyLook Me
         Me.Show vbModal
         If mAccepted Then lines = JoinedLines()
         EditParameters = mAccepted

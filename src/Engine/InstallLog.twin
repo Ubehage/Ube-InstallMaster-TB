@@ -14,6 +14,8 @@ Class InstallLog
     '   Title     <name shown when uninstalling>
     '   Language  <the language the installation ended in>   only when it
     '                         was one of the script's languages
+    '   Look      <Light or Dark>   the installer's look, for the uninstaller;
+    '                         only when the script chose one
     '   File    <path>  <size>  <time last written>  <Remove, Keep If Changed or Keep>
     '   Dir       <path>
     '   RegKey    <root>  <key>
@@ -144,6 +146,12 @@ Class InstallLog
         Record LanguageRecord, language
     End Sub
 
+    ' How the installer's windows looked, for uninstall to look the same:
+    ' Light or Dark.
+    Public Sub RecordLook(ByVal look As String)
+        Record LookRecord, look
+    End Sub
+
     ' Call after the file was written: its size and time are how uninstall
     ' recognises a file that was changed afterwards. uninstallRule says what
     ' uninstall does with the file: Remove, Keep If Changed or Keep.
@@ -265,7 +273,7 @@ Class InstallLog
         Next
         ' A note of the script's own changes nothing on the computer, and
         ' gives uninstall nothing to do.
-        Dim isChange As Boolean = (kind <> "Text" And kind <> AdministratorRecord And kind <> LanguageRecord And IsOpen)
+        Dim isChange As Boolean = (kind <> "Text" And kind <> AdministratorRecord And kind <> LanguageRecord And kind <> LookRecord And IsOpen)
         If isChange Then mChanges = mChanges + 1
         If mWriting And LineIsRecorded Then
             If isChange Then mUninstallRecords = mUninstallRecords + 1

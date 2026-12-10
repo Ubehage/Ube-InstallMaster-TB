@@ -7,6 +7,7 @@ Module Uninstaller
     Public Const AdministratorRecord As String = "Administrator"
     Public Const UsedRecord As String = "Uses"
     Public Const LanguageRecord As String = "Language"
+    Public Const LookRecord As String = "Look"
 
     ' Set while removing, when a file in use was left for the next restart.
     Private mRestartNeeded As Boolean
@@ -78,6 +79,21 @@ Module Uninstaller
         Next
     Unreadable:
         Return ""
+    End Function
+
+    ' How the log says the installer's windows looked: its last Look
+    ' record, as LookNamed spells it. Follow Windows when it has none, or
+    ' cannot be read.
+    Public Function InstallLogLook(ByVal logPath As String) As String
+        On Error GoTo Unreadable
+        If Not FileExists(logPath) Then Return LookFollowWindows
+        Dim lines() As String = Split(Replace(ReadTextFile(logPath), vbCr, ""), vbLf)
+        Dim index As Long
+        For index = UBound(lines) To 1 Step -1
+            If Left$(lines(index), Len(LookRecord) + 1) = LookRecord & vbTab Then Return LookNamed(Mid$(lines(index), Len(LookRecord) + 2))
+        Next
+    Unreadable:
+        Return LookFollowWindows
     End Function
 
     ' Asks for confirmation, removes what the log records, and reports the

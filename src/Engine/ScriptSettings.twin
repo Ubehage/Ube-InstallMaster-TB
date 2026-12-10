@@ -193,6 +193,29 @@ Module ScriptSettings
         Return StrComp(Trim$(settings.GetField(MatchWindowsLanguageField)), "Yes", vbTextCompare) = 0
     End Function
 
+    ' How the installer's windows look: as Windows is set for the user who
+    ' runs it (light or dark), always light, or always dark. Stored only
+    ' when it is not the default, Follow Windows. The uninstaller looks
+    ' the same: the install log records the choice (LookRecord).
+    Public Const LookField As String = "Look"
+    Public Const LookFollowWindows As String = "Follow Windows"
+    Public Const LookLight As String = "Light"
+    Public Const LookDark As String = "Dark"
+
+    Public Function LookOf(ByVal settings As ScriptItem) As String
+        Return LookNamed(settings.GetField(LookField))
+    End Function
+
+    ' One of the three choices, spelled as here; Follow Windows for any
+    ' other text.
+    Public Function LookNamed(ByVal text As String) As String
+        Select Case LCase$(Trim$(text))
+            Case LCase$(LookLight): Return LookLight
+            Case LCase$(LookDark): Return LookDark
+        End Select
+        Return LookFollowWindows
+    End Function
+
     ' One field per compiler variable, holding NAME=value.
     Public Const CompilerVariableField As String = "Compiler Variable"
 

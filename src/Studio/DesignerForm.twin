@@ -23,15 +23,19 @@ Class DesignerForm
     Private Const MinimumSize As Long = 8
     Private Const RowCount As Long = 12         ' property rows available
 
-    Private Const SurfaceColor As Long = &HE0DAD6
-    Private Const DialogColor As Long = &HF0F0F0
-    Private Const TitleBarColor As Long = &HFFFFFF
-    Private Const BorderColor As Long = &HA0A0A0
-    Private Const FrameColor As Long = &HD0D0D0
-    Private Const ButtonColor As Long = &HE1E1E1
-    Private Const InkColor As Long = &H202020
-    Private Const FaintInkColor As Long = &H808080
     Private Const SelectionColor As Long = &HD47800
+
+    ' The colours of the surface and of the dialog drawn on it, light or
+    ' dark as the look in use: the dialog is drawn as Preview shows it.
+    Private SurfaceColor As Long
+    Private DialogColor As Long
+    Private TitleBarColor As Long
+    Private BorderColor As Long
+    Private FrameColor As Long
+    Private ButtonColor As Long
+    Private InputColor As Long
+    Private InkColor As Long
+    Private FaintInkColor As Long
 
     Private Const PictureFilter As String = "Pictures|*.bmp;*.gif;*.jpg;*.jpeg;*.png|All files|*.*"
     Private Const BrowseWidth As Long = 30
@@ -120,6 +124,32 @@ Class DesignerForm
         On Error GoTo 0
         Surface.AutoRedraw = True
         Surface.ScaleMode = vbPixels
+        UseLookColors
+        ApplyLook Me
+    End Sub
+
+    Private Sub UseLookColors()
+        If LookIsDark Then
+            SurfaceColor = &H181818
+            DialogColor = DarkWindowColor
+            TitleBarColor = &H2B2B2B
+            BorderColor = &H606060
+            FrameColor = LookLineColor()
+            ButtonColor = &H373737
+            InputColor = DarkInputColor
+            InkColor = DarkTextColor
+            FaintInkColor = &H9A9A9A
+        Else
+            SurfaceColor = &HE0DAD6
+            DialogColor = &HF0F0F0
+            TitleBarColor = &HFFFFFF
+            BorderColor = &HA0A0A0
+            FrameColor = LookLineColor()
+            ButtonColor = &HE1E1E1
+            InputColor = vbWhite
+            InkColor = &H202020
+            FaintInkColor = &H808080
+        End If
     End Sub
 
     ' ------------------------------------------------------------ commands
@@ -289,7 +319,7 @@ Class DesignerForm
                     height = AtLeast(CLng(ToNumber(ItemValue(mDialog, "Picture Height"))), 40)
                 Case Else: width = dialogWidth: height = 60
             End Select
-            DrawBox OriginX + left, OriginY + top, width, height, vbWhite, FaintInkColor
+            DrawBox OriginX + left, OriginY + top, width, height, InputColor, FaintInkColor
             PrintAt OriginX + left + 6, OriginY + top + 6, Fit("Picture not found: " & ItemValue(mDialog, "Picture"), width - 12), FaintInkColor
         End If
         RestoreDC Surface.hDC, saved
@@ -308,18 +338,18 @@ Class DesignerForm
             Case "label"
                 PrintLines x, y, w, h, part.GetLines("Text"), InkColor
             Case "text box"
-                DrawBox x, y, w, h, vbWhite, BorderColor
+                DrawBox x, y, w, h, InputColor, BorderColor
                 PrintAt x + 5, middle, Fit(ControlValue(part, "Default"), w - 10), FaintInkColor
             Case "long text"
-                DrawBox x, y, w, h, vbWhite, BorderColor
+                DrawBox x, y, w, h, InputColor, BorderColor
                 PrintLines x + 5, y + 4, w - 10, h - 8, part.GetLines("Text"), InkColor
             Case "check box"
-                DrawBox x, y + (h - 13) \ 2, 13, 13, vbWhite, BorderColor
+                DrawBox x, y + (h - 13) \ 2, 13, 13, InputColor, BorderColor
                 If StrComp(ControlValue(part, "Default"), "Yes", vbTextCompare) = 0 Then DrawBox x + 3, y + (h - 13) \ 2 + 3, 7, 7, SelectionColor, SelectionColor
                 PrintAt x + 19, middle, Fit(caption, w - 19), InkColor
             Case "radio button"
                 Surface.FillStyle = vbFSSolid
-                Surface.FillColor = vbWhite
+                Surface.FillColor = InputColor
                 Surface.Circle (x + 6, y + h \ 2), 6, BorderColor
                 If StrComp(ControlValue(part, "Default"), "Yes", vbTextCompare) = 0 Then
                     Surface.FillColor = SelectionColor
@@ -328,7 +358,7 @@ Class DesignerForm
                 Surface.FillStyle = vbFSTransparent
                 PrintAt x + 19, middle, Fit(caption, w - 19), InkColor
             Case "drop-down list"
-                DrawBox x, y, w, h, vbWhite, BorderColor
+                DrawBox x, y, w, h, InputColor, BorderColor
                 PrintAt x + 5, middle, Fit(ControlValue(part, "Default"), w - 26), InkColor
                 PrintAt x + w - 16, middle, "v", FaintInkColor
             Case "push button", "browse button"
@@ -393,7 +423,7 @@ Class DesignerForm
     End Sub
 
     Private Sub DrawHandle(ByVal centreX As Long, ByVal centreY As Long)
-        DrawBox centreX - HandleSize \ 2, centreY - HandleSize \ 2, HandleSize, HandleSize, vbWhite, SelectionColor
+        DrawBox centreX - HandleSize \ 2, centreY - HandleSize \ 2, HandleSize, HandleSize, InputColor, SelectionColor
     End Sub
 
     ' Where handle 1 to 8 of a rectangle is: clockwise from the top left.

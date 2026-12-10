@@ -24,6 +24,7 @@ Class TemplateForm
         Loop
         TemplatesList.ListIndex = 0
         mAccepted = False
+        ApplyLook Me
         Me.Show vbModal
         path = ""
         If mAccepted And TemplatesList.ListIndex > 0 Then path = SelectedPath()

@@ -15,13 +15,6 @@ Class ToolbarView
 
     Private Const IconFont As String = "Segoe MDL2 Assets"
     Private Const IconSize As Long = 11
-    Private Const BackgroundColor As Long = &HF3F3F3
-    Private Const HoverColor As Long = &HE5E5E5
-    Private Const PressedColor As Long = &HD6D6D6
-    Private Const IconColor As Long = &HB45A00
-    Private Const TextColor As Long = &H202020
-    Private Const DisabledColor As Long = &HA0A0A0
-    Private Const SeparatorColor As Long = &HD0D0D0
 
     Private Const ButtonPadding As Long = 9
     Private Const IconGap As Long = 6
@@ -34,6 +27,21 @@ Class ToolbarView
 
     Private Declare PtrSafe Function SetCapture Lib "user32" (ByVal window As LongPtr) As LongPtr
     Private Declare PtrSafe Function ReleaseCapture Lib "user32" () As Long
+    Private Declare PtrSafe Function ClientToScreen Lib "user32" (ByVal window As LongPtr, ByRef point As ScreenPoint) As Long
+
+    Private Type ScreenPoint
+        X As Long
+        Y As Long
+    End Type
+
+    ' The colours, light or dark as the look in use (see UseLookColors).
+    Private BackgroundColor As Long
+    Private HoverColor As Long
+    Private PressedColor As Long
+    Private IconColor As Long
+    Private TextColor As Long
+    Private DisabledColor As Long
+    Private SeparatorColor As Long
 
     Private WithEvents mCanvas As PictureBox
     Private mTextFont As String
@@ -60,7 +68,7 @@ Class ToolbarView
         Set mCanvas = canvas
         mCanvas.AutoRedraw = True
         mCanvas.ScaleMode = vbPixels
-        mCanvas.BackColor = BackgroundColor
+        UseLookColors
         mTextFont = mCanvas.FontName
         mTextSize = mCanvas.FontSize
         mEnabled = True
@@ -140,6 +148,49 @@ Class ToolbarView
 
     Public Sub Resized()
         If Not mCanvas Is Nothing Then Draw
+    End Sub
+
+    ' Draws the toolbar again in the colours of the look in use.
+    Public Sub LookChanged()
+        UseLookColors
+        Draw
+    End Sub
+
+    ' The screen position, in pixels, of the bottom left corner of a
+    ' button: where a menu that belongs to it opens.
+    Public Sub ButtonCorner(ByVal key As String, ByRef x As Long, ByRef y As Long)
+        Dim point As ScreenPoint
+        Dim index As Long
+        For index = 0 To mCount - 1
+            If StrComp(mKeys(index), key, vbTextCompare) = 0 Then
+                point.X = mLeft(index)
+                point.Y = mTop(index) + ButtonHeight
+            End If
+        Next
+        ClientToScreen mCanvas.hWnd, point
+        x = point.X
+        y = point.Y
+    End Sub
+
+    Private Sub UseLookColors()
+        If LookIsDark Then
+            BackgroundColor = &H2B2B2B
+            HoverColor = &H3A3A3A
+            PressedColor = &H4A4A4A
+            IconColor = &HFAA560
+            TextColor = &HF0F0F0
+            DisabledColor = &H707070
+            SeparatorColor = &H4A4A4A
+        Else
+            BackgroundColor = &HF3F3F3
+            HoverColor = &HE5E5E5
+            PressedColor = &HD6D6D6
+            IconColor = &HB45A00
+            TextColor = &H202020
+            DisabledColor = &HA0A0A0
+            SeparatorColor = &HD0D0D0
+        End If
+        mCanvas.BackColor = BackgroundColor
     End Sub
 
     ' Places the sections from left to right. A section that does not fit in

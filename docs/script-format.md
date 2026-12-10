@@ -85,7 +85,7 @@ Paths have no trailing backslash.
 
 ## Settings
 
-A script file may hold a `settings` block between its first line and its first item. Studio edits it in the Settings window (the gear at the end of the toolbar). A script that sets nothing has no block.
+A script file may hold a `settings` block between its first line and its first item. Studio edits it in the Settings window (the gear near the end of the toolbar). A script that sets nothing has no block.
 
 ```
 Document Type: UIS
@@ -130,6 +130,10 @@ A script that has an ID and a file, saved under another file name with **Save As
 | `Languages` | The names of the language packs, with commas between them: `Languages=English,German,Danish`. A name is the name of the pack's file without `.uil`. Without the field the installer is in English, has no `LANGUAGE` variable, and behaves as installers did before 0.12. |
 | `Default Language` | The language an installation starts in. It must be one of `Languages`. Without the field it is the first of them. Studio always writes it, and chooses English when English is among the languages, until the author chooses another. |
 | `Match Windows Language` | `Yes` makes an installation start in the language of Windows when one of `Languages` is that language. Without the field it does not. |
+
+**Look.** `Look=Light` or `Look=Dark` makes every window of the installer, and of the uninstaller it sets up, light or dark whatever Windows is set to. Without the field (Studio's **Follow Windows**) they are light or dark as the user who runs the installer has set Windows. The install log records the choice (`Look`, below), so that the uninstaller looks the same. Dark needs Windows 10 version 1903 or later; on an earlier Windows, and while high contrast is on, the windows keep the colours Windows gives them. A run from Studio (Run, Simulate, Preview) shows its windows in the script's look; Studio's own window keeps its look.
+
+The windows are the installer's dialogs, the progress window, the text prompt, and its message boxes: a dark message box is a Windows message box with its colours changed as it opens. The dialogs for choosing a folder or a file are Windows' own and look as Windows draws them. In a dark window a Check Box or Radio Button is drawn without the Windows theme, as before themes, because the dark theme would draw its text too dark to read.
 
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
@@ -651,6 +655,7 @@ The log is a UTF-8 text file. Its first line is `Ube InstallMaster Install Log 1
 | `BytesWritten` | the file, the offset, the bytes written and the bytes that were there (hex, such as `AA BB CC`), the length the file had |
 | `RegChanged` | the root, the key, the value name, the type and data the value had, the type and data it was given |
 | `IniChanged` | the file, the section, the key, the value it had, the value it was given |
+| `Look` | `Light` or `Dark`: the installer's look, for the uninstaller (1.1.0). Absent when the installer followed Windows. |
 
 ```
 LineAdded	C:\App\server.cfg	port=9000

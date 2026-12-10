@@ -6,6 +6,7 @@ Class ProgressForm
 
     Private Const BarColor As Long = &HD47800
     Private Const TrackColor As Long = &HE1E1E1
+    Private Const DarkTrackColor As Long = &H404040
 
     Public Sub ShowText(ByVal text As String)
         StatusText.Caption = text
@@ -18,7 +19,7 @@ Class ProgressForm
         Bar.AutoRedraw = True
         Bar.ScaleMode = vbPixels
         Bar.Cls
-        Bar.Line (0, 0)-(Bar.ScaleWidth, Bar.ScaleHeight), TrackColor, BF
+        Bar.Line (0, 0)-(Bar.ScaleWidth, Bar.ScaleHeight), IIf(LookIsDark, DarkTrackColor, TrackColor), BF
         If total > 0 And done > 0 Then Bar.Line (0, 0)-(Bar.ScaleWidth * CDbl(done) / total, Bar.ScaleHeight), BarColor, BF
         Bar.Visible = True
         Appear
@@ -28,6 +29,7 @@ Class ProgressForm
         If Not Me.Visible Then
             Me.Caption = SetupText("Titles", "Setup")
             ShowProgramIcon Me.hWnd
+            ApplyLook Me
             Me.Show
         End If
         DoEvents

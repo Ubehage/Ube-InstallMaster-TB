@@ -44,7 +44,7 @@ Module UninstallSetup
         If Len(problem) = 0 And RemovesEarlierVersion(settings) And StrComp(details.RegistryName, productId, vbTextCompare) = 0 Then Set earlier = EarlierInstallations(productId)
 
         Dim leftInPlace As String
-        If Len(problem) = 0 Then problem = WrittenUninstall(runner, details, earlier, productId, leftInPlace)
+        If Len(problem) = 0 Then problem = WrittenUninstall(runner, details, earlier, productId, LookOf(settings), leftInPlace)
         If Len(problem) > 0 Then
             runner.Host.ShowMessage details.Title, SetupText("Finishing", "Uninstall Not Set Up", "REASON", problem) & vbCrLf & vbCrLf & _
                 SetupText("Finishing", "Not Listed"), "Warning", "OK"
@@ -58,7 +58,7 @@ Module UninstallSetup
     ' is set up, and otherwise what went wrong. 'leftInPlace' receives what
     ' is to be said about an earlier version that was not removed, or not
     ' all of it; that is never a reason for the installation to fail.
-    Private Function WrittenUninstall(ByVal runner As ScriptRunner, ByVal details As UninstallDetails, ByVal earlier As Collection, ByVal productId As String, ByRef leftInPlace As String) As String
+    Private Function WrittenUninstall(ByVal runner As ScriptRunner, ByVal details As UninstallDetails, ByVal earlier As Collection, ByVal productId As String, ByVal look As String, ByRef leftInPlace As String) As String
         On Error GoTo Failed
         ' Whatever the last line of the script left the log set to, the
         ' uninstaller and its entry are recorded.
@@ -72,6 +72,8 @@ Module UninstallSetup
         runner.Log.RecordTitle details.Title
         ' The uninstaller speaks the language the installation ended in.
         If Len(LanguageInUse()) > 0 Then runner.Log.RecordLanguage LanguageInUse()
+        ' It looks as the installer did; the default is not recorded.
+        If look <> LookFollowWindows Then runner.Log.RecordLook look
         ' What was installed with administrator rights, or for all users,
         ' needs the rights to be removed.
         If runner.NeedsAdministrator Or details.AllUsers Then runner.Log.RecordAdministrator

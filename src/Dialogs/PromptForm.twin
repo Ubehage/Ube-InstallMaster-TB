@@ -17,6 +17,7 @@ Class PromptForm
         ValueText.SelLength = Len(value)
         mAccepted = False
         ShowProgramIcon Me.hWnd
+        ApplyLook Me
         Me.Show vbModal
         If mAccepted Then value = ValueText.Text
         Ask = mAccepted

@@ -1,0 +1,439 @@
+Module WindowLook
+    ' Light or dark windows. Studio looks as its author chooses, as
+    ' Windows is set unless told otherwise; an installer and its
+    ' uninstaller look as the script's Settings say (LookOf in
+    ' ScriptSettings), also as Windows is set unless told otherwise.
+    '
+    ' Windows has no switch that makes a program's windows dark. What it
+    ' offers is used here: a dark title bar, dark themes that Windows draws
+    ' buttons, boxes, lists and scroll bars with, and dark menus for a
+    ' program that asks for them. The colours of the forms and of their
+    ' controls are set by ApplyLook. The views a program draws itself
+    ' choose their own colours by LookIsDark. Message boxes, whose colours
+    ' no program can choose, are given them as they open (the hook at the
+    ' end of this module).
+    '
+    ' High contrast is a need, not a style: while it is on, every window
+    ' keeps the colours Windows gives it, whatever was chosen.
+
+    Public Const DarkWindowColor As Long = &H202020
+    Public Const DarkTextColor As Long = &HF0F0F0
+    Public Const DarkInputColor As Long = &H2B2B2B
+    Private Const DarkBandColor As Long = &H2B2B2B      ' under the buttons of a message box
+
+    ' Windows 10 version 1903 is the first with dark title bars, themes
+    ' and menus that a program can ask for.
+    Private Const FirstDarkBuild As Long = 18362
+    Private Const PersonalizeKey As String = "Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+
+    Private Const UseDarkTitleBar As Long = 20          ' DWMWA_USE_IMMERSIVE_DARK_MODE
+    Private Const UseDarkTitleBarBefore20H1 As Long = 19
+    Private Const AppModeForceDark As Long = 2
+    Private Const AppModeForceLight As Long = 3
+    Private Const GetHighContrast As Long = &H42
+    Private Const HighContrastOn As Long = 1
+
+    Private Const HookCbt As Long = 5
+    Private Const CbtActivate As Long = 5
+    Private Const ChildFirst As Long = 5                ' GW_CHILD
+    Private Const ChildNext As Long = 2                 ' GW_HWNDNEXT
+    Private Const MessageBoxTextId As Long = &HFFFF&
+    Private Const MessageBoxSubclassId As Long = 1
+    Private Const FrameSubclassId As Long = 2
+    Private Const ExtendedStyleIndex As Long = -20      ' GWL_EXSTYLE
+    Private Const StyleIndex As Long = -16              ' GWL_STYLE
+    Private Const SunkenFrameStyle As Long = &H200      ' WS_EX_CLIENTEDGE
+    Private Const BorderStyleBit As Long = &H800000     ' WS_BORDER
+    ' SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE, SWP_FRAMECHANGED
+    Private Const FrameChangedOnly As Long = &H1 Or &H2 Or &H4 Or &H10 Or &H20
+    Private Const WmNcPaint As Long = &H85
+
+    Private Const WmPaint As Long = &HF
+    Private Const WmEraseBackground As Long = &H14
+    Private Const WmNcDestroy As Long = &H82
+    Private Const WmNcActivate As Long = &H86
+    Private Const WmColorButton As Long = &H135
+    Private Const WmColorDialog As Long = &H136
+    Private Const WmColorStatic As Long = &H138
+
+    Private Type HighContrastInfo
+        Size As Long
+        Flags As Long
+        DefaultScheme As LongPtr
+    End Type
+
+    Private Type RectArea
+        Left As Long
+        Top As Long
+        Right As Long
+        Bottom As Long
+    End Type
+
+    Private Type PaintInfo
+        Dc As LongPtr
+        EraseBackground As Long
+        Area As RectArea
+        Restore As Long
+        IncUpdate As Long
+        Reserved(0 To 31) As Byte
+    End Type
+
+    Private Declare PtrSafe Function DwmSetWindowAttribute Lib "dwmapi" (ByVal window As LongPtr, ByVal attribute As Long, ByRef value As Long, ByVal valueBytes As Long) As Long
+    Private Declare PtrSafe Function SetWindowTheme Lib "uxtheme" (ByVal window As LongPtr, ByVal appName As LongPtr, ByVal idList As LongPtr) As Long
+    Private Declare PtrSafe Function SetPreferredAppMode Lib "uxtheme" Alias "#135" (ByVal mode As Long) As Long
+    Private Declare PtrSafe Sub FlushMenuThemes Lib "uxtheme" Alias "#136" ()
+    Private Declare PtrSafe Function SystemParametersInfoW Lib "user32" (ByVal action As Long, ByVal param As Long, ByRef info As HighContrastInfo, ByVal winIni As Long) As Long
+    Private Declare PtrSafe Function IsWindowVisible Lib "user32" (ByVal window As LongPtr) As Long
+    Private Declare PtrSafe Function GetActiveWindow Lib "user32" () As LongPtr
+    Private Declare PtrSafe Function SendMessageW Lib "user32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+    Private Declare PtrSafe Function SetWindowsHookExW Lib "user32" (ByVal hookType As Long, ByVal procedure As LongPtr, ByVal module As LongPtr, ByVal threadId As Long) As LongPtr
+    Private Declare PtrSafe Function UnhookWindowsHookEx Lib "user32" (ByVal hook As LongPtr) As Long
+    Private Declare PtrSafe Function CallNextHookEx Lib "user32" (ByVal hook As LongPtr, ByVal code As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+    Private Declare PtrSafe Function GetCurrentThreadId Lib "kernel32" () As Long
+    Private Declare PtrSafe Function GetClassNameW Lib "user32" (ByVal window As LongPtr, ByVal buffer As LongPtr, ByVal bufferChars As Long) As Long
+    Private Declare PtrSafe Function GetWindow Lib "user32" (ByVal window As LongPtr, ByVal relation As Long) As LongPtr
+    Private Declare PtrSafe Function GetDlgCtrlID Lib "user32" (ByVal window As LongPtr) As Long
+    Private Declare PtrSafe Function GetClientRect Lib "user32" (ByVal window As LongPtr, ByRef area As RectArea) As Long
+    Private Declare PtrSafe Function GetWindowRect Lib "user32" (ByVal window As LongPtr, ByRef area As RectArea) As Long
+    Private Declare PtrSafe Function MapWindowPoints Lib "user32" (ByVal fromWindow As LongPtr, ByVal toWindow As LongPtr, ByRef area As RectArea, ByVal pointCount As Long) As Long
+    Private Declare PtrSafe Function BeginPaint Lib "user32" (ByVal window As LongPtr, ByRef paint As PaintInfo) As LongPtr
+    Private Declare PtrSafe Function EndPaint Lib "user32" (ByVal window As LongPtr, ByRef paint As PaintInfo) As Long
+    Private Declare PtrSafe Function FillRect Lib "user32" (ByVal dc As LongPtr, ByRef area As RectArea, ByVal brush As LongPtr) As Long
+    Private Declare PtrSafe Function GetWindowLongPtrW Lib "user32" (ByVal window As LongPtr, ByVal index As Long) As LongPtr
+    Private Declare PtrSafe Function SetWindowPos Lib "user32" (ByVal window As LongPtr, ByVal after As LongPtr, ByVal x As Long, ByVal y As Long, ByVal width As Long, ByVal height As Long, ByVal flags As Long) As Long
+    Private Declare PtrSafe Function GetWindowDC Lib "user32" (ByVal window As LongPtr) As LongPtr
+    Private Declare PtrSafe Function ReleaseDC Lib "user32" (ByVal window As LongPtr, ByVal dc As LongPtr) As Long
+    Private Declare PtrSafe Function FrameRect Lib "user32" (ByVal dc As LongPtr, ByRef area As RectArea, ByVal brush As LongPtr) As Long
+    Private Declare PtrSafe Function CreateSolidBrush Lib "gdi32" (ByVal color As Long) As LongPtr
+    Private Declare PtrSafe Function SetTextColor Lib "gdi32" (ByVal dc As LongPtr, ByVal color As Long) As Long
+    Private Declare PtrSafe Function SetBkColor Lib "gdi32" (ByVal dc As LongPtr, ByVal color As Long) As Long
+    Private Declare PtrSafe Function SetWindowSubclass Lib "comctl32" (ByVal window As LongPtr, ByVal procedure As LongPtr, ByVal id As LongPtr, ByVal data As LongPtr) As Long
+    Private Declare PtrSafe Function RemoveWindowSubclass Lib "comctl32" (ByVal window As LongPtr, ByVal procedure As LongPtr, ByVal id As LongPtr) As Long
+    Private Declare PtrSafe Function DefSubclassProc Lib "comctl32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+
+    Private mChoice As String           ' Follow Windows, Light or Dark
+    Private mDark As Boolean
+    Private mBuildKnown As Boolean
+    Private mHasDarkMode As Boolean
+    Private mHook As LongPtr            ' the hook that colours message boxes, while dark
+    Private mWindowBrush As LongPtr
+    Private mBandBrush As LongPtr
+    Private mLineBrush As LongPtr       ' the frames of boxes and lists, while dark
+    Private mInputBrush As LongPtr
+
+    ' Decides how the windows of the program look from now on. choice is
+    ' LookFollowWindows, LookLight or LookDark. Windows already on the
+    ' screen change when ApplyLook is given them again.
+    Public Sub UseLook(ByVal choice As String)
+        mChoice = choice
+        mDark = DarkIsChosen(choice)
+        If WindowsHasDarkMode() Then
+            SetPreferredAppMode IIf(mDark, AppModeForceDark, AppModeForceLight)
+            FlushMenuThemes
+        End If
+        If mDark Then StartColouringMessageBoxes Else StopColouringMessageBoxes
+    End Sub
+
+    Public Property Get LookIsDark() As Boolean
+        Return mDark
+    End Property
+
+    ' Works the choice out again, for when the settings of Windows have
+    ' changed. True when the program's windows turn light or dark by it.
+    Public Function LookChangedWithWindows() As Boolean
+        If DarkIsChosen(mChoice) = mDark Then Return False
+        UseLook mChoice
+        Return True
+    End Function
+
+    ' Gives a form, and every control on it, the colours of the look in use.
+    ' A colour the program chose itself is kept: only the colours Windows
+    ' gives by default, and the dark ones that stand for them, are changed.
+    Public Sub ApplyLook(ByVal form As Object)
+        ShowTitleBar form.hWnd
+        SwapColors form, False
+        Dim item As Object
+        For Each item In form.Controls
+            ApplyLookToControl item
+        Next
+    End Sub
+
+    ' For a control made after its form was given the look.
+    Public Sub ApplyLookToControl(ByVal item As Object)
+        Select Case TypeName(item)
+            Case "Label", "Frame"
+                SwapColors item, False
+            Case "PictureBox"
+                SwapColors item, False
+                DrawFrame item.hWnd
+            Case "CheckBox", "OptionButton"
+                ' Windows' dark theme draws their text in a colour of its
+                ' own, too dark to read on a dark window. Without a theme
+                ' Windows draws them as it did before themes, with the
+                ' colours the control is given.
+                SwapColors item, False
+                UseTheme item.hWnd, ""
+            Case "CommandButton", "VScrollBar", "HScrollBar"
+                UseTheme item.hWnd, "DarkMode_Explorer"
+            Case "TextBox"
+                ' The Explorer theme, for the scroll bars of a box of
+                ' several lines; the frame is drawn here.
+                SwapColors item, True
+                UseTheme item.hWnd, "DarkMode_Explorer"
+                DrawFrame item.hWnd
+            Case "ComboBox"
+                SwapColors item, True
+                UseTheme item.hWnd, "DarkMode_CFD"
+            Case "ListBox"
+                SwapColors item, True
+                UseTheme item.hWnd, "DarkMode_Explorer"
+                DrawFrame item.hWnd
+        End Select
+    End Sub
+
+    ' The colour of a line that sets something apart, as a group box
+    ' frame: one that shows on the window's background.
+    Public Function LookLineColor() As Long
+        Return IIf(mDark, &H505050, &HD0D0D0)
+    End Function
+
+    Private Function DarkIsChosen(ByVal choice As String) As Boolean
+        If Not WindowsHasDarkMode() Or HighContrastIsOn() Then Return False
+        Select Case choice
+            Case LookDark: Return True
+            Case LookLight: Return False
+        End Select
+        Dim value As String
+        If Not ReadRegistryValue("HKEY_CURRENT_USER", PersonalizeKey, "AppsUseLightTheme", value) Then Return False
+        Return value = "0"
+    End Function
+
+    Private Function WindowsHasDarkMode() As Boolean
+        If Not mBuildKnown Then
+            Dim build As String
+            If ReadRegistryValue("HKEY_LOCAL_MACHINE", "SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", build) Then mHasDarkMode = (Val(build) >= FirstDarkBuild)
+            mBuildKnown = True
+        End If
+        Return mHasDarkMode
+    End Function
+
+    Private Function HighContrastIsOn() As Boolean
+        Dim info As HighContrastInfo
+        info.Size = LenB(info)
+        If SystemParametersInfoW(GetHighContrast, info.Size, info, 0) = 0 Then Return False
+        Return (info.Flags And HighContrastOn) <> 0
+    End Function
+
+    Private Sub SwapColors(ByVal item As Object, ByVal isInput As Boolean)
+        Dim lightBack As Long = IIf(isInput, vbWindowBackground, vbButtonFace)
+        Dim lightText As Long = IIf(isInput, vbWindowText, vbButtonText)
+        Dim darkBack As Long = IIf(isInput, DarkInputColor, DarkWindowColor)
+        If item.BackColor = lightBack Or item.BackColor = darkBack Then item.BackColor = IIf(mDark, darkBack, lightBack)
+        If item.ForeColor = lightText Or item.ForeColor = DarkTextColor Then item.ForeColor = IIf(mDark, DarkTextColor, lightText)
+    End Sub
+
+    ' Light takes the theme every program has; dark, the named dark one,
+    ' or none at all for "".
+    Private Sub UseTheme(ByVal window As LongPtr, ByVal darkTheme As String)
+        If window = 0 Then Exit Sub
+        If mDark Then
+            Dim noTheme As String = ""
+            If Len(darkTheme) = 0 Then
+                SetWindowTheme window, StrPtr(noTheme), StrPtr(noTheme)
+            Else
+                SetWindowTheme window, StrPtr(darkTheme), 0
+            End If
+        ElseIf WindowsHasDarkMode() Then
+            SetWindowTheme window, 0, 0
+        End If
+    End Sub
+
+    Private Sub ShowTitleBar(ByVal window As LongPtr)
+        If Not WindowsHasDarkMode() Then Exit Sub
+        Dim value As Long = IIf(mDark, 1, 0)
+        If DwmSetWindowAttribute(window, UseDarkTitleBar, value, 4) <> 0 Then DwmSetWindowAttribute window, UseDarkTitleBarBefore20H1, value, 4
+        ' A window on the screen draws its title bar again when it is told
+        ' that it was activated, or that it was not.
+        If IsWindowVisible(window) <> 0 Then
+            Dim active As Boolean = (GetActiveWindow() = window)
+            SendMessageW window, WmNcActivate, IIf(active, 0, 1), 0
+            SendMessageW window, WmNcActivate, IIf(active, 1, 0), 0
+        End If
+    End Sub
+
+    ' ------------------------------------------------------------ frames
+
+    ' The sunken frame of a box or a list is drawn by Windows in light
+    ' colours, whatever the theme. While the look is dark, the frame of a
+    ' control given here is drawn over in dark ones.
+    Private Sub DrawFrame(ByVal window As LongPtr)
+        If window = 0 Then Exit Sub
+        ' A control that was never dark is left as Windows has it.
+        If mDark Then SetWindowSubclass window, AddressOf FramedMessage, FrameSubclassId, 0
+        ' Has the frame drawn again now, in the look in use.
+        SetWindowPos window, 0, 0, 0, 0, 0, FrameChangedOnly
+    End Sub
+
+    Private Function FramedMessage(ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal id As LongPtr, ByVal data As LongPtr) As LongPtr
+        Select Case message
+            Case WmNcPaint
+                If mDark Then
+                    ' Windows draws the scroll bars, then the frame is drawn over.
+                    Dim result As LongPtr = DefSubclassProc(window, message, wParam, lParam)
+                    PaintFrame window
+                    Return result
+                End If
+            Case WmNcDestroy
+                RemoveWindowSubclass window, AddressOf FramedMessage, FrameSubclassId
+        End Select
+        Return DefSubclassProc(window, message, wParam, lParam)
+    End Function
+
+    ' A sunken frame is two pixels wide: a line in the colour of lines,
+    ' and inside it one in the colour of boxes. A plain border is one.
+    Private Sub PaintFrame(ByVal window As LongPtr)
+        Dim width As Long
+        If (GetWindowLongPtrW(window, ExtendedStyleIndex) And SunkenFrameStyle) <> 0 Then
+            width = 2
+        ElseIf (GetWindowLongPtrW(window, StyleIndex) And BorderStyleBit) <> 0 Then
+            width = 1
+        Else
+            Exit Sub
+        End If
+        If mLineBrush = 0 Then mLineBrush = CreateSolidBrush(LookLineColor())
+        If mInputBrush = 0 Then mInputBrush = CreateSolidBrush(DarkInputColor)
+        Dim area As RectArea
+        GetWindowRect window, area
+        area.Right = area.Right - area.Left
+        area.Bottom = area.Bottom - area.Top
+        area.Left = 0
+        area.Top = 0
+        Dim dc As LongPtr = GetWindowDC(window)
+        FrameRect dc, area, mLineBrush
+        If width = 2 Then
+            area.Left = 1: area.Top = 1: area.Right = area.Right - 1: area.Bottom = area.Bottom - 1
+            FrameRect dc, area, mInputBrush
+        End If
+        ReleaseDC window, dc
+    End Sub
+
+    ' ------------------------------------------------------------ message boxes
+
+    ' A message box is a window of Windows' own. A hook on this thread
+    ' sees each window as it is activated, and gives a message box the dark
+    ' look: a dark title bar, dark buttons, and its own painting replaced
+    ' by dark colours.
+
+    Private Sub StartColouringMessageBoxes()
+        If mHook <> 0 Then Exit Sub
+        If mWindowBrush = 0 Then mWindowBrush = CreateSolidBrush(DarkWindowColor)
+        If mBandBrush = 0 Then mBandBrush = CreateSolidBrush(DarkBandColor)
+        mHook = SetWindowsHookExW(HookCbt, AddressOf WindowActivating, 0, GetCurrentThreadId())
+    End Sub
+
+    Private Sub StopColouringMessageBoxes()
+        If mHook = 0 Then Exit Sub
+        UnhookWindowsHookEx mHook
+        mHook = 0
+    End Sub
+
+    Private Function WindowActivating(ByVal code As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+        If code = CbtActivate And mDark Then
+            If IsMessageBox(wParam) Then ColourMessageBox wParam
+        End If
+        Return CallNextHookEx(mHook, code, wParam, lParam)
+    End Function
+
+    ' A dialog of Windows that holds a text with the message box's own ID,
+    ' and nothing but texts and buttons. The dialogs for choosing a folder
+    ' or a file hold other controls, and are left as Windows draws them.
+    Private Function IsMessageBox(ByVal window As LongPtr) As Boolean
+        If ClassOf(window) <> "#32770" Then Return False
+        Dim hasText As Boolean
+        Dim child As LongPtr = GetWindow(window, ChildFirst)
+        Do While child <> 0
+            Select Case ClassOf(child)
+                Case "Static"
+                    If GetDlgCtrlID(child) = MessageBoxTextId Then hasText = True
+                Case "Button"
+                Case Else
+                    Return False
+            End Select
+            child = GetWindow(child, ChildNext)
+        Loop
+        Return hasText
+    End Function
+
+    Private Sub ColourMessageBox(ByVal window As LongPtr)
+        ShowTitleBar window
+        Dim child As LongPtr = GetWindow(window, ChildFirst)
+        Do While child <> 0
+            If ClassOf(child) = "Button" Then SetWindowTheme child, StrPtr("DarkMode_Explorer"), 0
+            child = GetWindow(child, ChildNext)
+        Loop
+        ' Given again on each activation, the subclass is replaced by itself.
+        SetWindowSubclass window, AddressOf MessageBoxMessage, MessageBoxSubclassId, 0
+    End Sub
+
+    Private Function MessageBoxMessage(ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal id As LongPtr, ByVal data As LongPtr) As LongPtr
+        Select Case message
+            Case WmColorDialog, WmColorStatic
+                SetTextColor wParam, DarkTextColor
+                SetBkColor wParam, DarkWindowColor
+                Return mWindowBrush
+            Case WmColorButton
+                ' The corners around a button show the band it sits on.
+                SetTextColor wParam, DarkTextColor
+                SetBkColor wParam, DarkBandColor
+                Return mBandBrush
+            Case WmEraseBackground
+                Return 1
+            Case WmPaint
+                PaintMessageBox window
+                Return 0
+            Case WmNcDestroy
+                RemoveWindowSubclass window, AddressOf MessageBoxMessage, MessageBoxSubclassId
+        End Select
+        Return DefSubclassProc(window, message, wParam, lParam)
+    End Function
+
+    ' The message on the window's colour, and the buttons on a band of
+    ' their own, as Windows lays a message box out.
+    Private Sub PaintMessageBox(ByVal window As LongPtr)
+        Dim paint As PaintInfo
+        Dim dc As LongPtr = BeginPaint(window, paint)
+        Dim client As RectArea
+        GetClientRect window, client
+
+        ' The band reaches as far above the buttons as below them.
+        Dim bandTop As Long = client.Bottom
+        Dim buttonTop As Long = client.Bottom
+        Dim buttonBottom As Long
+        Dim area As RectArea
+        Dim child As LongPtr = GetWindow(window, ChildFirst)
+        Do While child <> 0
+            If ClassOf(child) = "Button" And IsWindowVisible(child) <> 0 Then
+                GetWindowRect child, area
+                MapWindowPoints 0, window, area, 2
+                If area.Top < buttonTop Then buttonTop = area.Top
+                If area.Bottom > buttonBottom Then buttonBottom = area.Bottom
+            End If
+            child = GetWindow(child, ChildNext)
+        Loop
+        If buttonBottom > 0 Then bandTop = buttonTop - (client.Bottom - buttonBottom)
+
+        Dim upper As RectArea = client
+        upper.Bottom = bandTop
+        FillRect dc, upper, mWindowBrush
+        Dim band As RectArea = client
+        band.Top = bandTop
+        FillRect dc, band, mBandBrush
+        EndPaint window, paint
+    End Sub
+
+    Private Function ClassOf(ByVal window As LongPtr) As String
+        Dim buffer As String = String$(64, vbNullChar)
+        Dim length As Long = GetClassNameW(window, StrPtr(buffer), Len(buffer))
+        Return Left$(buffer, length)
+    End Function
+End Module

@@ -25,20 +25,22 @@ Class ScriptView
         rkUnknown
     End Enum
 
-    Private Const BackgroundColor As Long = &HFFFFFF
-    Private Const GutterColor As Long = &HF9F7F6
-    Private Const GutterTextColor As Long = &HA09890
-    Private Const GuideColor As Long = &HE6E2DE
-    Private Const TextColor As Long = &H202020
-    Private Const RemarkColor As Long = &H3C8C28
-    Private Const KeywordColor As Long = &HC85A00
-    Private Const VariableColor As Long = &HA03C8C
-    Private Const UnknownColor As Long = &H2020C8
-    Private Const ErrorColor As Long = &H3030E0
-    Private Const SelectionColor As Long = &HF7E4CC
-    Private Const InactiveSelectionColor As Long = &HEDEAE8
-    Private Const RunningLineColor As Long = &HC4F4FF
     Private Const RunningMarkColor As Long = &HA0E0&
+
+    ' The colours, light or dark as the look in use (see UseLookColors).
+    Private BackgroundColor As Long
+    Private GutterColor As Long
+    Private GutterTextColor As Long
+    Private GuideColor As Long
+    Private TextColor As Long
+    Private RemarkColor As Long
+    Private KeywordColor As Long
+    Private VariableColor As Long
+    Private UnknownColor As Long
+    Private ErrorColor As Long
+    Private SelectionColor As Long
+    Private InactiveSelectionColor As Long
+    Private RunningLineColor As Long
 
     Private Const RowPadding As Long = 6
     Private Const WheelRows As Long = 3
@@ -66,7 +68,7 @@ Class ScriptView
         Set mScroll = scroll
         mCanvas.AutoRedraw = True
         mCanvas.ScaleMode = vbPixels
-        mCanvas.BackColor = BackgroundColor
+        UseLookColors
         mRowHeight = mCanvas.TextHeight("Ag") + RowPadding
         mIndentWidth = mCanvas.TextWidth("0000")
         mRowCount = 1
@@ -108,6 +110,45 @@ Class ScriptView
         mGutterWidth = mCanvas.TextWidth(String$(Len(CStr(mRowCount)) + 1, "0")) + 22
         If mTopRow > mRowCount - 1 Then mTopRow = 0
         SelectedLine = selectLine
+    End Sub
+
+    ' Draws the script again in the colours of the look in use.
+    Public Sub LookChanged()
+        UseLookColors
+        Draw
+    End Sub
+
+    Private Sub UseLookColors()
+        If LookIsDark Then
+            BackgroundColor = &H1E1E1E
+            GutterColor = &H252525
+            GutterTextColor = &H858585
+            GuideColor = &H3C3C3C
+            TextColor = &HDCDCDC
+            RemarkColor = &H55996A
+            KeywordColor = &HD69C56
+            VariableColor = &HC086C5
+            UnknownColor = &H4747F4
+            ErrorColor = &H4747F4
+            SelectionColor = &H784F26
+            InactiveSelectionColor = &H413D3A
+            RunningLineColor = &H1E4B4B
+        Else
+            BackgroundColor = &HFFFFFF
+            GutterColor = &HF9F7F6
+            GutterTextColor = &HA09890
+            GuideColor = &HE6E2DE
+            TextColor = &H202020
+            RemarkColor = &H3C8C28
+            KeywordColor = &HC85A00
+            VariableColor = &HA03C8C
+            UnknownColor = &H2020C8
+            ErrorColor = &H3030E0
+            SelectionColor = &HF7E4CC
+            InactiveSelectionColor = &HEDEAE8
+            RunningLineColor = &HC4F4FF
+        End If
+        mCanvas.BackColor = BackgroundColor
     End Sub
 
     ' Marks the given script lines as having errors. Nothing clears the marks.

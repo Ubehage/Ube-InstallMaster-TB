@@ -1,0 +1,45 @@
+Module StudioLook
+    ' Studio's own look, as its author chose it from the toolbar: Follow
+    ' Windows, the default, Light or Dark. The choice is kept for the user
+    ' in the registry. While Studio follows Windows, it turns light or dark
+    ' when Windows does, without being started again.
+
+    Private Const SettingsKey As String = "Software\Ube InstallMaster\Studio"
+    Private Const LookValue As String = "Look"
+    Private Const WatchId As Long = 1
+    Private Const WmSettingChange As Long = &H1A
+    Private Const WmNcDestroy As Long = &H82
+
+    Private Declare PtrSafe Function SetWindowSubclass Lib "comctl32" (ByVal window As LongPtr, ByVal procedure As LongPtr, ByVal id As LongPtr, ByVal data As LongPtr) As Long
+    Private Declare PtrSafe Function RemoveWindowSubclass Lib "comctl32" (ByVal window As LongPtr, ByVal procedure As LongPtr, ByVal id As LongPtr) As Long
+    Private Declare PtrSafe Function DefSubclassProc Lib "comctl32" (ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
+
+    Public Function StudioLookChoice() As String
+        Dim value As String
+        If ReadRegistryValue("HKEY_CURRENT_USER", SettingsKey, LookValue, value) Then Return LookNamed(value)
+        Return LookFollowWindows
+    End Function
+
+    ' Keeps the choice. A choice that cannot be kept is used all the same,
+    ' until Studio is closed.
+    Public Sub SaveStudioLookChoice(ByVal choice As String)
+        On Error Resume Next
+        WriteRegistryValue "HKEY_CURRENT_USER", SettingsKey, LookValue, choice, "String"
+    End Sub
+
+    ' Watches the main window for a change in the settings of Windows, the
+    ' light or dark mode or high contrast among them.
+    Public Sub WatchWindowsLook(ByVal window As LongPtr)
+        SetWindowSubclass window, AddressOf WatchedMessage, WatchId, 0
+    End Sub
+
+    Private Function WatchedMessage(ByVal window As LongPtr, ByVal message As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr, ByVal id As LongPtr, ByVal data As LongPtr) As LongPtr
+        Select Case message
+            Case WmSettingChange
+                If LookChangedWithWindows() Then MainForm.ShowLook
+            Case WmNcDestroy
+                RemoveWindowSubclass window, AddressOf WatchedMessage, WatchId
+        End Select
+        Return DefSubclassProc(window, message, wParam, lParam)
+    End Function
+End Module

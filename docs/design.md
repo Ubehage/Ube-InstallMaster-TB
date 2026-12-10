@@ -60,7 +60,8 @@ src/Engine/    Shared by every program: script model and text format, variables,
                conditions, action catalog, interpreter, action handlers, package
                reader and writer.
 src/Dialogs/   The interactive host: message boxes, the text prompt, the folder
-               browser and the progress window. Shared by Setup and Studio.
+               browser and the progress window, and the light or dark look of
+               every window (WindowLook). Shared by Setup and Studio.
 src/Setup/     Setup entry point and the silent host.
 src/Studio/    Script Editor forms.
 src/Runner/    Console program that runs or compiles a script. Used by tests
@@ -78,6 +79,12 @@ samples/       Example installer scripts.
 The `.twin` and `.tbform` files are the source. `tools/build.ps1` packs `src/Engine` plus a program's own folders into `src/<Program>.twinproj` and compiles that.
 
 The three `.twinproj` files can be opened in the twinBASIC IDE to use the form designer and debugger. A `.twinproj` holds its own copy of the source files, so changes saved in the IDE exist only inside it until `tools/export.ps1 -Project <Program>` writes them back to `src`. The build notices a project that was changed in the IDE and not exported, and stops instead of regenerating it. `src/Engine` and `src/Dialogs` are shared, so after exporting one program, rebuild to bring the other projects up to date.
+
+## Light and dark
+
+Every window of Studio and of Setup is light or dark (1.1.0). Studio follows Windows unless its author chooses Light or Dark with the toolbar's Look button; the choice is kept under `HKEY_CURRENT_USER\Software\Ube InstallMaster\Studio`, value `Look` (`StudioLook`). An installer looks as its script's `Look` setting says, following Windows by default, and its uninstaller as the install log's `Look` record says. A run from Studio uses the script's look for its windows.
+
+Windows has no switch that makes a program dark, so `WindowLook` in `src/Dialogs` does it piece by piece: a dark title bar (DWM), dark menus (`SetPreferredAppMode`, an unnamed export of uxtheme used by Windows' own programs), the dark themes `DarkMode_Explorer` and `DarkMode_CFD` for buttons, boxes, lists and scroll bars, colours for the forms and controls, sunken frames drawn over in dark colours, and Check Boxes and Radio Buttons without a theme so that their text takes the colour given (the dark theme draws it nearly black). Message boxes are Windows' own; a hook on the thread colours each one as it opens and paints its background. `ApplyLook` changes only colours Windows gives by default, so a colour a form sets itself is kept. The views a program draws itself (Studio's toolbar, script listing and dialog designer, the progress bar) choose their colours by `LookIsDark`. Every form calls `ApplyLook` before it is shown; a control made later is given `ApplyLookToControl`. Dark needs Windows 10 1903 or later, and high contrast turns it off.
 
 ## Engine modules
 

@@ -1,6 +1,6 @@
 title: Settings
-lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear at the end of the toolbar.
-keywords: settings languages language default match windows product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade
+lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear near the end of the toolbar.
+keywords: dark mode light mode look theme settings languages language default match windows product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade
 see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
 ---
 <p>The window has four tabs: <b>Installer</b>, <b>Uninstall</b>, <b>Compiler variables</b> and <b>Languages</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
@@ -14,6 +14,7 @@ see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler
 <tr><td><b>Installer file name</b></td><td>The file Compile writes: a name, or a path relative to the script, such as <code>out\MyApp-Setup</code>. <code>.exe</code> is added when it is missing. Without this setting, the installer is named after the script.</td></tr>
 <tr><td><b>Ask for administrator rights when the installer starts</b></td><td>On unless you turn it off. See <a href="@/learn/administrator-rights.html">Administrator rights</a> before you do.</td></tr>
 <tr><td><b>Install for</b></td><td><b>All users of the computer</b>, or <b>Only the user who installs it</b>. See below.</td></tr>
+<tr><td><b>Installer look</b></td><td><b>Follow Windows</b>, <b>Light</b> or <b>Dark</b>. See <a href="#look">Light or dark</a> below.</td></tr>
 </tbody></table></div>
 
 <h2 id="install-for" data-nav="Install for">Install for: everyone, or one user</h2>
@@ -27,6 +28,11 @@ see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler
 </ul>
 <p>Where your <em>files</em> go is still up to your script. Install to <code>%PROGRAM_FILES%</code> for all users, and to a folder below <code>%LOCALAPPDATA%\Programs</code> for one.</p>
 <p>The setting is where a variable starts: <code>ALL_USERS</code>, which holds <code>Yes</code> or <code>No</code>. Your script can change it, which is how an installer lets the user choose. <a href="@/learn/administrator-rights.html#asking">Administrator rights</a> shows how.</p>
+
+<h2 id="look" data-nav="Light or dark">Light or dark</h2>
+<p>With <b>Follow Windows</b>, which every script starts with, the installer is light or dark as the person who runs it has set Windows. <b>Light</b> and <b>Dark</b> make it look the same on every computer. The choice covers the installer's dialogs, its progress window and its messages, and the uninstaller it leaves looks the same. The windows for choosing a folder or a file are Windows' own, and look as Windows draws them.</p>
+<p>A test run from Studio shows its windows in the script's look, so <kbd>F8</kbd> shows you what your users will see. The <a href="@/learn/designer.html">dialog designer</a> draws in Studio's own look.</p>
+<p>Dark needs Windows 10 version 1903 or later. On an earlier Windows, and for someone who uses high contrast, the installer keeps the colours Windows gives it.</p>
 
 <h2 id="uninstall" data-nav="Uninstall">The Uninstall tab</h2>
 <p>This tab says what happens when an installation finishes.</p>

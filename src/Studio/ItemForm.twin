@@ -32,6 +32,7 @@ Class ItemForm
         BuildRows item
         mAccepted = False
         Me.KeyPreview = True        ' for F1
+        ApplyLook Me
         Me.Show vbModal
         If mAccepted Then StoreRows item
         EditItem = mAccepted

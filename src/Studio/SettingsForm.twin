@@ -49,6 +49,12 @@ Class SettingsForm
         AdministratorCheck.Value = IIf(mAskedBefore, vbChecked, vbUnchecked)
         AllUsersOption.Value = InstallsForAllUsers(settings)
         CurrentUserOption.Value = Not InstallsForAllUsers(settings)
+        LookChoice.Clear
+        LookChoice.AddItem LookFollowWindows
+        LookChoice.AddItem LookLight
+        LookChoice.AddItem LookDark
+        LookChoice.Text = LookOf(settings)
+        LookChoice.ToolTipText = "How the installer's windows look. Follow Windows makes them light or dark as Windows is set on the computer they run on."
 
         mSupportedBefore = HasUninstallSupport(settings)
         UninstallCheck.Value = IIf(mSupportedBefore, vbChecked, vbUnchecked)
@@ -81,6 +87,7 @@ Class SettingsForm
         Me.KeyPreview = True
         ShowTab stInstaller
         mAccepted = False
+        ApplyLook Me
         Me.Show vbModal
         If mAccepted Then Store settings
         EditSettings = mAccepted
@@ -152,6 +159,8 @@ Class SettingsForm
         AllUsersOption.Visible = shown
         CurrentUserOption.Visible = shown
         InstallForNote.Visible = shown
+        LookLabel.Visible = shown
+        LookChoice.Visible = shown
 
         shown = (which = stUninstall)
         UninstallCheck.Visible = shown
@@ -509,6 +518,7 @@ Class SettingsForm
         StoreDetail settings, InstallerFileField, InstallerText.Text
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
         StoreDetail settings, InstallForField, InstallForText(Not CurrentUserOption.Value, AdministratorCheck.Value = vbChecked)
+        StoreDetail settings, LookField, IIf(LookChoice.Text = LookFollowWindows, "", LookChoice.Text)
         StoreDetail settings, UninstallSupportField, IIf(UninstallCheck.Value = vbChecked, "", "No")
         StoreDetail settings, UninstallNameField, UninstallNameText.Text
         StoreDetail settings, UninstallPublisherField, UninstallPublisherText.Text

@@ -135,6 +135,9 @@ Class DialogForm
     Private Sub Build()
         mScale = 1440 / Screen.TwipsPerPixelX / 96
         Me.AutoRedraw = True
+        ' The form and the templates first: the controls made from them
+        ' take their colours, and AddPart gives each its theme.
+        ApplyLook Me
         Set mParts = New Collection
         Set mWindows = New Collection
         Me.Caption = mVariables.Expand(ItemValue(mDialog, "Title"))
@@ -366,6 +369,7 @@ Class DialogForm
         End Select
 
         PlaceInside window, part
+        ApplyLookToControl window
         ' ApplyConditions shows the controls whose Show When holds.
         window.Visible = False
         mParts.Add part
@@ -380,12 +384,12 @@ Class DialogForm
         Dim bottom As Long = top + Px(ControlNumber(part, "Height")) - 1
         Dim captionHeight As Long = Me.TextHeight("Ag")
         ' The frame starts half a line down, so that the caption sits on it.
-        Me.Line (left, top + captionHeight \ 2)-(right, bottom), &HD0D0D0, B
+        Me.Line (left, top + captionHeight \ 2)-(right, bottom), LookLineColor(), B
         If Len(caption) > 0 Then
             Me.Line (left + Px(8), top)-(left + Px(14) + Me.TextWidth(caption), top + captionHeight), Me.BackColor, BF
             Me.CurrentX = left + Px(11)
             Me.CurrentY = top
-            Me.ForeColor = vbButtonText
+            Me.ForeColor = IIf(LookIsDark, DarkTextColor, vbButtonText)
             Me.Print caption
         End If
     End Sub

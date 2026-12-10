@@ -45,12 +45,14 @@ Module SetupMain
             ' log. The log beside it says which language to speak.
             UseLanguages languages
             SelectLanguage InstallLogLanguage(ParentPath(ProgramPath()) & "\" & InstallLogName)
+            UseLook InstallLogLook(ParentPath(ProgramPath()) & "\" & InstallLogName)
             If Not HasSwitch("/S") Then MsgBox SetupText("Errors", "No Script"), vbExclamation, SetupText("Titles", "Setup")
             ExitProcess 2
         End If
 
         Dim script As New InstallScript
         script.Parse ReadPackageScript()
+        UseLook LookOf(script.Settings)
 
         Dim runner As New ScriptRunner
         runner.NeedsAdministrator = PackageNeedsAdministrator()
@@ -99,6 +101,7 @@ Module SetupMain
         Dim languages As Collection = UnpackLanguages(ReadPackageLanguages())
         UseLanguages languages
         SelectLanguage InstallLogLanguage(logPath)
+        UseLook InstallLogLook(logPath)
         If InstallLogNeedsAdministrator(logPath) And Not IsElevated() Then Return ElevatedRun(SetupText("Titles", "Uninstall"))
         Dim exitCode As Long = RunUninstall(logPath, NewHost(), ProgramPath(), languages)
         Dim finish As String = AfterExitCommand()
