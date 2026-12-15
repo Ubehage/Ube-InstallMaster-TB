@@ -135,6 +135,8 @@ A script that has an ID and a file, saved under another file name with **Save As
 
 The windows are the installer's dialogs, the progress window, the text prompt, and its message boxes: a dark message box is a Windows message box with its colours changed as it opens. The dialogs for choosing a folder or a file are Windows' own and look as Windows draws them. In a dark window a Check Box or Radio Button is drawn without the Windows theme, as before themes, because the dark theme would draw its text too dark to read.
 
+**Zip Compatible.** `Zip Compatible=Yes` builds an installer whose files are a zip archive, which zip programs open as a self-extracting archive (1.3.0). Each file is named in it after where the first line that installs it puts it, with the `%` of variables taken out (`MAINDIR/bin/App.exe`), and a dialog's picture is in `Dialog pictures`. Such an installer holds at most 65535 files of less than 4 GB each. Without the field the files are packed in Setup's own format; see `docs/design.md`, Package.
+
 **Compiler variables.** Each `Compiler Variable` field is `NAME=value`. A compiler variable has its value when the installer is built. That lets it do two things a script variable cannot:
 
 - `Compiler Variable If` keeps or leaves out the lines up to its `Compiler Variable Else` or `Compiler Variable End`. Lines that are left out are not in the installer at all, and neither are the files they would have installed. A normal `If` ships both branches and chooses on the user's machine.

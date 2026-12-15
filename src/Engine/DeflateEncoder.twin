@@ -1,0 +1,628 @@
+[ArrayBoundsChecks(False)]
+[IntegerOverflowChecks(False)]
+Class DeflateEncoder
+    ' Compresses a stream of bytes with Deflate (RFC 1951), the compression
+    ' zip archives use, and writes it to a file. Used for the files of a
+    ' zip-compatible installer (ZipPayload).
+    '
+    '   Begin target        starts a stream at the target's present position
+    '   Add address, count  as many times as wanted
+    '   Finish              ends it; returns the number of bytes written
+    '
+    ' Repeated runs of bytes are found through a hash of their first three
+    ' bytes, and each block of the stream gets the codes that suit it best:
+    ' its own, Deflate's fixed ones, or none (stored as it is). Memory stays
+    ' at a few hundred kilobytes whatever the size of the stream.
+    '
+    ' The run-time checks of array bounds and arithmetic are off, for
+    ' speed. Every index is kept in range by the code itself: keep it so
+    ' when changing this class.
+
+    Private Const WindowMask As Long = DeflateWindowBytes - 1
+    Private Const BufferBytes As Long = 4 * DeflateWindowBytes
+    Private Const HashSize As Long = 32768
+    Private Const HashMask As Long = HashSize - 1
+    Private Const ChainLimit As Long = 32               ' earlier places tried for each match
+    Private Const GoodEnoughMatch As Long = 64          ' a match this long is taken without looking further
+    Private Const OutputBytes As Long = 65536
+    Private Const LongestStoredBlock As Long = 65535
+    Private Const NoPlace As Long = -1
+
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+    ' How many bytes at the two addresses are the same, from the first on.
+    Private Declare PtrSafe Function RtlCompareMemory Lib "ntdll" (ByVal first As LongPtr, ByVal second As LongPtr, ByVal byteCount As LongPtr) As LongPtr
+
+    Private mTarget As BinaryFile
+    Private mWritten As LongLong
+
+    ' The bytes still needed: up to a window of those already compressed,
+    ' for matches to reach back to, and those not compressed yet.
+    Private mBuffer() As Byte
+    Private mEnd As Long                ' bytes in the buffer
+    Private mPosition As Long           ' the first byte not compressed yet
+    Private mBlockStart As Long         ' the first byte of the block being collected
+    Private mHead() As Long             ' the latest place of each hash
+    Private mPrevious() As Long         ' the place before it with the same hash, by place
+
+    ' The block being collected: a literal byte (length 0) or a match.
+    Private mSymbolLengths() As Long
+    Private mSymbolValues() As Long     ' the byte, or the match's distance
+    Private mSymbolCount As Long
+    Private mLiteralFrequency() As Long
+    Private mDistanceFrequency() As Long
+
+    ' The length code of each match length, and the distance code of each distance.
+    Private mLengthCode() As Long
+    Private mDistanceCode() As Long
+
+    Private mOutput() As Byte
+    Private mOutputCount As Long
+    Private mBits As Long
+    Private mBitCount As Long
+
+    Private Sub Class_Initialize()
+        PrepareDeflateTables
+        ReDim mBuffer(0 To BufferBytes - 1)
+        ReDim mHead(0 To HashSize - 1)
+        ReDim mPrevious(0 To DeflateWindowBytes - 1)
+        ReDim mSymbolLengths(0 To BufferBytes - 1)
+        ReDim mSymbolValues(0 To BufferBytes - 1)
+        ReDim mOutput(0 To OutputBytes - 1)
+
+        Dim code As Long
+        Dim value As Long
+        ReDim mLengthCode(0 To LongestDeflateMatch)
+        For code = 0 To LengthCodeCount - 1
+            For value = LengthBase(code) To IIf(code = LengthCodeCount - 1, LongestDeflateMatch, LengthBase(code) + PowerOfTwo(LengthExtraBits(code)) - 1)
+                mLengthCode(value) = code
+            Next
+        Next
+        ' Length 258 can be written two ways; Deflate wants its own code.
+        mLengthCode(LongestDeflateMatch) = LengthCodeCount - 1
+        ReDim mDistanceCode(0 To DeflateWindowBytes)
+        For code = 0 To DistanceCodeCount - 1
+            For value = DistanceBase(code) To DistanceBase(code) + PowerOfTwo(DistanceExtraBits(code)) - 1
+                mDistanceCode(value) = code
+            Next
+        Next
+    End Sub
+
+    Public Sub Begin(ByVal target As BinaryFile)
+        Set mTarget = target
+        mWritten = 0
+        mEnd = 0
+        mPosition = 0
+        mBlockStart = 0
+        mOutputCount = 0
+        mBits = 0
+        mBitCount = 0
+        Dim index As Long
+        For index = 0 To HashSize - 1
+            mHead(index) = NoPlace
+        Next
+        For index = 0 To DeflateWindowBytes - 1
+            mPrevious(index) = NoPlace
+        Next
+        StartBlock
+    End Sub
+
+    ' Adds byteCount bytes from an address to the stream.
+    Public Sub Add(ByVal address As LongPtr, ByVal byteCount As Long)
+        Dim taken As Long
+        Do While byteCount > 0
+            If mEnd = BufferBytes Then
+                Compress False
+                Slide
+            End If
+            taken = BufferBytes - mEnd
+            If taken > byteCount Then taken = byteCount
+            CopyMemory VarPtr(mBuffer(mEnd)), address, taken
+            mEnd = mEnd + taken
+            address = address + taken
+            byteCount = byteCount - taken
+        Loop
+    End Sub
+
+    Public Function Finish() As LongLong
+        Compress True
+        WriteBlock True
+        If mBitCount > 0 Then PutByte mBits
+        mBits = 0
+        mBitCount = 0
+        FlushOutput
+        Set mTarget = Nothing
+        Return mWritten
+    End Function
+
+    ' ------------------------------------------------------------ finding matches
+
+    ' Compresses the bytes in the buffer. Until the last of the stream has
+    ' come, the longest possible match is left room at the end. This is
+    ' where the time goes, so the hash of three bytes, and adding a
+    ' literal byte to the block, are written out here and not called.
+    Private Sub Compress(ByVal lastOfStream As Boolean)
+        Dim limit As Long = IIf(lastOfStream, mEnd, mEnd - LongestDeflateMatch)
+        Dim place As Long = mPosition
+        Dim available As Long
+        Dim candidate As Long
+        Dim longest As Long
+        Dim bestLength As Long
+        Dim bestDistance As Long
+        Dim length As Long
+        Dim distance As Long
+        Dim chain As Long
+        Dim hash As Long
+        Dim covered As Long
+
+        Do While place < limit
+            available = mEnd - place
+            bestLength = 0
+            If available >= ShortestDeflateMatch Then
+                hash = ((CLng(mBuffer(place)) << 10) Xor (CLng(mBuffer(place + 1)) << 5) Xor mBuffer(place + 2)) And HashMask
+                candidate = mHead(hash)
+                mPrevious(place And WindowMask) = candidate
+                mHead(hash) = place
+                longest = IIf(available < LongestDeflateMatch, available, LongestDeflateMatch)
+                chain = ChainLimit
+                Do While candidate <> NoPlace
+                    distance = place - candidate
+                    If distance <= 0 Or distance > DeflateWindowBytes Then Exit Do
+                    ' A match must at least reach one byte further than the best so far.
+                    If mBuffer(candidate + bestLength) = mBuffer(place + bestLength) Then
+                        length = CLng(RtlCompareMemory(VarPtr(mBuffer(candidate)), VarPtr(mBuffer(place)), longest))
+                        If length > bestLength Then
+                            bestLength = length
+                            bestDistance = distance
+                            If length >= GoodEnoughMatch Or length = longest Then Exit Do
+                        End If
+                    End If
+                    chain = chain - 1
+                    If chain = 0 Then Exit Do
+                    candidate = mPrevious(candidate And WindowMask)
+                Loop
+            End If
+
+            If bestLength >= ShortestDeflateMatch Then
+                AddMatch bestLength, bestDistance
+                ' The places the match covers are found by later matches too.
+                For covered = place + 1 To place + bestLength - 1
+                    If mEnd - covered < ShortestDeflateMatch Then Exit For
+                    hash = ((CLng(mBuffer(covered)) << 10) Xor (CLng(mBuffer(covered + 1)) << 5) Xor mBuffer(covered + 2)) And HashMask
+                    mPrevious(covered And WindowMask) = mHead(hash)
+                    mHead(hash) = covered
+                Next
+                place = place + bestLength
+            Else
+                length = mBuffer(place)
+                mSymbolLengths(mSymbolCount) = 0
+                mSymbolValues(mSymbolCount) = length
+                mSymbolCount = mSymbolCount + 1
+                mLiteralFrequency(length) = mLiteralFrequency(length) + 1
+                place = place + 1
+            End If
+        Loop
+        mPosition = place
+    End Sub
+
+
+    ' Makes room in a full buffer. The block is written first, because a
+    ' block that is best stored needs its bytes. A whole number of windows
+    ' is moved out, which keeps the places in mPrevious where they were.
+    Private Sub Slide()
+        WriteBlock False
+        Dim shift As Long = ((mPosition - DeflateWindowBytes) \ DeflateWindowBytes) * DeflateWindowBytes
+        If shift <= 0 Then Exit Sub
+        CopyMemory VarPtr(mBuffer(0)), VarPtr(mBuffer(shift)), mEnd - shift
+        mEnd = mEnd - shift
+        mPosition = mPosition - shift
+        mBlockStart = mPosition
+        Dim index As Long
+        For index = 0 To HashSize - 1
+            mHead(index) = Shifted(mHead(index), shift)
+        Next
+        For index = 0 To DeflateWindowBytes - 1
+            mPrevious(index) = Shifted(mPrevious(index), shift)
+        Next
+    End Sub
+
+    Private Function Shifted(ByVal place As Long, ByVal shift As Long) As Long
+        If place < shift Then Return NoPlace
+        Return place - shift
+    End Function
+
+
+    Private Sub AddMatch(ByVal length As Long, ByVal distance As Long)
+        mSymbolLengths(mSymbolCount) = length
+        mSymbolValues(mSymbolCount) = distance
+        mSymbolCount = mSymbolCount + 1
+        Dim code As Long = EndOfBlock + 1 + mLengthCode(length)
+        mLiteralFrequency(code) = mLiteralFrequency(code) + 1
+        code = mDistanceCode(distance)
+        mDistanceFrequency(code) = mDistanceFrequency(code) + 1
+    End Sub
+
+    Private Sub StartBlock()
+        ReDim mLiteralFrequency(0 To LiteralCodeCount - 1)
+        ReDim mDistanceFrequency(0 To DistanceCodeCount - 1)
+        mSymbolCount = 0
+        mBlockStart = mPosition
+    End Sub
+
+    ' ------------------------------------------------------------ writing a block
+
+    ' Writes the block collected so far, in the smallest of the three ways.
+    Private Sub WriteBlock(ByVal lastOfStream As Boolean)
+        mLiteralFrequency(EndOfBlock) = 1
+        ' A code needs two symbols at least: some decoders refuse one of one.
+        EnsureTwoUsed mLiteralFrequency
+        EnsureTwoUsed mDistanceFrequency
+
+        Dim literalLengths() As Long
+        Dim distanceLengths() As Long
+        HuffmanLengths mLiteralFrequency, LiteralCodeCount, LongestCode, literalLengths
+        HuffmanLengths mDistanceFrequency, DistanceCodeCount, LongestCode, distanceLengths
+
+        ' The header of a block with codes of its own: the code lengths,
+        ' themselves compressed.
+        Dim literalCount As Long = LiteralCodeCount
+        Do While literalCount > EndOfBlock + 1 And literalLengths(literalCount - 1) = 0
+            literalCount = literalCount - 1
+        Loop
+        Dim distanceCount As Long = DistanceCodeCount
+        Do While distanceCount > 1 And distanceLengths(distanceCount - 1) = 0
+            distanceCount = distanceCount - 1
+        Loop
+        Dim runCodes() As Long
+        Dim runExtras() As Long
+        Dim runCount As Long
+        CodeLengthRuns literalLengths, literalCount, distanceLengths, distanceCount, runCodes, runExtras, runCount
+        Dim lengthFrequency(0 To CodeLengthCodeCount - 1) As Long
+        Dim index As Long
+        For index = 0 To runCount - 1
+            lengthFrequency(runCodes(index)) = lengthFrequency(runCodes(index)) + 1
+        Next
+        EnsureTwoUsed lengthFrequency
+        Dim lengthLengths() As Long
+        HuffmanLengths lengthFrequency, CodeLengthCodeCount, 7, lengthLengths
+        Dim lengthCount As Long = CodeLengthCodeCount
+        Do While lengthCount > 4 And lengthLengths(CodeLengthOrder(lengthCount - 1)) = 0
+            lengthCount = lengthCount - 1
+        Loop
+
+        Dim ownBits As Double = 3 + 14 + 3 * lengthCount
+        For index = 0 To CodeLengthCodeCount - 1
+            ownBits = ownBits + CDbl(lengthFrequency(index)) * lengthLengths(index)
+        Next
+        ownBits = ownBits + 2 * lengthFrequency(16) + 3 * lengthFrequency(17) + 7 * lengthFrequency(18)
+        ownBits = ownBits + DataBits(literalLengths, distanceLengths)
+
+        Dim fixedLiterals() As Long
+        Dim fixedDistances() As Long
+        FixedLiteralLengths fixedLiterals
+        FixedDistanceLengths fixedDistances
+        Dim fixedBits As Double = 3 + DataBits(fixedLiterals, fixedDistances)
+
+        Dim rawBytes As Long = mPosition - mBlockStart
+        Dim storedBlocks As Long = (rawBytes + LongestStoredBlock - 1) \ LongestStoredBlock
+        If storedBlocks = 0 Then storedBlocks = 1
+        Dim storedBits As Double = 8# * rawBytes + 42# * storedBlocks
+
+        If storedBits <= ownBits And storedBits <= fixedBits Then
+            WriteStored lastOfStream, rawBytes
+        ElseIf fixedBits <= ownBits Then
+            PutBits IIf(lastOfStream, 1, 0), 1
+            PutBits 1, 2
+            WriteSymbols fixedLiterals, fixedDistances
+        Else
+            PutBits IIf(lastOfStream, 1, 0), 1
+            PutBits 2, 2
+            PutBits literalCount - 257, 5
+            PutBits distanceCount - 1, 5
+            PutBits lengthCount - 4, 4
+            For index = 0 To lengthCount - 1
+                PutBits lengthLengths(CodeLengthOrder(index)), 3
+            Next
+            Dim lengthCodes() As Long
+            CanonicalCodes lengthLengths, CodeLengthCodeCount, lengthCodes
+            For index = 0 To runCount - 1
+                PutBits lengthCodes(runCodes(index)), lengthLengths(runCodes(index))
+                Select Case runCodes(index)
+                    Case 16: PutBits runExtras(index), 2
+                    Case 17: PutBits runExtras(index), 3
+                    Case 18: PutBits runExtras(index), 7
+                End Select
+            Next
+            WriteSymbols literalLengths, distanceLengths
+        End If
+        StartBlock
+    End Sub
+
+    ' The bits the block's symbols take with the given code lengths.
+    Private Function DataBits(ByRef literalLengths() As Long, ByRef distanceLengths() As Long) As Double
+        Dim bits As Double
+        Dim code As Long
+        For code = 0 To LiteralCodeCount - 1
+            bits = bits + CDbl(mLiteralFrequency(code)) * literalLengths(code)
+        Next
+        For code = 0 To LengthCodeCount - 1
+            bits = bits + CDbl(mLiteralFrequency(EndOfBlock + 1 + code)) * LengthExtraBits(code)
+        Next
+        For code = 0 To DistanceCodeCount - 1
+            bits = bits + CDbl(mDistanceFrequency(code)) * (distanceLengths(code) + DistanceExtraBits(code))
+        Next
+        Return bits
+    End Function
+
+    Private Sub WriteSymbols(ByRef literalLengths() As Long, ByRef distanceLengths() As Long)
+        Dim literalCodes() As Long
+        Dim distanceCodes() As Long
+        CanonicalCodes literalLengths, UBound(literalLengths) + 1, literalCodes
+        CanonicalCodes distanceLengths, UBound(distanceLengths) + 1, distanceCodes
+        Dim index As Long
+        Dim length As Long
+        Dim value As Long
+        Dim code As Long
+        For index = 0 To mSymbolCount - 1
+            length = mSymbolLengths(index)
+            value = mSymbolValues(index)
+            If length = 0 Then
+                PutBits literalCodes(value), literalLengths(value)
+            Else
+                code = mLengthCode(length)
+                PutBits literalCodes(EndOfBlock + 1 + code), literalLengths(EndOfBlock + 1 + code)
+                If LengthExtraBits(code) > 0 Then PutBits length - LengthBase(code), LengthExtraBits(code)
+                code = mDistanceCode(value)
+                PutBits distanceCodes(code), distanceLengths(code)
+                If DistanceExtraBits(code) > 0 Then PutBits value - DistanceBase(code), DistanceExtraBits(code)
+            End If
+        Next
+        PutBits literalCodes(EndOfBlock), literalLengths(EndOfBlock)
+    End Sub
+
+    ' The block's bytes as they are, in pieces of at most 64 KB.
+    Private Sub WriteStored(ByVal lastOfStream As Boolean, ByVal rawBytes As Long)
+        Dim place As Long = mBlockStart
+        Dim piece As Long
+        Dim index As Long
+        Do
+            piece = rawBytes
+            If piece > LongestStoredBlock Then piece = LongestStoredBlock
+            rawBytes = rawBytes - piece
+            PutBits IIf(lastOfStream And rawBytes = 0, 1, 0), 1
+            PutBits 0, 2
+            If mBitCount > 0 Then PutByte mBits
+            mBits = 0
+            mBitCount = 0
+            PutByte piece And &HFF&
+            PutByte piece \ 256
+            PutByte (Not piece) And &HFF&
+            PutByte ((Not piece) And &HFFFF&) \ 256
+            For index = place To place + piece - 1
+                PutByte mBuffer(index)
+            Next
+            place = place + piece
+        Loop While rawBytes > 0
+    End Sub
+
+    ' The code lengths of a block's header, with runs written short: code
+    ' 16 repeats the last length 3 to 6 times, 17 writes 3 to 10 zeros and
+    ' 18 writes 11 to 138.
+    Private Sub CodeLengthRuns(ByRef literalLengths() As Long, ByVal literalCount As Long, ByRef distanceLengths() As Long, ByVal distanceCount As Long, ByRef codes() As Long, ByRef extras() As Long, ByRef count As Long)
+        Dim total As Long = literalCount + distanceCount
+        Dim lengths() As Long
+        ReDim lengths(0 To total - 1)
+        Dim index As Long
+        For index = 0 To literalCount - 1
+            lengths(index) = literalLengths(index)
+        Next
+        For index = 0 To distanceCount - 1
+            lengths(literalCount + index) = distanceLengths(index)
+        Next
+
+        ReDim codes(0 To total - 1)
+        ReDim extras(0 To total - 1)
+        count = 0
+        Dim run As Long
+        Dim repeat As Long
+        index = 0
+        Do While index < total
+            run = 1
+            Do While index + run < total And run < 138
+                If lengths(index + run) <> lengths(index) Then Exit Do
+                run = run + 1
+            Loop
+            If lengths(index) = 0 And run >= 11 Then
+                codes(count) = 18: extras(count) = run - 11: count = count + 1
+                index = index + run
+            ElseIf lengths(index) = 0 And run >= 3 Then
+                If run > 10 Then run = 10
+                codes(count) = 17: extras(count) = run - 3: count = count + 1
+                index = index + run
+            Else
+                codes(count) = lengths(index): count = count + 1
+                index = index + 1
+                run = run - 1
+                If lengths(index - 1) <> 0 Then
+                    Do While run >= 3
+                        repeat = IIf(run > 6, 6, run)
+                        codes(count) = 16: extras(count) = repeat - 3: count = count + 1
+                        index = index + repeat
+                        run = run - repeat
+                    Loop
+                End If
+            End If
+        Loop
+    End Sub
+
+    Private Sub EnsureTwoUsed(ByRef frequency() As Long)
+        Dim used As Long
+        Dim index As Long
+        For index = 0 To UBound(frequency)
+            If frequency(index) > 0 Then used = used + 1
+        Next
+        index = 0
+        Do While used < 2
+            If frequency(index) = 0 Then
+                frequency(index) = 1
+                used = used + 1
+            End If
+            index = index + 1
+        Loop
+    End Sub
+
+    ' ------------------------------------------------------------ codes
+
+    ' The length of each symbol's code, from how often each is used, none
+    ' longer than maxBits. A Huffman code is built from the frequencies;
+    ' when it comes out too deep, they are flattened and it is built again.
+    Private Sub HuffmanLengths(ByRef frequency() As Long, ByVal symbolCount As Long, ByVal maxBits As Long, ByRef lengths() As Long)
+        ReDim lengths(0 To symbolCount - 1)
+        Dim weights() As Long
+        ReDim weights(0 To 2 * symbolCount)
+        Dim parents() As Long
+        ReDim parents(0 To 2 * symbolCount)
+        Dim leaves() As Long
+        ReDim leaves(0 To symbolCount - 1)
+        Dim nodes() As Long
+        ReDim nodes(0 To symbolCount - 1)
+        Dim leafCount As Long
+        Dim index As Long
+        Dim inner As Long
+        Dim symbol As Long
+
+        For index = 0 To symbolCount - 1
+            weights(index) = frequency(index)
+            If weights(index) > 0 Then leafCount = leafCount + 1
+        Next
+        If leafCount = 0 Then Exit Sub
+
+        Dim deepest As Long
+        Dim depth As Long
+        Dim node As Long
+        Dim nextLeaf As Long
+        Dim nextNode As Long
+        Dim nodeCount As Long
+        Dim picked(0 To 1) As Long
+        Dim pick As Long
+        Do
+            ' The leaves in order of weight, lightest first.
+            leafCount = 0
+            For symbol = 0 To symbolCount - 1
+                If weights(symbol) > 0 Then
+                    inner = leafCount
+                    Do While inner > 0
+                        If weights(leaves(inner - 1)) <= weights(symbol) Then Exit Do
+                        leaves(inner) = leaves(inner - 1)
+                        inner = inner - 1
+                    Loop
+                    leaves(inner) = symbol
+                    leafCount = leafCount + 1
+                End If
+            Next
+            If leafCount = 1 Then
+                lengths(leaves(0)) = 1
+                Exit Sub
+            End If
+
+            ' Two queues: the leaves, and the joined nodes, which are made
+            ' in order of weight; the lightest two of their fronts join.
+            nextLeaf = 0
+            nextNode = 0
+            nodeCount = 0
+            For index = 0 To 2 * symbolCount
+                parents(index) = -1
+            Next
+            Do While (leafCount - nextLeaf) + (nodeCount - nextNode) > 1
+                For pick = 0 To 1
+                    If nextLeaf < leafCount And nextNode < nodeCount Then
+                        If weights(leaves(nextLeaf)) <= weights(nodes(nextNode)) Then
+                            picked(pick) = leaves(nextLeaf): nextLeaf = nextLeaf + 1
+                        Else
+                            picked(pick) = nodes(nextNode): nextNode = nextNode + 1
+                        End If
+                    ElseIf nextLeaf < leafCount Then
+                        picked(pick) = leaves(nextLeaf): nextLeaf = nextLeaf + 1
+                    Else
+                        picked(pick) = nodes(nextNode): nextNode = nextNode + 1
+                    End If
+                Next
+                node = symbolCount + nodeCount
+                weights(node) = weights(picked(0)) + weights(picked(1))
+                parents(picked(0)) = node
+                parents(picked(1)) = node
+                nodes(nodeCount) = node
+                nodeCount = nodeCount + 1
+            Loop
+
+            deepest = 0
+            For index = 0 To leafCount - 1
+                depth = 0
+                node = leaves(index)
+                Do While parents(node) >= 0
+                    depth = depth + 1
+                    node = parents(node)
+                Loop
+                lengths(leaves(index)) = depth
+                If depth > deepest Then deepest = depth
+            Next
+            If deepest <= maxBits Then Exit Sub
+
+            For index = 0 To symbolCount - 1
+                lengths(index) = 0
+                If weights(index) > 0 Then weights(index) = (weights(index) + 1) \ 2
+            Next
+        Loop
+    End Sub
+
+    ' The codes that go with the lengths, in the order Deflate gives them,
+    ' with their bits reversed for writing.
+    Private Sub CanonicalCodes(ByRef lengths() As Long, ByVal symbolCount As Long, ByRef codes() As Long)
+        Dim lengthCount(0 To LongestCode) As Long
+        Dim nextCode(0 To LongestCode + 1) As Long
+        Dim symbol As Long
+        Dim bits As Long
+        For symbol = 0 To symbolCount - 1
+            lengthCount(lengths(symbol)) = lengthCount(lengths(symbol)) + 1
+        Next
+        lengthCount(0) = 0
+        Dim code As Long
+        For bits = 1 To LongestCode
+            code = (code + lengthCount(bits - 1)) * 2
+            nextCode(bits) = code
+        Next
+        ReDim codes(0 To symbolCount - 1)
+        For symbol = 0 To symbolCount - 1
+            bits = lengths(symbol)
+            If bits > 0 Then
+                codes(symbol) = ReversedBits(nextCode(bits), bits)
+                nextCode(bits) = nextCode(bits) + 1
+            End If
+        Next
+    End Sub
+
+    ' ------------------------------------------------------------ output
+
+    ' Writes the lowest 'count' bits of value, lowest first. count is at most 16.
+    Private Sub PutBits(ByVal value As Long, ByVal count As Long)
+        mBits = mBits Or (value * PowerOfTwo(mBitCount))
+        mBitCount = mBitCount + count
+        Do While mBitCount >= 8
+            PutByte mBits And &HFF&
+            mBits = mBits \ 256
+            mBitCount = mBitCount - 8
+        Loop
+    End Sub
+
+    Private Sub PutByte(ByVal value As Long)
+        mOutput(mOutputCount) = value
+        mOutputCount = mOutputCount + 1
+        If mOutputCount = OutputBytes Then FlushOutput
+    End Sub
+
+    Private Sub FlushOutput()
+        If mOutputCount = 0 Then Exit Sub
+        mTarget.WriteFrom VarPtr(mOutput(0)), mOutputCount
+        mWritten = mWritten + mOutputCount
+        mOutputCount = 0
+    End Sub
+End Class

@@ -26,6 +26,10 @@ Module SetupPackage
     '                   the bytes: MSZIP-compressed, or as they were when
     '                   the two lengths are equal.
     '
+    ' A zip-compatible installer (Settings, Zip Compatible) has another
+    ' signature, each file's place is that of its header, and the files
+    ' are a zip archive that a zip program can open (see ZipPayload).
+    '
     ' A file is known by its number: FirstPayloadId for the first, and so on.
     ' Files are packed and unpacked one block at a time, so neither side
     ' needs memory for more than a block.
@@ -52,6 +56,7 @@ Module SetupPackage
     Private Const EnglishUnitedStates As Integer = 1033
     Private Const MsZip As Long = 2
     Private Const PayloadSignature As String = "UbeSetupPayload2"   ' 16 characters, stored as 16 bytes
+    Private Const ZipSignature As String = "UbeSetupPayloadZ"
     Private Const SignatureBytes As Long = 16
     Private Const CountBytes As Long = 8
     Private Const EntryBytes As Long = 24
@@ -66,6 +71,7 @@ Module SetupPackage
     Private mOffsets() As LongLong
     Private mLengths() As LongLong
     Private mTimes() As LongLong
+    Private mZipped As Boolean
 
     ' One block as it is in the file and one as it is packed. They are set
     ' up once: clearing 8 MB for every file costs more than a small file does.
@@ -96,7 +102,9 @@ Module SetupPackage
     ' on. An existing output is replaced only when the build succeeds.
     ' 'languages' is the text of the language packs the script has chosen
     ' (LanguagePacks.PackedLanguages), or "" when it has chosen none.
-    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection, ByVal needsAdministrator As Boolean, Optional ByVal iconPath As String = "", Optional ByVal languages As String = "")
+    ' 'payloadNames' names each file inside a zip-compatible installer
+    ' (ScriptCompiler.PayloadNames); without it the files keep their own names.
+    Public Sub WritePackage(ByVal stubPath As String, ByVal outputPath As String, ByVal compiledScript As InstallScript, ByVal payloadFiles As Collection, ByVal needsAdministrator As Boolean, Optional ByVal iconPath As String = "", Optional ByVal languages As String = "", Optional ByVal payloadNames As Collection = Nothing)
         If Not FileExists(stubPath) Then Err.Raise vbObjectError + 1080, "Package", "The Setup stub '" & stubPath & "' does not exist."
         Dim stagedPath As String = outputPath & ".building"
         FileCopy stubPath, stagedPath
@@ -155,7 +163,7 @@ Module SetupPackage
         End If
         update = 0
 
-        AppendPayload stagedPath, payloadFiles
+        AppendPayload stagedPath, payloadFiles, payloadNames, IsZipCompatible(compiledScript.Settings)
 
         If FileExists(outputPath) Then
             SetAttr outputPath, vbNormal
@@ -197,14 +205,14 @@ Module SetupPackage
     End Sub
 
     ' Writes the files after the program image of the package being built.
-    Private Sub AppendPayload(ByVal packagePath As String, ByVal payloadFiles As Collection)
+    Private Sub AppendPayload(ByVal packagePath As String, ByVal payloadFiles As Collection, ByVal payloadNames As Collection, ByVal zipCompatible As Boolean)
         Dim package As New BinaryFile
         package.OpenForChanging packagePath
         Dim start As LongLong = ImageEnd(package)
         If package.Length <> start Then Err.Raise vbObjectError + 1097, "Package", "The Setup stub has data after its program image, where the files belong."
         package.Position = start
 
-        Dim signature() As Byte = StrConv(PayloadSignature, vbFromUnicode)
+        Dim signature() As Byte = StrConv(IIf(zipCompatible, ZipSignature, PayloadSignature), vbFromUnicode)
         package.WriteFrom VarPtr(signature(0)), SignatureBytes
         Dim fileCount As LongLong = payloadFiles.Count
         package.WriteFrom VarPtr(fileCount), CountBytes
@@ -217,18 +225,32 @@ Module SetupPackage
         package.WriteFrom VarPtr(entries(0)), EntryBytes * payloadFiles.Count
 
         Dim compressor As LongPtr
-        If CreateCompressor(MsZip, 0, compressor) = 0 Then Err.Raise vbObjectError + 1084, "Package", "Cannot start the compressor."
+        If zipCompatible Then
+            BeginZipArchive
+        ElseIf CreateCompressor(MsZip, 0, compressor) = 0 Then
+            Err.Raise vbObjectError + 1084, "Package", "Cannot start the compressor."
+        End If
         On Error GoTo Failed
         Dim index As Long
+        Dim name As String
         For index = 1 To payloadFiles.Count
             entries(3 * index - 3) = package.Position - start
-            entries(3 * index - 2) = PackFile(compressor, CStr(payloadFiles(index)), package, entries(3 * index - 1))
-            If CDbl(package.Position) > LargestPackageBytes Then
-                Err.Raise vbObjectError + 1098, "Package", "The installer would be larger than 4 GB, which Windows cannot start. Leave files out, or install the largest ones from beside the installer with Copy Local File(s) and %INST%."
+            If zipCompatible Then
+                name = FileNamePart(CStr(payloadFiles(index)))
+                If Not payloadNames Is Nothing Then name = CStr(payloadNames(index))
+                entries(3 * index - 2) = PackZipEntry(CStr(payloadFiles(index)), ZipEntryName(name), package, entries(3 * index - 1))
+            Else
+                entries(3 * index - 2) = PackFile(compressor, CStr(payloadFiles(index)), package, entries(3 * index - 1))
             End If
+            CheckPackageSize package
         Next
-        CloseCompressor compressor
-        compressor = 0
+        If zipCompatible Then
+            WriteZipDirectory package
+            CheckPackageSize package
+        Else
+            CloseCompressor compressor
+            compressor = 0
+        End If
 
         package.Position = listPosition
         package.WriteFrom VarPtr(entries(0)), EntryBytes * payloadFiles.Count
@@ -241,6 +263,12 @@ Module SetupPackage
         If compressor <> 0 Then CloseCompressor compressor
         package.CloseFile
         Err.Raise number, "Package", message
+    End Sub
+
+    Private Sub CheckPackageSize(ByVal package As BinaryFile)
+        If CDbl(package.Position) > LargestPackageBytes Then
+            Err.Raise vbObjectError + 1098, "Package", "The installer would be larger than 4 GB, which Windows cannot start. Leave files out, or install the largest ones from beside the installer with Copy Local File(s) and %INST%."
+        End If
     End Sub
 
     ' Adds one file to the package as a run of blocks. Returns its length,
@@ -442,6 +470,13 @@ Module SetupPackage
 
         Dim target As New BinaryFile
         target.Create destination
+        If mZipped Then
+            On Error GoTo Failed
+            ExtractZipEntry mOwnFile, mPayloadStart + mOffsets(index), mLengths(index), target, progress
+            If mTimes(index) <> 0 Then target.LastWriteTime = mTimes(index)
+            target.CloseFile
+            Exit Sub
+        End If
         PrepareBlocks
         Dim header(0 To 1) As Long
         Dim remaining As LongLong = mLengths(index)
@@ -478,6 +513,7 @@ Module SetupPackage
     Failed:
         Dim number As Long = Err.Number
         Dim message As String = Err.Description
+        If number = DamagedDataError Then message = DamagedMessage(id)
         If decompressor <> 0 Then CloseDecompressor decompressor
         target.CloseFile
         On Error Resume Next
@@ -487,8 +523,12 @@ Module SetupPackage
     End Sub
 
     Private Sub Damaged(ByVal id As Long)
-        Err.Raise vbObjectError + 1086, "Package", "Packed file " & id & " is damaged. The installer may be incomplete: download or copy it again."
+        Err.Raise DamagedDataError, "Package", DamagedMessage(id)
     End Sub
+
+    Private Function DamagedMessage(ByVal id As Long) As String
+        Return "Packed file " & id & " is damaged. The installer may be incomplete: download or copy it again."
+    End Function
 
     ' Opens the running program's own file and reads its list of files.
     Private Sub OpenOwnPayload()
@@ -501,7 +541,9 @@ Module SetupPackage
         If own.Length < start + SignatureBytes + CountBytes Then Err.Raise vbObjectError + 1088, "Package", "This Setup contains no files."
         own.Position = start
         own.ReadExactly VarPtr(signature(0)), SignatureBytes
-        If StrConv(signature, vbUnicode) <> PayloadSignature Then Err.Raise vbObjectError + 1088, "Package", "This Setup contains no files."
+        Dim found As String = StrConv(signature, vbUnicode)
+        If found <> PayloadSignature And found <> ZipSignature Then Err.Raise vbObjectError + 1088, "Package", "This Setup contains no files."
+        mZipped = (found = ZipSignature)
         own.ReadExactly VarPtr(fileCount), CountBytes
         If fileCount < 0 Or start + SignatureBytes + CountBytes + fileCount * EntryBytes > own.Length Then Err.Raise vbObjectError + 1086, "Package", "The list of packed files is damaged."
 

@@ -2,6 +2,10 @@
 
 What changed in each version of Ube InstallMaster, newest first. The text of a version here is the text of its release on GitHub.
 
+### 1.3.0 (16 December 2026)
+
+- Added **Zip compatible** to Settings (Installer tab). Ticked, the installer keeps its files as a zip archive, so zip programs, Windows' own zip folders and `tar` among them, can open it and unpack its files without running it. Each file is in a folder named after where the script installs it. The installer works as before and checks each file as it unpacks it. Off by default: compiling takes about twice as long, and installing a little longer.
+
 ### 1.2.0 (10 December 2026)
 
 - Added Import to Studio's toolbar: pick a twinBASIC project, and Studio writes a script with the files its program needs, in a template or on its own. It reads the project's references, every `Declare ... Lib` and `CreateObject` in its sources (with `#If` taken into account), and the libraries the built program loads. Windows' own files are left out, and what it cannot settle is marked with a `Check:` remark.

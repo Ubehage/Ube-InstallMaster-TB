@@ -1,0 +1,107 @@
+Module DeflateTables
+    ' The fixed numbers of Deflate (RFC 1951), the compression of zip
+    ' archives, shared by DeflateEncoder and InflateDecoder.
+    '
+    ' A match is written as a length code (257 to 285) and a distance code
+    ' (0 to 29); each stands for a base value, and extra bits after it say
+    ' how far above the base the value is.
+
+    Public Const DeflateWindowBytes As Long = 32768     ' how far back a match may reach
+    Public Const ShortestDeflateMatch As Long = 3
+    Public Const LongestDeflateMatch As Long = 258
+    Public Const LengthCodeCount As Long = 29
+    Public Const DistanceCodeCount As Long = 30
+    Public Const LiteralCodeCount As Long = 286         ' 256 bytes, the end of a block, the length codes
+    Public Const EndOfBlock As Long = 256
+    Public Const LongestCode As Long = 15
+    Public Const CodeLengthCodeCount As Long = 19
+
+    ' Raised by InflateDecoder for data that is damaged.
+    Public Const DamagedDataError As Long = vbObjectError + 1086
+
+    Public LengthBase() As Long
+    Public LengthExtraBits() As Long
+    Public DistanceBase() As Long
+    Public DistanceExtraBits() As Long
+    ' The order in which a block's header lists the lengths of the 19 codes
+    ' that write the other code lengths.
+    Public CodeLengthOrder() As Long
+    ' 2 to the power of 0 to 30, for shifting bits.
+    Public PowerOfTwo() As Long
+
+    Private mReady As Boolean
+
+    Public Sub PrepareDeflateTables()
+        If mReady Then Exit Sub
+        ReDim PowerOfTwo(0 To 30)
+        Dim index As Long
+        PowerOfTwo(0) = 1
+        For index = 1 To 30
+            PowerOfTwo(index) = PowerOfTwo(index - 1) * 2
+        Next
+
+        ReDim LengthBase(0 To LengthCodeCount - 1)
+        ReDim LengthExtraBits(0 To LengthCodeCount - 1)
+        Dim base As Long = 3
+        For index = 0 To LengthCodeCount - 2
+            ' Eight codes without extra bits, then four for each number of them.
+            LengthExtraBits(index) = IIf(index < 8, 0, (index - 4) \ 4)
+            LengthBase(index) = base
+            base = base + PowerOfTwo(LengthExtraBits(index))
+        Next
+        ' The longest match has a code of its own.
+        LengthBase(LengthCodeCount - 1) = LongestDeflateMatch
+        LengthExtraBits(LengthCodeCount - 1) = 0
+
+        ReDim DistanceBase(0 To DistanceCodeCount - 1)
+        ReDim DistanceExtraBits(0 To DistanceCodeCount - 1)
+        base = 1
+        For index = 0 To DistanceCodeCount - 1
+            ' Four codes without extra bits, then two for each number of them.
+            DistanceExtraBits(index) = IIf(index < 4, 0, (index - 2) \ 2)
+            DistanceBase(index) = base
+            base = base + PowerOfTwo(DistanceExtraBits(index))
+        Next
+
+        ReDim CodeLengthOrder(0 To CodeLengthCodeCount - 1)
+        Dim order As Variant = Array(16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)
+        For index = 0 To CodeLengthCodeCount - 1
+            CodeLengthOrder(index) = order(index)
+        Next
+        mReady = True
+    End Sub
+
+    ' The code lengths of the fixed codes of a block that brings none of its own.
+    Public Sub FixedLiteralLengths(ByRef lengths() As Long)
+        ReDim lengths(0 To 287)
+        Dim index As Long
+        For index = 0 To 287
+            Select Case index
+                Case Is < 144: lengths(index) = 8
+                Case Is < 256: lengths(index) = 9
+                Case Is < 280: lengths(index) = 7
+                Case Else: lengths(index) = 8
+            End Select
+        Next
+    End Sub
+
+    Public Sub FixedDistanceLengths(ByRef lengths() As Long)
+        ReDim lengths(0 To DistanceCodeCount - 1)
+        Dim index As Long
+        For index = 0 To DistanceCodeCount - 1
+            lengths(index) = 5
+        Next
+    End Sub
+
+    ' A code's bits in the opposite order. Deflate writes the bits of a
+    ' byte from the lowest, but a code from its highest.
+    Public Function ReversedBits(ByVal code As Long, ByVal bitCount As Long) As Long
+        Dim result As Long
+        Dim index As Long
+        For index = 1 To bitCount
+            result = result * 2 + (code And 1)
+            code = code \ 2
+        Next
+        Return result
+    End Function
+End Module

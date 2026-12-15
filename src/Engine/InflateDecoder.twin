@@ -1,0 +1,440 @@
+[ArrayBoundsChecks(False)]
+[IntegerOverflowChecks(False)]
+Class InflateDecoder
+    ' Unpacks a Deflate stream (RFC 1951) from a file into another file:
+    ' the files of a zip-compatible installer (ZipPayload). Any Deflate
+    ' stream can be read, not only those DeflateEncoder writes.
+    '
+    ' Damaged data raises DamagedDataError (DeflateTables). Memory stays at
+    ' about 1 MB whatever the size of the file.
+    '
+    ' Speed matters here, because the person installing waits for it. The
+    ' run-time checks of array bounds and arithmetic are off, and every
+    ' index is kept in range by the code itself, also when the data is
+    ' damaged: keep it so when changing this class. UnpackBlock, where the
+    ' time goes, works with its own copies of the bits and the output
+    ' position and calls nothing for the common case.
+
+    Private Const InputBytes As Long = 65536
+    Private Const OutputChunk As Long = 1048576
+    Private Const OutputLimit As Long = DeflateWindowBytes + OutputChunk
+    Private Const FastBits As Long = 9                  ' codes this short are looked up at once
+    Private Const FastSize As Long = 512
+    Private Const FastMask As LongLong = 511
+    Private Const MatchBits As Long = 48                ' enough for the codes and extra bits of a whole match
+
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    ' What is read ahead: bytes of the file, and up to 55 bits of them,
+    ' lowest first, in mBits.
+    Private mSource As BinaryFile
+    Private mInput() As Byte
+    Private mInputPosition As Long
+    Private mInputEnd As Long
+    Private mInputLeft As LongLong
+    Private mBits As LongLong
+    Private mBitCount As Long
+
+    ' What is unpacked. The first window's worth is what came before, for
+    ' matches to copy from; the rest is still to be written to the target.
+    Private mTarget As BinaryFile
+    Private mOutput() As Byte
+    Private mOutputPosition As Long
+    Private mFlushed As LongLong
+    Private mExpected As LongLong
+    Private mCrc As Long
+    Private mProgress As FileProgress
+
+    ' A code: how many codes there are of each length, the symbols in code
+    ' order, and for codes of up to FastBits bits a table that gives the
+    ' symbol (times 16) and the length straight from the next bits.
+    Private mLiteralCounts() As Long
+    Private mLiteralSymbols() As Long
+    Private mLiteralFast() As Long
+    Private mDistanceCounts() As Long
+    Private mDistanceSymbols() As Long
+    Private mDistanceFast() As Long
+    Private mFixedLiteralCounts() As Long
+    Private mFixedLiteralSymbols() As Long
+    Private mFixedLiteralFast() As Long
+    Private mFixedDistanceCounts() As Long
+    Private mFixedDistanceSymbols() As Long
+    Private mFixedDistanceFast() As Long
+
+    Private Sub Class_Initialize()
+        PrepareDeflateTables
+        ReDim mInput(0 To InputBytes - 1)
+        ReDim mOutput(0 To OutputLimit + LongestDeflateMatch)
+        Dim lengths() As Long
+        FixedLiteralLengths lengths
+        BuildCode lengths, 0, 288, mFixedLiteralCounts, mFixedLiteralSymbols, mFixedLiteralFast
+        FixedDistanceLengths lengths
+        BuildCode lengths, 0, DistanceCodeCount, mFixedDistanceCounts, mFixedDistanceSymbols, mFixedDistanceFast
+    End Sub
+
+    ' Unpacks packedBytes bytes from the source's present position to the
+    ' target, which must come to originalBytes. Returns the CRC-32 of what
+    ' was written. 'progress' is told how far the writing has come; it may
+    ' be Nothing.
+    Public Function Inflate(ByVal source As BinaryFile, ByVal packedBytes As LongLong, ByVal target As BinaryFile, ByVal originalBytes As LongLong, ByVal progress As FileProgress) As Long
+        Set mSource = source
+        Set mTarget = target
+        Set mProgress = progress
+        mInputLeft = packedBytes
+        mInputPosition = 0
+        mInputEnd = 0
+        mBits = 0
+        mBitCount = 0
+        mOutputPosition = DeflateWindowBytes
+        mFlushed = 0
+        mExpected = originalBytes
+        mCrc = 0
+
+        Dim lastBlock As Long
+        Do
+            lastBlock = GetBits(1)
+            Select Case GetBits(2)
+                Case 0: CopyStored
+                Case 1: UnpackBlock mFixedLiteralCounts, mFixedLiteralSymbols, mFixedLiteralFast, mFixedDistanceCounts, mFixedDistanceSymbols, mFixedDistanceFast
+                Case 2
+                    ReadCodes
+                    UnpackBlock mLiteralCounts, mLiteralSymbols, mLiteralFast, mDistanceCounts, mDistanceSymbols, mDistanceFast
+                Case Else: Damaged
+            End Select
+        Loop Until lastBlock = 1
+        FlushOutput
+        If mFlushed <> mExpected Then Damaged
+        Set mSource = Nothing
+        Set mTarget = Nothing
+        Set mProgress = Nothing
+        Return mCrc
+    End Function
+
+    ' ------------------------------------------------------------ blocks
+
+    Private Sub UnpackBlock(ByRef literalCounts() As Long, ByRef literalSymbols() As Long, ByRef literalFast() As Long, ByRef distanceCounts() As Long, ByRef distanceSymbols() As Long, ByRef distanceFast() As Long)
+        Dim bits As LongLong = mBits
+        Dim bitCount As Long = mBitCount
+        Dim position As Long = mOutputPosition
+        Dim entry As Long
+        Dim symbol As Long
+        Dim extra As Long
+        Dim length As Long
+        Dim distance As Long
+        Dim from As Long
+        Dim index As Long
+        Dim piece As Long
+        Do
+            ' Bits for a whole match, as far as the stream has them.
+            Do While bitCount < MatchBits
+                If mInputPosition >= mInputEnd Then
+                    If Not FillInput() Then Exit Do
+                End If
+                bits = bits Or (CLngLng(mInput(mInputPosition)) << bitCount)
+                mInputPosition = mInputPosition + 1
+                bitCount = bitCount + 8
+            Loop
+
+            entry = literalFast(CLng(bits And FastMask))
+            If entry > 0 And (entry And 15) <= bitCount Then
+                bits = bits >> (entry And 15)
+                bitCount = bitCount - (entry And 15)
+                symbol = entry >> 4
+            Else
+                mBits = bits
+                mBitCount = bitCount
+                symbol = SlowSymbol(literalCounts, literalSymbols)
+                bits = mBits
+                bitCount = mBitCount
+            End If
+
+            If symbol < EndOfBlock Then
+                mOutput(position) = symbol
+                position = position + 1
+            ElseIf symbol = EndOfBlock Then
+                Exit Do
+            Else
+                symbol = symbol - EndOfBlock - 1
+                If symbol >= LengthCodeCount Then Damaged
+                extra = LengthExtraBits(symbol)
+                If extra > bitCount Then Damaged
+                length = LengthBase(symbol) + CLng(bits And ((CLngLng(1) << extra) - 1))
+                bits = bits >> extra
+                bitCount = bitCount - extra
+
+                entry = distanceFast(CLng(bits And FastMask))
+                If entry > 0 And (entry And 15) <= bitCount Then
+                    bits = bits >> (entry And 15)
+                    bitCount = bitCount - (entry And 15)
+                    symbol = entry >> 4
+                Else
+                    mBits = bits
+                    mBitCount = bitCount
+                    symbol = SlowSymbol(distanceCounts, distanceSymbols)
+                    bits = mBits
+                    bitCount = mBitCount
+                End If
+                If symbol >= DistanceCodeCount Then Damaged
+                extra = DistanceExtraBits(symbol)
+                If extra > bitCount Then Damaged
+                distance = DistanceBase(symbol) + CLng(bits And ((CLngLng(1) << extra) - 1))
+                bits = bits >> extra
+                bitCount = bitCount - extra
+
+                ' A match cannot reach back before the start of the file.
+                If CLngLng(distance) > mFlushed + (position - DeflateWindowBytes) Then Damaged
+                from = position - distance
+                If distance >= length Then
+                    CopyMemory VarPtr(mOutput(position)), VarPtr(mOutput(from)), length
+                Else
+                    ' The match copies what it is writing: a pattern of
+                    ' 'distance' bytes, repeated. Each copy takes all of
+                    ' the pattern written so far, so there are few of them.
+                    index = 0
+                    Do While index < length
+                        piece = position + index - from
+                        If piece > length - index Then piece = length - index
+                        CopyMemory VarPtr(mOutput(position + index)), VarPtr(mOutput(from)), piece
+                        index = index + piece
+                    Loop
+                End If
+                position = position + length
+            End If
+
+            If position >= OutputLimit Then
+                mOutputPosition = position
+                FlushOutput
+                position = mOutputPosition
+            End If
+        Loop
+        mBits = bits
+        mBitCount = bitCount
+        mOutputPosition = position
+    End Sub
+
+    ' A block stored as it is: its length, the same with every bit turned
+    ' over, and the bytes, from the next whole byte on.
+    Private Sub CopyStored()
+        DropBits mBitCount Mod 8
+        Dim length As Long = GetBits(16)
+        If length <> (GetBits(16) Xor &HFFFF&) Then Damaged
+        Dim taken As Long
+        Do While length > 0
+            If mBitCount >= 8 Then
+                ' A byte already read into the bits.
+                mOutput(mOutputPosition) = GetBits(8)
+                mOutputPosition = mOutputPosition + 1
+                length = length - 1
+            Else
+                If mInputPosition >= mInputEnd Then
+                    If Not FillInput() Then Damaged
+                End If
+                taken = length
+                If taken > mInputEnd - mInputPosition Then taken = mInputEnd - mInputPosition
+                If taken > OutputLimit - mOutputPosition Then taken = OutputLimit - mOutputPosition
+                CopyMemory VarPtr(mOutput(mOutputPosition)), VarPtr(mInput(mInputPosition)), taken
+                mOutputPosition = mOutputPosition + taken
+                mInputPosition = mInputPosition + taken
+                length = length - taken
+            End If
+            If mOutputPosition >= OutputLimit Then FlushOutput
+        Loop
+    End Sub
+
+    ' The codes of a block that brings its own: first the code that the
+    ' code lengths are written in, then the lengths, with runs written short.
+    Private Sub ReadCodes()
+        Dim literalCount As Long = GetBits(5) + 257
+        Dim distanceCount As Long = GetBits(5) + 1
+        Dim lengthCount As Long = GetBits(4) + 4
+        If literalCount > LiteralCodeCount Or distanceCount > DistanceCodeCount Then Damaged
+
+        Dim lengthLengths() As Long
+        ReDim lengthLengths(0 To CodeLengthCodeCount - 1)
+        Dim index As Long
+        For index = 0 To lengthCount - 1
+            lengthLengths(CodeLengthOrder(index)) = GetBits(3)
+        Next
+        Dim lengthCounts() As Long
+        Dim lengthSymbols() As Long
+        Dim lengthFast() As Long
+        BuildCode lengthLengths, 0, CodeLengthCodeCount, lengthCounts, lengthSymbols, lengthFast
+
+        Dim total As Long = literalCount + distanceCount
+        Dim lengths() As Long
+        ReDim lengths(0 To total - 1)
+        Dim symbol As Long
+        Dim repeated As Long
+        Dim repeat As Long
+        index = 0
+        Do While index < total
+            symbol = DecodeSymbol(lengthCounts, lengthSymbols, lengthFast)
+            If symbol < 16 Then
+                lengths(index) = symbol
+                index = index + 1
+            Else
+                Select Case symbol
+                    Case 16
+                        If index = 0 Then Damaged
+                        repeated = lengths(index - 1)
+                        repeat = 3 + GetBits(2)
+                    Case 17
+                        repeated = 0
+                        repeat = 3 + GetBits(3)
+                    Case Else
+                        repeated = 0
+                        repeat = 11 + GetBits(7)
+                End Select
+                If index + repeat > total Then Damaged
+                Do While repeat > 0
+                    lengths(index) = repeated
+                    index = index + 1
+                    repeat = repeat - 1
+                Loop
+            End If
+        Loop
+        If lengths(EndOfBlock) = 0 Then Damaged
+        BuildCode lengths, 0, literalCount, mLiteralCounts, mLiteralSymbols, mLiteralFast
+        BuildCode lengths, literalCount, distanceCount, mDistanceCounts, mDistanceSymbols, mDistanceFast
+    End Sub
+
+    ' ------------------------------------------------------------ codes
+
+    ' Builds a code from the lengths of 'count' symbols, starting at 'first'
+    ' in lengths(). A set of lengths that gives more codes than there is
+    ' room for is damaged; one that leaves room is allowed, as zlib allows.
+    Private Sub BuildCode(ByRef lengths() As Long, ByVal first As Long, ByVal count As Long, ByRef counts() As Long, ByRef symbols() As Long, ByRef fast() As Long)
+        ReDim counts(0 To LongestCode)
+        ReDim symbols(0 To count - 1)
+        ReDim fast(0 To FastSize - 1)
+        Dim symbol As Long
+        Dim bits As Long
+        For symbol = 0 To count - 1
+            counts(lengths(first + symbol)) = counts(lengths(first + symbol)) + 1
+        Next
+        counts(0) = 0
+        Dim room As Long = 1
+        For bits = 1 To LongestCode
+            room = room * 2 - counts(bits)
+            If room < 0 Then Damaged
+        Next
+
+        Dim offsets(0 To LongestCode + 1) As Long
+        Dim nextCode(0 To LongestCode + 1) As Long
+        Dim code As Long
+        For bits = 1 To LongestCode
+            offsets(bits + 1) = offsets(bits) + counts(bits)
+            code = (code + counts(bits - 1)) * 2
+            nextCode(bits) = code
+        Next
+        Dim reversed As Long
+        For symbol = 0 To count - 1
+            bits = lengths(first + symbol)
+            If bits > 0 Then
+                symbols(offsets(bits)) = symbol
+                offsets(bits) = offsets(bits) + 1
+                If bits <= FastBits Then
+                    reversed = ReversedBits(nextCode(bits), bits)
+                    Do While reversed < FastSize
+                        fast(reversed) = symbol * 16 + bits
+                        reversed = reversed + PowerOfTwo(bits)
+                    Loop
+                End If
+                nextCode(bits) = nextCode(bits) + 1
+            End If
+        Next
+    End Sub
+
+    Private Function DecodeSymbol(ByRef counts() As Long, ByRef symbols() As Long, ByRef fast() As Long) As Long
+        TryFillBits FastBits
+        Dim entry As Long = fast(CLng(mBits And FastMask))
+        If entry > 0 And (entry And 15) <= mBitCount Then
+            DropBits entry And 15
+            Return entry >> 4
+        End If
+        Return SlowSymbol(counts, symbols)
+    End Function
+
+    ' A code longer than FastBits, or one near the end of the stream: a bit
+    ' at a time, as the code's lengths and symbols give it.
+    Private Function SlowSymbol(ByRef counts() As Long, ByRef symbols() As Long) As Long
+        Dim code As Long
+        Dim firstCode As Long
+        Dim index As Long
+        Dim length As Long
+        Dim count As Long
+        For length = 1 To LongestCode
+            code = code Or GetBits(1)
+            count = counts(length)
+            If code - count < firstCode Then Return symbols(index + (code - firstCode))
+            index = index + count
+            firstCode = (firstCode + count) * 2
+            code = code * 2
+        Next
+        Damaged
+    End Function
+
+    ' ------------------------------------------------------------ bits
+
+    ' The next 'count' bits, lowest first. count is at most 16.
+    Private Function GetBits(ByVal count As Long) As Long
+        If count = 0 Then Return 0
+        Do While mBitCount < count
+            If mInputPosition >= mInputEnd Then
+                If Not FillInput() Then Damaged
+            End If
+            mBits = mBits Or (CLngLng(mInput(mInputPosition)) << mBitCount)
+            mInputPosition = mInputPosition + 1
+            mBitCount = mBitCount + 8
+        Loop
+        GetBits = CLng(mBits And ((CLngLng(1) << count) - 1))
+        DropBits count
+    End Function
+
+    ' Reads bits ahead as far as the stream goes, without failing at its end.
+    Private Sub TryFillBits(ByVal count As Long)
+        Do While mBitCount < count
+            If mInputPosition >= mInputEnd Then
+                If Not FillInput() Then Exit Sub
+            End If
+            mBits = mBits Or (CLngLng(mInput(mInputPosition)) << mBitCount)
+            mInputPosition = mInputPosition + 1
+            mBitCount = mBitCount + 8
+        Loop
+    End Sub
+
+    Private Sub DropBits(ByVal count As Long)
+        mBits = mBits >> count
+        mBitCount = mBitCount - count
+    End Sub
+
+    Private Function FillInput() As Boolean
+        If mInputLeft <= 0 Then Return False
+        Dim count As Long = InputBytes
+        If CLngLng(count) > mInputLeft Then count = CLng(mInputLeft)
+        mSource.ReadExactly VarPtr(mInput(0)), count
+        mInputLeft = mInputLeft - count
+        mInputPosition = 0
+        mInputEnd = count
+        Return True
+    End Function
+
+    ' ------------------------------------------------------------ output
+
+    ' Writes what is unpacked and keeps the last window of it for matches.
+    Private Sub FlushOutput()
+        Dim count As Long = mOutputPosition - DeflateWindowBytes
+        If count <= 0 Then Exit Sub
+        If mFlushed + count > mExpected Then Damaged
+        mTarget.WriteFrom VarPtr(mOutput(DeflateWindowBytes)), count
+        mCrc = UpdateCrc(mCrc, mOutput, DeflateWindowBytes, count)
+        mFlushed = mFlushed + count
+        If Not mProgress Is Nothing Then mProgress.SetFilePosition CDbl(mFlushed)
+        CopyMemory VarPtr(mOutput(0)), VarPtr(mOutput(mOutputPosition - DeflateWindowBytes)), DeflateWindowBytes
+        mOutputPosition = DeflateWindowBytes
+    End Sub
+
+    Private Sub Damaged()
+        Err.Raise DamagedDataError, "Package", "The packed data is damaged."
+    End Sub
+End Class

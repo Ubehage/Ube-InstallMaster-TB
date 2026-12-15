@@ -1,0 +1,16 @@
+Module Crc32
+    ' The CRC-32 check that a zip archive keeps for each file, so that a
+    ' zip program can tell a damaged file. Setup checks it too.
+    '
+    ' A check starts at 0 and is run over the bytes with UpdateCrc, in as
+    ' many pieces as wanted. Windows computes it (RtlComputeCrc32, the
+    ' same check as zlib's crc32), much faster than a loop here would.
+
+    Private Declare PtrSafe Function RtlComputeCrc32 Lib "ntdll" (ByVal crc As Long, ByVal data As LongPtr, ByVal byteCount As Long) As Long
+
+    ' The check so far, run on over byteCount bytes from position 'first' of bytes().
+    Public Function UpdateCrc(ByVal crc As Long, ByRef bytes() As Byte, ByVal first As Long, ByVal byteCount As Long) As Long
+        If byteCount <= 0 Then Return crc
+        Return RtlComputeCrc32(crc, VarPtr(bytes(first)), byteCount)
+    End Function
+End Module

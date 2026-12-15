@@ -44,6 +44,15 @@ Module ScriptSettings
         Return StrComp(Trim$(settings.GetField(AdministratorField)), "No", vbTextCompare) <> 0
     End Function
 
+    ' Whether the installer's files are kept as a zip archive, which a zip
+    ' program can open and unpack (see ZipPayload). Off unless this field
+    ' says Yes; it is stored only then.
+    Public Const ZipCompatibleField As String = "Zip Compatible"
+
+    Public Function IsZipCompatible(ByVal settings As ScriptItem) As Boolean
+        Return StrComp(Trim$(settings.GetField(ZipCompatibleField)), "Yes", vbTextCompare) = 0
+    End Function
+
     ' Whether the installer has uninstall support. It has unless this
     ' field says No; the field is stored only then, so every script that
     ' says nothing has it. With it, an installation that finishes gets an

@@ -180,7 +180,7 @@ Module RunnerMain
                     compiler.Overrides.SetValue Left$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") - 1), Mid$(CStr(arguments(extra)), InStr(CStr(arguments(extra)), "=") + 1)
                 Next
                 If Not compiler.Compile(script, ParentPath(scriptPath)) Then Return PrintErrors(compiler)
-                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts
+                WritePackage FullPath(CStr(arguments(3))), FullPath(CStr(arguments(4))), compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts, compiler.PayloadNames
                 PrintLine compiler.BuiltWord() & FullPath(CStr(arguments(4))) & " (" & CountOf(script.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ")"
                 PrintAdministratorNeed compiler
                 If compiler.Warnings.Count > 0 Then PrintLine compiler.WarningsSummary()

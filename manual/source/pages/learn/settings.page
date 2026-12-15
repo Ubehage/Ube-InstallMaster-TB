@@ -1,6 +1,6 @@
 title: Settings
 lede: Some things belong to the installer as a whole and not to any one line: its name, its icon, its version, whom it installs for, how it can be uninstalled. They are in Settings, behind the gear near the end of the toolbar.
-keywords: dark mode light mode look theme settings languages language default match windows product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade
+keywords: dark mode light mode look theme settings languages language default match windows product name company version copyright icon installer file output name details properties gear uninstall support folder publisher installed apps install for all users current user product id tabs save as remove earlier version upgrade zip compatible 7-zip unzip archive extract unpack
 see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler-variables, about/studio-and-setup, learn/script-file, learn/before-you-ship
 ---
 <p>The window has four tabs: <b>Installer</b>, <b>Uninstall</b>, <b>Compiler variables</b> and <b>Languages</b>. Click a tab, or press <kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd> to go from one to the next. Settings are saved in the script file, and changing them can be undone like any other edit.</p>
@@ -15,6 +15,7 @@ see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler
 <tr><td><b>Ask for administrator rights when the installer starts</b></td><td>On unless you turn it off. See <a href="@/learn/administrator-rights.html">Administrator rights</a> before you do.</td></tr>
 <tr><td><b>Install for</b></td><td><b>All users of the computer</b>, or <b>Only the user who installs it</b>. See below.</td></tr>
 <tr><td><b>Installer look</b></td><td><b>Follow Windows</b>, <b>Light</b> or <b>Dark</b>. See <a href="#look">Light or dark</a> below.</td></tr>
+<tr><td><b>Zip compatible</b></td><td>Off unless you tick it. Ticked, zip programs can open the installer and unpack its files. See <a href="#zip">Zip compatible</a> below.</td></tr>
 </tbody></table></div>
 
 <h2 id="install-for" data-nav="Install for">Install for: everyone, or one user</h2>
@@ -33,6 +34,17 @@ see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler
 <p>With <b>Follow Windows</b>, which every script starts with, the installer is light or dark as the person who runs it has set Windows. <b>Light</b> and <b>Dark</b> make it look the same on every computer. The choice covers the installer's dialogs, its progress window and its messages, and the uninstaller it leaves looks the same. The windows for choosing a folder or a file are Windows' own, and look as Windows draws them.</p>
 <p>A test run from Studio shows its windows in the script's look, so <kbd>F8</kbd> shows you what your users will see. The <a href="@/learn/designer.html">dialog designer</a> draws in Studio's own look.</p>
 <p>Dark needs Windows 10 version 1903 or later. On an earlier Windows, and for someone who uses high contrast, the installer keeps the colours Windows gives it.</p>
+
+<h2 id="zip" data-nav="Zip compatible">Zip compatible</h2>
+<p>Tick <b>Zip compatible: zip programs can open the installer</b>, and the installer keeps its files as a zip archive. Zip programs, such as the <code>tar</code> command of Windows, then open the installer as they open a self-extracting archive, and show its files and unpack them, without running anything. Windows' own zip folders open only files that end in <code>.zip</code>: rename a copy of the installer, and Explorer opens it too.</p>
+<p>That is useful for someone who wants a single file out of your installer, or wants to see what is in it before running it. The installer itself works as it always does: it installs from the archive, and checks each file as it unpacks it.</p>
+<ul>
+<li>In the archive, each file is in a folder named after the place your script installs it. A file that <code>Install File(s)</code> puts in <code>%MAINDIR%\bin</code> is <code>MAINDIR\bin\</code> in the zip program. The pictures of your dialogs are in <code>Dialog pictures</code>. A file that several lines install is there once, under the first.</li>
+<li>Compiling takes about twice as long, and installing takes a little longer: some 2 seconds more for each 40 MB of files. The installer may be a few percent larger.</li>
+<li>A file of 4 GB or more cannot be in a zip-compatible installer, and neither can more than 65,535 files. Compile tells you if your script has either.</li>
+<li>The setting does not hide anything when it is off. Without it, the files are packed in Setup's own way, which zip programs do not read.</li>
+</ul>
+<div class="callout"><strong>Signed installers.</strong><p>A signature you add after compiling goes at the end of the installer, after the archive. Windows' zip folders and <code>tar</code> look past it. A zip program that expects the archive to end the file may not open a signed installer.</p></div>
 
 <h2 id="uninstall" data-nav="Uninstall">The Uninstall tab</h2>
 <p>This tab says what happens when an installation finishes.</p>

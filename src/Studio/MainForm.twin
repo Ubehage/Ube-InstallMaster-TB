@@ -811,7 +811,7 @@ Class MainForm
         Dim outputPath As String = InstallerPath(mScript, mPath)
         On Error GoTo Failed
         Me.MousePointer = vbHourglass
-        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts
+        WritePackage stubPath, outputPath, compiler.CompiledScript, compiler.PayloadFiles, compiler.NeedsAdministrator, compiler.IconPath, compiler.PackedLanguageTexts, compiler.PayloadNames
         Me.MousePointer = vbDefault
         AddMessage compiler.BuiltWord() & outputPath & " (" & CountOf(mScript.Count, "line") & ", " & CountOf(compiler.PayloadFiles.Count, "file") & ").", 0
         If compiler.NeedsAdministrator Then AddMessage "The installer will ask for administrator rights: " & compiler.AdministratorReason & ".", 0

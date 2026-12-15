@@ -3,7 +3,8 @@
 Class SettingsForm
     ' What a script holds besides its lines (see ScriptSettings), on four
     ' tabs: the installer (the details Windows shows for its file, the
-    ' administrator rights, whom it installs for), uninstall (the support
+    ' administrator rights, whom it installs for, its look, whether zip
+    ' programs can open it), uninstall (the support
     ' switch, how the program is listed, the Product ID, whether the
     ' earlier version is removed), the compiler variables, and the
     ' languages the installer carries. An author who needs none of them
@@ -55,6 +56,8 @@ Class SettingsForm
         LookChoice.AddItem LookDark
         LookChoice.Text = LookOf(settings)
         LookChoice.ToolTipText = "How the installer's windows look. Follow Windows makes them light or dark as Windows is set on the computer they run on."
+        ZipCheck.Value = IIf(IsZipCompatible(settings), vbChecked, vbUnchecked)
+        ZipCheck.ToolTipText = "Keeps the installer's files as a zip archive, so that zip programs can show and unpack them without running the installer. Compiling takes longer, and the installer may be a little larger."
 
         mSupportedBefore = HasUninstallSupport(settings)
         UninstallCheck.Value = IIf(mSupportedBefore, vbChecked, vbUnchecked)
@@ -161,6 +164,7 @@ Class SettingsForm
         InstallForNote.Visible = shown
         LookLabel.Visible = shown
         LookChoice.Visible = shown
+        ZipCheck.Visible = shown
 
         shown = (which = stUninstall)
         UninstallCheck.Visible = shown
@@ -519,6 +523,7 @@ Class SettingsForm
         StoreDetail settings, AdministratorField, IIf(AdministratorCheck.Value = vbChecked, "", "No")
         StoreDetail settings, InstallForField, InstallForText(Not CurrentUserOption.Value, AdministratorCheck.Value = vbChecked)
         StoreDetail settings, LookField, IIf(LookChoice.Text = LookFollowWindows, "", LookChoice.Text)
+        StoreDetail settings, ZipCompatibleField, IIf(ZipCheck.Value = vbChecked, "Yes", "")
         StoreDetail settings, UninstallSupportField, IIf(UninstallCheck.Value = vbChecked, "", "No")
         StoreDetail settings, UninstallNameField, UninstallNameText.Text
         StoreDetail settings, UninstallPublisherField, UninstallPublisherText.Text

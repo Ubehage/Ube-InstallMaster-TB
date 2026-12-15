@@ -10,6 +10,7 @@ Class ScriptCompiler
     Private mErrorLines As Collection
     Private mPayloadFiles As Collection
     Private mPayloadPositions As Collection     ' the place of each file in mPayloadFiles, by its path in capitals
+    Private mPayloadNames As Collection         ' the name of each file in a zip-compatible installer
     Private mCompiled As InstallScript
     Private mExpanded As InstallScript
     Private mIconPath As String
@@ -85,6 +86,14 @@ Class ScriptCompiler
     ' Full paths of the files to pack, in resource order.
     Public Property Get PayloadFiles() As Collection
         Return mPayloadFiles
+    End Property
+
+    ' The name of each of them in a zip-compatible installer, in the same
+    ' order: where the first line that installs it puts it, such as
+    ' %MAINDIR%\App.exe, and for a dialog's picture, its own name in a
+    ' folder of pictures. SetupPackage makes it a zip name.
+    Public Property Get PayloadNames() As Collection
+        Return mPayloadNames
     End Property
 
     ' Why the installer needs administrator rights, naming the first script
@@ -168,6 +177,7 @@ Class ScriptCompiler
         Set mErrorLines = New Collection
         Set mPayloadFiles = New Collection
         Set mPayloadPositions = New Collection
+        Set mPayloadNames = New Collection
         Set mCompiled = New InstallScript
         mAdministratorReason = ""
         Set mRightsLines = New Collection
@@ -778,7 +788,7 @@ Class ScriptCompiler
             AddError line, "Custom Dialog: the picture '" & ItemValue(item, "Picture") & "' does not exist."
             Exit Sub
         End If
-        item.AddField PackedPictureField, "#" & (FirstPayloadId + PayloadPosition(fullPath) - 1)
+        item.AddField PackedPictureField, "#" & (FirstPayloadId + PayloadPosition(fullPath, "Dialog pictures\" & FileNamePart(fullPath)) - 1)
     End Sub
 
     ' Lists the files of one Install File(s) line in its Packed fields and
@@ -801,13 +811,13 @@ Class ScriptCompiler
                 AddError line, "Install File(s): the source file '" & source & "' does not exist."
                 Exit Sub
             End If
-            item.AddField PackedField, "#" & (FirstPayloadId + PayloadPosition(fullPath) - 1) & EntrySeparator & EntryRelativePath(CStr(entry))
+            item.AddField PackedField, "#" & (FirstPayloadId + PayloadPosition(fullPath, EntryDestination(item.GetField("Destination"), CStr(entry))) - 1) & EntrySeparator & EntryRelativePath(CStr(entry))
         Next
     End Sub
 
     ' The place of a file in the payload, adding it when it is new. A file
-    ' installed by several lines is packed once.
-    Private Function PayloadPosition(ByVal fullPath As String) As Long
+    ' installed by several lines is packed once, and named after the first.
+    Private Function PayloadPosition(ByVal fullPath As String, ByVal zipName As String) As Long
         ' Looked up by name: with thousands of files, going through the
         ' list for each of them would take longer than packing them.
         Dim position As Long
@@ -816,6 +826,7 @@ Class ScriptCompiler
         On Error GoTo 0
         If position > 0 Then Return position
         mPayloadFiles.Add fullPath
+        mPayloadNames.Add zipName
         mPayloadPositions.Add mPayloadFiles.Count, UCase$(fullPath)
         Return mPayloadFiles.Count
     End Function

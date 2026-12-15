@@ -1,0 +1,316 @@
+Module ZipPayload
+    ' The files of a zip-compatible installer, written as a zip archive
+    ' (PKWARE's APPNOTE, version 2.0) after Setup's list of its files.
+    ' A zip program reads the program and the list in front of it as the
+    ' program of a self-extracting archive, and finds the files through
+    ' the archive's directory at the end. Setup finds them through its
+    ' own list, which points at each file's header in the archive.
+    '
+    ' Each file is Deflate-compressed (DeflateEncoder), or stored as it is
+    ' when that gains nothing. Names are UTF-8, and the exact time a file
+    ' was last changed is kept beside the zip's own two-second one. An
+    ' archive of this kind holds at most 65535 files of less than 4 GB
+    ' each, which the 4 GB limit of a program file keeps to anyway but
+    ' for the most compressible files.
+
+    Private Const LocalHeaderSignature As Long = &H4034B50
+    Private Const DirectoryHeaderSignature As Long = &H2014B50
+    Private Const DirectoryEndSignature As Long = &H6054B50
+    Private Const LocalHeaderBytes As Long = 30
+    Private Const DirectoryHeaderBytes As Long = 46
+    Private Const DirectoryEndBytes As Long = 22
+    Private Const TimesFieldBytes As Long = 36          ' the NTFS extra field: the exact times
+    Private Const ZipVersion As Long = 20               ' 2.0, which has Deflate
+    Private Const Utf8Names As Long = &H800
+    Private Const MethodStored As Long = 0
+    Private Const MethodDeflated As Long = 8
+    Private Const ArchiveAttribute As Long = &H20
+    Private Const LargestEntryBytes As Double = 4294967295#
+    Private Const MostEntries As Long = 65535
+    Private Const ChunkBytes As Long = 1048576
+
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+    Private Declare PtrSafe Function FileTimeToLocalFileTime Lib "kernel32" (ByRef fileTime As LongLong, ByRef localTime As LongLong) As Long
+    Private Declare PtrSafe Function FileTimeToDosDateTime Lib "kernel32" (ByRef fileTime As LongLong, ByRef dosDate As Integer, ByRef dosTime As Integer) As Long
+
+    Private mChunk() As Byte
+    Private mChunkReady As Boolean
+    Private mEncoder As DeflateEncoder
+    Private mDecoder As InflateDecoder
+
+    ' The archive's directory, gathered while the files are written.
+    Private mDirectory As Collection        ' one header for each file, as bytes
+    Private mUsedNames As Collection        ' the names given so far, by their capitals
+
+    ' ------------------------------------------------------------ names
+
+    ' A path as a name inside the archive: "%MAINDIR%\bin\App.exe" becomes
+    ' "MAINDIR/bin/App.exe". Parts that would lead out of the folder a zip
+    ' program unpacks to, and characters Windows does not allow in names,
+    ' are left out.
+    Public Function ZipEntryName(ByVal path As String) As String
+        Dim text As String = Replace(Replace(Replace(path, "/", "\"), "%", ""), ":", "")
+        Dim index As Long
+        Dim character As String
+        For index = 1 To Len(text)
+            character = Mid$(text, index, 1)
+            If AscW(character) < 32 Or InStr("*?""<>|", character) > 0 Then Mid$(text, index, 1) = "_"
+        Next
+        Dim parts() As String = Split(text, "\")
+        Dim name As String
+        Dim part As Variant
+        Dim kept As String
+        For Each part In parts
+            kept = Trim$(CStr(part))
+            Do While Right$(kept, 1) = "."
+                kept = Trim$(Left$(kept, Len(kept) - 1))
+            Loop
+            If Len(kept) > 0 Then name = name & IIf(Len(name) > 0, "/", "") & kept
+        Next
+        If Len(name) = 0 Then name = "file"
+        Return name
+    End Function
+
+    ' The name, or when it is taken, the name with " (2)", " (3)" and so on
+    ' before its extension.
+    Private Function UniqueName(ByVal name As String) As String
+        Dim candidate As String = name
+        Dim number As Long = 1
+        Dim dot As Long = InStrRev(name, ".")
+        If dot <= InStrRev(name, "/") + 1 Then dot = Len(name) + 1
+        Do While IsUsedName(candidate)
+            number = number + 1
+            candidate = Left$(name, dot - 1) & " (" & number & ")" & Mid$(name, dot)
+        Loop
+        mUsedNames.Add True, UCase$(candidate)
+        Return candidate
+    End Function
+
+    Private Function IsUsedName(ByVal name As String) As Boolean
+        On Error Resume Next
+        Dim used As Boolean = mUsedNames(UCase$(name))
+        IsUsedName = (Err.Number = 0)
+        On Error GoTo 0
+    End Function
+
+    ' ------------------------------------------------------------ writing
+
+    Public Sub BeginZipArchive()
+        Set mDirectory = New Collection
+        Set mUsedNames = New Collection
+        If mEncoder Is Nothing Then Set mEncoder = New DeflateEncoder
+        PrepareChunk
+    End Sub
+
+    ' Writes one file at the package's present position: its header, then
+    ' its data. Returns its length, and in lastChanged the time it was
+    ' last changed.
+    Public Function PackZipEntry(ByVal path As String, ByVal name As String, ByVal package As BinaryFile, ByRef lastChanged As LongLong) As LongLong
+        If mDirectory.Count >= MostEntries Then Err.Raise vbObjectError + 1099, "Package", "A zip-compatible installer holds at most " & MostEntries & " files. Leave files out, or turn zip compatibility off in Settings."
+        Dim source As New BinaryFile
+        source.OpenForReading path
+        lastChanged = source.LastWriteTime
+        Dim length As LongLong = source.Length
+        If CDbl(length) > LargestEntryBytes Then Err.Raise vbObjectError + 1099, "Package", "A zip-compatible installer cannot hold a file of 4 GB or more: '" & path & "'. Turn zip compatibility off in Settings, or install the file from beside the installer with Copy Local File(s)."
+
+        Dim nameBytes() As Byte
+        Dim nameCount As Long
+        nameBytes = TextToUtf8(UniqueName(name), nameCount)
+        Dim headerPosition As LongLong = package.Position
+        Dim header() As Byte
+        ReDim header(0 To LocalHeaderBytes + nameCount + TimesFieldBytes - 1)
+        package.WriteFrom VarPtr(header(0)), LocalHeaderBytes + nameCount + TimesFieldBytes
+
+        Dim dataStart As LongLong = package.Position
+        Dim crc As Long
+        Dim method As Long = MethodStored
+        Dim packed As LongLong
+        Dim count As Long
+        If length > 0 Then
+            mEncoder.Begin package
+            Do
+                count = source.ReadTo(VarPtr(mChunk(0)), ChunkBytes)
+                If count = 0 Then Exit Do
+                crc = UpdateCrc(crc, mChunk, 0, count)
+                mEncoder.Add VarPtr(mChunk(0)), count
+            Loop
+            packed = mEncoder.Finish()
+            method = MethodDeflated
+            If packed >= length Then
+                ' Compressing gained nothing: the file is stored as it is.
+                package.Position = dataStart
+                source.Position = 0
+                Do
+                    count = source.ReadTo(VarPtr(mChunk(0)), ChunkBytes)
+                    If count = 0 Then Exit Do
+                    package.WriteFrom VarPtr(mChunk(0)), count
+                Loop
+                package.Truncate
+                packed = length
+                method = MethodStored
+            End If
+        End If
+        source.CloseFile
+
+        Dim dosDate As Long
+        Dim dosTime As Long
+        DosDateTime lastChanged, dosDate, dosTime
+        Dim times() As Byte = TimesField(lastChanged)
+
+        ' The header, now that what it says is known.
+        Dim finish As LongLong = package.Position
+        PutNumber header, 0, LocalHeaderSignature, 4
+        PutNumber header, 4, ZipVersion, 2
+        PutNumber header, 6, Utf8Names, 2
+        PutNumber header, 8, method, 2
+        PutNumber header, 10, dosTime, 2
+        PutNumber header, 12, dosDate, 2
+        PutNumber header, 14, crc, 4
+        PutNumber header, 18, packed, 4
+        PutNumber header, 22, length, 4
+        PutNumber header, 26, nameCount, 2
+        PutNumber header, 28, TimesFieldBytes, 2
+        CopyMemory VarPtr(header(LocalHeaderBytes)), VarPtr(nameBytes(0)), nameCount
+        CopyMemory VarPtr(header(LocalHeaderBytes + nameCount)), VarPtr(times(0)), TimesFieldBytes
+        package.Position = headerPosition
+        package.WriteFrom VarPtr(header(0)), LocalHeaderBytes + nameCount + TimesFieldBytes
+        package.Position = finish
+
+        ' The file's entry in the directory.
+        Dim entry() As Byte
+        ReDim entry(0 To DirectoryHeaderBytes + nameCount + TimesFieldBytes - 1)
+        PutNumber entry, 0, DirectoryHeaderSignature, 4
+        PutNumber entry, 4, ZipVersion, 2           ' made by: version 2.0, on MS-DOS terms
+        PutNumber entry, 6, ZipVersion, 2
+        PutNumber entry, 8, Utf8Names, 2
+        PutNumber entry, 10, method, 2
+        PutNumber entry, 12, dosTime, 2
+        PutNumber entry, 14, dosDate, 2
+        PutNumber entry, 16, crc, 4
+        PutNumber entry, 20, packed, 4
+        PutNumber entry, 24, length, 4
+        PutNumber entry, 28, nameCount, 2
+        PutNumber entry, 30, TimesFieldBytes, 2
+        PutNumber entry, 38, ArchiveAttribute, 4
+        PutNumber entry, 42, headerPosition, 4
+        CopyMemory VarPtr(entry(DirectoryHeaderBytes)), VarPtr(nameBytes(0)), nameCount
+        CopyMemory VarPtr(entry(DirectoryHeaderBytes + nameCount)), VarPtr(times(0)), TimesFieldBytes
+        mDirectory.Add entry
+        Return length
+    End Function
+
+    ' Writes the archive's directory and its end at the package's present
+    ' position. Places in it are counted from the start of the program
+    ' file, as zip programs expect of a self-extracting archive.
+    Public Sub WriteZipDirectory(ByVal package As BinaryFile)
+        Dim start As LongLong = package.Position
+        Dim entry As Variant
+        Dim bytes() As Byte
+        For Each entry In mDirectory
+            bytes = entry
+            package.WriteFrom VarPtr(bytes(0)), UBound(bytes) + 1
+        Next
+        Dim size As LongLong = package.Position - start
+        Dim ending(0 To DirectoryEndBytes - 1) As Byte
+        PutNumber ending, 0, DirectoryEndSignature, 4
+        PutNumber ending, 8, mDirectory.Count, 2
+        PutNumber ending, 10, mDirectory.Count, 2
+        PutNumber ending, 12, size, 4
+        PutNumber ending, 16, start, 4
+        package.WriteFrom VarPtr(ending(0)), DirectoryEndBytes
+        Set mDirectory = Nothing
+        Set mUsedNames = Nothing
+    End Sub
+
+    ' The lowest byteCount bytes of value into bytes(), lowest first.
+    Private Sub PutNumber(ByRef bytes() As Byte, ByVal at As Long, ByVal value As LongLong, ByVal byteCount As Long)
+        CopyMemory VarPtr(bytes(at)), VarPtr(value), byteCount
+    End Sub
+
+    ' The date and time as zip keeps them: local time, to two seconds, from
+    ' 1980 on. An earlier time is given as the start of 1980.
+    Private Sub DosDateTime(ByVal fileTime As LongLong, ByRef dosDate As Long, ByRef dosTime As Long)
+        Dim localTime As LongLong
+        Dim datePart As Integer
+        Dim timePart As Integer
+        dosDate = &H21
+        dosTime = 0
+        If FileTimeToLocalFileTime(fileTime, localTime) = 0 Then Exit Sub
+        If FileTimeToDosDateTime(localTime, datePart, timePart) = 0 Then Exit Sub
+        dosDate = datePart And &HFFFF&
+        dosTime = timePart And &HFFFF&
+    End Sub
+
+    ' The NTFS extra field, which keeps the time to a tenth of a microsecond.
+    ' The time the file was changed stands for the other two as well.
+    Private Function TimesField(ByVal fileTime As LongLong) As Byte()
+        Dim field(0 To TimesFieldBytes - 1) As Byte
+        PutNumber field, 0, &HA, 2              ' NTFS
+        PutNumber field, 2, TimesFieldBytes - 4, 2
+        PutNumber field, 8, 1, 2                ' the times
+        PutNumber field, 10, 24, 2
+        PutNumber field, 12, fileTime, 8        ' changed
+        PutNumber field, 20, fileTime, 8        ' read
+        PutNumber field, 28, fileTime, 8        ' made
+        Return field
+    End Function
+
+    Private Sub PrepareChunk()
+        If mChunkReady Then Exit Sub
+        ReDim mChunk(0 To ChunkBytes - 1)
+        mChunkReady = True
+    End Sub
+
+    ' ------------------------------------------------------------ reading
+
+    ' Writes the file whose header is at headerPosition in the installer to
+    ' target, checking its CRC-32. Damaged data raises DamagedDataError.
+    Public Sub ExtractZipEntry(ByVal own As BinaryFile, ByVal headerPosition As LongLong, ByVal length As LongLong, ByVal target As BinaryFile, ByVal progress As FileProgress)
+        Dim header(0 To LocalHeaderBytes - 1) As Byte
+        own.Position = headerPosition
+        own.ReadExactly VarPtr(header(0)), LocalHeaderBytes
+        If NumberAt(header, 0, 4) <> LocalHeaderSignature Then DamagedEntry
+        Dim method As Long = CLng(NumberAt(header, 8, 2))
+        Dim crc As Long
+        CopyMemory VarPtr(crc), VarPtr(header(14)), 4
+        Dim packed As LongLong = NumberAt(header, 18, 4)
+        If NumberAt(header, 22, 4) <> length Then DamagedEntry
+        own.Position = headerPosition + LocalHeaderBytes + NumberAt(header, 26, 2) + NumberAt(header, 28, 2)
+
+        Dim found As Long
+        Select Case method
+            Case MethodDeflated
+                If mDecoder Is Nothing Then Set mDecoder = New InflateDecoder
+                found = mDecoder.Inflate(own, packed, target, length, progress)
+            Case MethodStored
+                If packed <> length Then DamagedEntry
+                PrepareChunk
+                found = 0
+                Dim remaining As LongLong = length
+                Dim count As Long
+                Do While remaining > 0
+                    count = ChunkBytes
+                    If CLngLng(count) > remaining Then count = CLng(remaining)
+                    own.ReadExactly VarPtr(mChunk(0)), count
+                    target.WriteFrom VarPtr(mChunk(0)), count
+                    found = UpdateCrc(found, mChunk, 0, count)
+                    remaining = remaining - count
+                    If Not progress Is Nothing Then progress.SetFilePosition CDbl(length - remaining)
+                Loop
+            Case Else
+                DamagedEntry
+        End Select
+        If found <> crc Then DamagedEntry
+    End Sub
+
+    ' The unsigned number of byteCount bytes at 'at', lowest byte first.
+    Private Function NumberAt(ByRef bytes() As Byte, ByVal at As Long, ByVal byteCount As Long) As LongLong
+        Dim value As LongLong
+        CopyMemory VarPtr(value), VarPtr(bytes(at)), byteCount
+        Return value
+    End Function
+
+    Private Sub DamagedEntry()
+        Err.Raise DamagedDataError, "Package", "The packed data is damaged."
+    End Sub
+End Module
