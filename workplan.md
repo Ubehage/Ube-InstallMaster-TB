@@ -4,7 +4,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 
 ## Status
 
-**Released: 1.2.0 on 2026-12-10.** Zip-compatible installers (Z-01) were released as 1.3.0 on 2026-12-16 and withdrawn the same day to be made faster; see the last handoff entry. 1.2.0 was T-01, importing a twinBASIC project; before it 1.1.0 the same day (V-01, light and dark). Before it, 1.0.0 the same day, after a final test round the owner asked for. Before it, the release candidate 0.99.0 on 2026-12-04.
+**Released: 1.3.0 on 2026-12-16**, zip-compatible installers (Z-01); first released and withdrawn the same day, then released again with Windows' zlib (see the last handoff entry). Fixes are 1.3.x. 1.2.0 was T-01, importing a twinBASIC project; before it 1.1.0 the same day (V-01, light and dark). Before it, 1.0.0 the same day, after a final test round the owner asked for. Before it, the release candidate 0.99.0 on 2026-12-04.
 
 **Next: bug fixing, and whatever the owner asks for.** The owner read `lang-packs\Danish.uil` on 2026-12-04: "The danish language file looks good." Released: 0.12.3 on 2026-12-04 (the uninstaller names the files in use it had to leave). Before that: 0.12.2 on 2026-12-04 (the PATH keeps a semicolon at its end; tested on Windows 10, see the last handoff entry), after 0.12.1 the same day (the packs' `Translated By` line put right), after 0.12.0 the same day (language packs, L-01: see the last two handoff entries), after 0.11.1 on 2026-12-03 (a new version over an old one: the `INSTALLED` variables, "Remove the earlier version", the question at Save As; seen on screen, see the handoff log), after 0.11.0 the same day (every installer records its changes; an installation that ends early is rolled back; uninstall is set up from Settings; all users or the current user with `ALL_USERS` and a restart for administrator rights; a Product ID; Settings in tabs; `Stop/Resume Recording`; uninstall takes its edits out of files; Studio's taskbar icon). All suites passed in the release run. Seen by the owner: the restart through the Windows consent prompt, accepted and declined, and the Settings window. Not yet seen in a real window: the cancel question and the message after a rollback (the console runner shows both). The Windows 10 test was done by the owner on 2026-12-02 with 0.10.1; the checks listed as not verified in the handoff log remain.
 
@@ -45,7 +45,7 @@ Ube InstallMaster recreates the Script Editor of Wise Installation System 9 in t
 | L-01 · Language packs | Done; seen on screen, released with 0.12.0 on 2026-12-04 |
 | V-01 · Light and dark look for Studio and for installers | Done; seen in the VM, released with 1.1.0 on 2026-12-10 |
 | T-01 · Import a twinBASIC project: gather its files into a script; a twinBASIC add-in | Done; seen in the VM, released with 1.2.0 on 2026-12-10 |
-| Z-01 · Zip-compatible installers, a choice in Settings | Done; seen in the VM; 1.3.0 withdrawn, made fast with Windows' zlib, waiting for release |
+| Z-01 · Zip-compatible installers, a choice in Settings | Done; seen in the VM; released with 1.3.0 on 2026-12-16 (released again after making it fast) |
 
 ## How to build and test
 
@@ -722,5 +722,7 @@ Not verified: 7-Zip (not installed here; the user-facing texts do not name it), 
 - *Measured* on the whole twinBASIC IDE folder (121 MB), runner build and silent install, every file byte for byte: zip-compatible build 4.7 s, install 1.2 s, 46.1 MB; without zip 10.2 s, 2.2 s, 45.8 MB; the twinBASIC Deflate before 30 s and 7 s, 47.2 MB. Repeated in the other order with the same result. An installer packed with zlib, installed with `UBE_NO_SYSTEM_ZLIB=1`: byte for byte (6.1 s).
 - *Verified.* Five builds with 0 errors and 0 warnings. `tools\test-package.ps1` 56 of 56 (new: built with the twinBASIC Deflate and unpacked by .NET; packed with zlib and installed with the twinBASIC Inflate), and 53 of 53 with the whole test run under `UBE_NO_SYSTEM_ZLIB=1`. The texts that said compiling takes longer (Studio's tooltip, the manual, the change log, `docs/design.md`) now say what was measured.
 - *A mistake caught:* `#If Not Win64` turned zlib off in the 64-bit programs too (twinBASIC does not define `Win64` as VBA does; the benchmark showed 30 s again), replaced by a check of the size of a `LongPtr`.
+- *Seen in the VM "ube test"* (Windows 10 19045; snapshot first, started headless, shared folder, the agent script; restored and the snapshot deleted afterwards): `clrcompression.dll` 4.8.4084 is there; an installer of the 121 MB folder built by the released programs (4.8 s) installs all 252 files byte for byte with Windows' zlib and with `UBE_NO_SYSTEM_ZLIB=1`, and `tasklist /m` shows Setup loading the DLL in the first case and not in the second (the same on this computer). The VM's disk makes both about 15 s there.
+- `tools\release.ps1`: five builds with 0 errors and 0 warnings; 689 checks passed, none failed (`test-package` 56).
 
-Not yet done: `tools\release.ps1` (all suites), and the VM; the release waits for the owner's word on these numbers and on the version number (1.3.0 again or 1.3.1, since the 1.3.0 commit is already on GitHub).
+Released again as 1.3.0 at the owner's word ("Please commit and release the new 1.3.0."), on top of the withdrawn 1.3.0 commit.
