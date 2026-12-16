@@ -1,0 +1,116 @@
+Class ZlibDeflater
+    ' Compresses a stream with Windows' zlib (SystemZlib) to raw Deflate,
+    ' the compression of zip archives, and writes it to a file. It is called
+    ' as DeflateEncoder is, which ZipPayload uses where Windows' zlib is
+    ' missing:
+    '
+    '   Begin target        starts a stream at the target's present position
+    '   Add address, count  as many times as wanted
+    '   Finish              ends it; returns the number of bytes written
+
+    ' zlib's level: 1 is fastest, 9 smallest. Chosen by measurement; see
+    ' docs/design.md, Package.
+    Private Const CompressionLevel As Long = 6
+    Private Const DeflateMethod As Long = 8
+    Private Const RawWindowBits As Long = -15       ' raw Deflate: no zlib header or check
+    Private Const MemoryLevel As Long = 8
+    Private Const DefaultStrategy As Long = 0
+    Private Const OutputBytes As Long = 1048576
+
+    Private Declare PtrSafe Function deflateInit2_ Lib "clrcompression" (ByVal stream As LongPtr, ByVal level As Long, ByVal method As Long, ByVal windowBits As Long, ByVal memLevel As Long, ByVal strategy As Long, ByVal version As LongPtr, ByVal streamSize As Long) As Long
+    Private Declare PtrSafe Function ZlibDeflate Lib "clrcompression" Alias "deflate" (ByVal stream As LongPtr, ByVal flush As Long) As Long
+    Private Declare PtrSafe Function deflateEnd Lib "clrcompression" (ByVal stream As LongPtr) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    ' zlib's z_stream. It must stay where it is while the stream is open:
+    ' zlib keeps its address.
+    Private mStream() As LongLong
+    Private mOpen As Boolean
+    Private mOutput() As Byte
+    Private mTarget As BinaryFile
+    Private mWritten As LongLong
+
+    Private Sub Class_Initialize()
+        ReDim mStream(0 To ZlibStreamBytes \ 8 - 1)
+        ReDim mOutput(0 To OutputBytes - 1)
+    End Sub
+
+    Private Sub Class_Terminate()
+        EndStream
+    End Sub
+
+    Public Sub Begin(ByVal target As BinaryFile)
+        EndStream
+        Dim index As Long
+        For index = 0 To UBound(mStream)
+            mStream(index) = 0
+        Next
+        If deflateInit2_(VarPtr(mStream(0)), CompressionLevel, DeflateMethod, RawWindowBits, MemoryLevel, DefaultStrategy, ZlibVersionText(), ZlibStreamBytes) <> ZlibOk Then
+            Err.Raise vbObjectError + 1084, "Package", "Cannot start Windows' zlib to compress."
+        End If
+        mOpen = True
+        Set mTarget = target
+        mWritten = 0
+    End Sub
+
+    ' Adds byteCount bytes from an address to the stream.
+    Public Sub Add(ByVal address As LongPtr, ByVal byteCount As Long)
+        If byteCount <= 0 Then Exit Sub
+        SetPointer NextInOffset, address
+        SetCount AvailInOffset, byteCount
+        Run ZlibNoFlush
+    End Sub
+
+    Public Function Finish() As LongLong
+        SetCount AvailInOffset, 0
+        Run ZlibFinish
+        EndStream
+        Set mTarget = Nothing
+        Return mWritten
+    End Function
+
+    ' Lets zlib compress what it has been given, and writes what comes out,
+    ' until it has taken all of it (or, when finishing, has ended the stream).
+    Private Sub Run(ByVal flush As Long)
+        Dim result As Long
+        Dim produced As Long
+        Do
+            SetPointer NextOutOffset, VarPtr(mOutput(0))
+            SetCount AvailOutOffset, OutputBytes
+            result = ZlibDeflate(VarPtr(mStream(0)), flush)
+            If result <> ZlibOk And result <> ZlibStreamEnd And result <> ZlibBufferError Then
+                EndStream
+                Err.Raise vbObjectError + 1084, "Package", "Windows' zlib could not compress (error " & result & ")."
+            End If
+            produced = OutputBytes - GetCount(AvailOutOffset)
+            If produced > 0 Then
+                mTarget.WriteFrom VarPtr(mOutput(0)), produced
+                mWritten = mWritten + produced
+            End If
+            If flush = ZlibFinish Then
+                If result = ZlibStreamEnd Then Exit Do
+            ElseIf GetCount(AvailOutOffset) > 0 Then
+                Exit Do
+            End If
+        Loop
+    End Sub
+
+    Private Sub EndStream()
+        If mOpen Then deflateEnd VarPtr(mStream(0))
+        mOpen = False
+    End Sub
+
+    Private Sub SetPointer(ByVal offset As Long, ByVal value As LongPtr)
+        CopyMemory VarPtr(mStream(0)) + offset, VarPtr(value), 8
+    End Sub
+
+    Private Sub SetCount(ByVal offset As Long, ByVal value As Long)
+        CopyMemory VarPtr(mStream(0)) + offset, VarPtr(value), 4
+    End Sub
+
+    Private Function GetCount(ByVal offset As Long) As Long
+        Dim value As Long
+        CopyMemory VarPtr(value), VarPtr(mStream(0)) + offset, 4
+        Return value
+    End Function
+End Class

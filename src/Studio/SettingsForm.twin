@@ -57,7 +57,7 @@ Class SettingsForm
         LookChoice.Text = LookOf(settings)
         LookChoice.ToolTipText = "How the installer's windows look. Follow Windows makes them light or dark as Windows is set on the computer they run on."
         ZipCheck.Value = IIf(IsZipCompatible(settings), vbChecked, vbUnchecked)
-        ZipCheck.ToolTipText = "Keeps the installer's files as a zip archive, so that zip programs, such as WinRAR, can show and unpack them without running the installer. Compiling takes longer, and the installer may be a little larger."
+        ZipCheck.ToolTipText = "Keeps the installer's files as a zip archive, so that zip programs, such as WinRAR, can show and unpack them without running the installer. The installer may be a little larger."
 
         mSupportedBefore = HasUninstallSupport(settings)
         UninstallCheck.Value = IIf(mSupportedBefore, vbChecked, vbUnchecked)

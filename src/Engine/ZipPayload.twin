@@ -35,8 +35,8 @@ Module ZipPayload
 
     Private mChunk() As Byte
     Private mChunkReady As Boolean
-    Private mEncoder As DeflateEncoder
-    Private mDecoder As InflateDecoder
+    Private mEncoder As Object             ' ZlibDeflater, or DeflateEncoder where Windows' zlib is missing
+    Private mDecoder As Object             ' ZlibInflater, or InflateDecoder
 
     ' The archive's directory, gathered while the files are written.
     Private mDirectory As Collection        ' one header for each file, as bytes
@@ -98,7 +98,9 @@ Module ZipPayload
     Public Sub BeginZipArchive()
         Set mDirectory = New Collection
         Set mUsedNames = New Collection
-        If mEncoder Is Nothing Then Set mEncoder = New DeflateEncoder
+        If mEncoder Is Nothing Then
+            If SystemZlibReady() Then Set mEncoder = New ZlibDeflater Else Set mEncoder = New DeflateEncoder
+        End If
         PrepareChunk
     End Sub
 
@@ -280,7 +282,9 @@ Module ZipPayload
         Dim found As Long
         Select Case method
             Case MethodDeflated
-                If mDecoder Is Nothing Then Set mDecoder = New InflateDecoder
+                If mDecoder Is Nothing Then
+                    If SystemZlibReady() Then Set mDecoder = New ZlibInflater Else Set mDecoder = New InflateDecoder
+                End If
                 found = mDecoder.Inflate(own, packed, target, length, progress)
             Case MethodStored
                 If packed <> length Then DamagedEntry

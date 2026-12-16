@@ -40,7 +40,7 @@ see: learn/administrator-rights, learn/uninstall, learn/upgrades, learn/compiler
 <p>That is useful for someone who wants a single file out of your installer, or wants to see what is in it before running it. The installer itself works as it always does: it installs from the archive, and checks each file as it unpacks it.</p>
 <ul>
 <li>In the archive, each file is in a folder named after the place your script installs it. A file that <code>Install File(s)</code> puts in <code>%MAINDIR%\bin</code> is <code>MAINDIR\bin\</code> in the zip program. The pictures of your dialogs are in <code>Dialog pictures</code>. A file that several lines install is there once, under the first.</li>
-<li>Compiling takes about twice as long, and installing takes a little longer: some 2 seconds more for each 40 MB of files. The installer may be a few percent larger.</li>
+<li>The installer may be a little larger, by less than one percent.</li>
 <li>A file of 4 GB or more cannot be in a zip-compatible installer, and neither can more than 65,535 files. Compile tells you if your script has either.</li>
 <li>The setting does not hide anything when it is off. Without it, the files are packed in Setup's own way, which zip programs do not read.</li>
 </ul>

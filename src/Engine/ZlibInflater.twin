@@ -1,0 +1,106 @@
+Class ZlibInflater
+    ' Unpacks a raw Deflate stream from a file into another file with
+    ' Windows' zlib (SystemZlib). It is called as InflateDecoder is, which
+    ' ZipPayload uses where Windows' zlib is missing. Damaged data raises
+    ' DamagedDataError.
+
+    Private Const RawWindowBits As Long = -15
+    Private Const ChunkBytes As Long = 1048576
+
+    Private Declare PtrSafe Function inflateInit2_ Lib "clrcompression" (ByVal stream As LongPtr, ByVal windowBits As Long, ByVal version As LongPtr, ByVal streamSize As Long) As Long
+    Private Declare PtrSafe Function ZlibInflate Lib "clrcompression" Alias "inflate" (ByVal stream As LongPtr, ByVal flush As Long) As Long
+    Private Declare PtrSafe Function inflateEnd Lib "clrcompression" (ByVal stream As LongPtr) As Long
+    Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByVal destination As LongPtr, ByVal source As LongPtr, ByVal byteCount As LongPtr)
+
+    ' zlib's z_stream, which must stay where it is while the stream is open.
+    Private mStream() As LongLong
+    Private mOpen As Boolean
+    Private mInput() As Byte
+    Private mOutput() As Byte
+
+    Private Sub Class_Initialize()
+        ReDim mStream(0 To ZlibStreamBytes \ 8 - 1)
+        ReDim mInput(0 To ChunkBytes - 1)
+        ReDim mOutput(0 To ChunkBytes - 1)
+    End Sub
+
+    Private Sub Class_Terminate()
+        EndStream
+    End Sub
+
+    ' Unpacks packedBytes bytes from the source's present position to the
+    ' target, which must come to originalBytes. Returns the CRC-32 of what
+    ' was written. 'progress' is told how far the writing has come; it may
+    ' be Nothing.
+    Public Function Inflate(ByVal source As BinaryFile, ByVal packedBytes As LongLong, ByVal target As BinaryFile, ByVal originalBytes As LongLong, ByVal progress As FileProgress) As Long
+        EndStream
+        Dim index As Long
+        For index = 0 To UBound(mStream)
+            mStream(index) = 0
+        Next
+        If inflateInit2_(VarPtr(mStream(0)), RawWindowBits, ZlibVersionText(), ZlibStreamBytes) <> ZlibOk Then
+            Err.Raise vbObjectError + 1087, "Package", "Cannot start Windows' zlib to unpack."
+        End If
+        mOpen = True
+
+        Dim left As LongLong = packedBytes
+        Dim written As LongLong
+        Dim crc As Long
+        Dim count As Long
+        Dim result As Long
+        Dim produced As Long
+        Do
+            If GetCount(AvailInOffset) = 0 And left > 0 Then
+                count = ChunkBytes
+                If CLngLng(count) > left Then count = CLng(left)
+                source.ReadExactly VarPtr(mInput(0)), count
+                left = left - count
+                SetPointer NextInOffset, VarPtr(mInput(0))
+                SetCount AvailInOffset, count
+            End If
+            SetPointer NextOutOffset, VarPtr(mOutput(0))
+            SetCount AvailOutOffset, ChunkBytes
+            result = ZlibInflate(VarPtr(mStream(0)), ZlibNoFlush)
+            If result <> ZlibOk And result <> ZlibStreamEnd And result <> ZlibBufferError Then Damaged
+            produced = ChunkBytes - GetCount(AvailOutOffset)
+            If written + produced > originalBytes Then Damaged
+            If produced > 0 Then
+                target.WriteFrom VarPtr(mOutput(0)), produced
+                crc = UpdateCrc(crc, mOutput, 0, produced)
+                written = written + produced
+                If Not progress Is Nothing Then progress.SetFilePosition CDbl(written)
+            End If
+            If result = ZlibStreamEnd Then Exit Do
+            ' Nothing more to give and nothing that came out: the stream
+            ' ends before its end.
+            If produced = 0 And left = 0 And GetCount(AvailInOffset) = 0 Then Damaged
+        Loop
+        EndStream
+        If written <> originalBytes Then Damaged
+        Return crc
+    End Function
+
+    Private Sub EndStream()
+        If mOpen Then inflateEnd VarPtr(mStream(0))
+        mOpen = False
+    End Sub
+
+    Private Sub Damaged()
+        EndStream
+        Err.Raise DamagedDataError, "Package", "The packed data is damaged."
+    End Sub
+
+    Private Sub SetPointer(ByVal offset As Long, ByVal value As LongPtr)
+        CopyMemory VarPtr(mStream(0)) + offset, VarPtr(value), 8
+    End Sub
+
+    Private Sub SetCount(ByVal offset As Long, ByVal value As Long)
+        CopyMemory VarPtr(mStream(0)) + offset, VarPtr(value), 4
+    End Sub
+
+    Private Function GetCount(ByVal offset As Long) As Long
+        Dim value As Long
+        CopyMemory VarPtr(value), VarPtr(mStream(0)) + offset, 4
+        Return value
+    End Function
+End Class

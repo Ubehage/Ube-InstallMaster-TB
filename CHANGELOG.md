@@ -4,7 +4,7 @@ What changed in each version of Ube InstallMaster, newest first. The text of a v
 
 ### 1.3.0 (16 December 2026)
 
-- Added **Zip compatible** to Settings (Installer tab). Ticked, the installer keeps its files as a zip archive, so zip programs, Windows' own zip folders and `tar` among them, can open it and unpack its files without running it. Each file is in a folder named after where the script installs it. The installer works as before and checks each file as it unpacks it. Off by default: compiling takes about twice as long, and installing a little longer.
+- Added **Zip compatible** to Settings (Installer tab). Ticked, the installer keeps its files as a zip archive, so zip programs, Windows' own zip folders and `tar` among them, can open it and unpack its files without running it. Each file is in a folder named after where the script installs it. The installer works as before and checks each file as it unpacks it. It uses the zip compression built into Windows 10 and 11, so compiling and installing are as fast as without it, or faster; the installer may be a little larger. Off by default.
 
 ### 1.2.0 (10 December 2026)
 

@@ -1,0 +1,68 @@
+Module SystemZlib
+    ' The zlib that comes with Windows, for the files of a zip-compatible
+    ' installer: native code, many times faster than DeflateEncoder and
+    ' InflateDecoder, which are used only where it is missing.
+    '
+    ' It is clrcompression.dll of the .NET Framework 4.8, which is part of
+    ' Windows 10 and 11. It is a plain DLL with zlib's own functions (deflate,
+    ' inflate and their Init2_ and End), and needs nothing of .NET to run.
+    ' Studio and Setup are 64-bit, so they load the copy in Framework64.
+    '
+    ' ZlibDeflater and ZlibInflater call it. Setting the environment
+    ' variable UBE_NO_SYSTEM_ZLIB to 1 makes the programs leave it alone and
+    ' use their own Deflate, which is how the tests reach that.
+
+    Private Const ZlibFile As String = "\Microsoft.NET\Framework64\v4.0.30319\clrcompression.dll"
+
+    ' What zlib's functions return and are told.
+    Public Const ZlibOk As Long = 0
+    Public Const ZlibStreamEnd As Long = 1
+    Public Const ZlibBufferError As Long = -5
+    Public Const ZlibNoFlush As Long = 0
+    Public Const ZlibFinish As Long = 4
+    Public Const ZlibStreamBytes As Long = 88       ' the size of a z_stream in 64-bit Windows
+
+    ' The places in a z_stream that are set and read here. uLong is 32 bits in Windows.
+    Public Const NextInOffset As Long = 0
+    Public Const AvailInOffset As Long = 8
+    Public Const NextOutOffset As Long = 16
+    Public Const AvailOutOffset As Long = 24
+
+    Private Declare PtrSafe Function LoadLibraryW Lib "kernel32" (ByVal fileName As LongPtr) As LongPtr
+    Private Declare PtrSafe Function GetProcAddress Lib "kernel32" (ByVal moduleHandle As LongPtr, ByVal procName As String) As LongPtr
+
+    Private mChecked As Boolean
+    Private mReady As Boolean
+    Private mVersion() As Byte
+    Private mVersionReady As Boolean
+
+    ' True when Windows' zlib is there and may be used. Loading it here is
+    ' what lets the Declares of ZlibDeflater and ZlibInflater find it.
+    Public Function SystemZlibReady() As Boolean
+        If mChecked Then Return mReady
+        mChecked = True
+        If Environ$("UBE_NO_SYSTEM_ZLIB") = "1" Then Return False
+        ' The z_stream here is laid out for 64-bit programs; the 32-bit
+        ' add-in uses its own Deflate.
+        Dim pointer As LongPtr
+        If LenB(pointer) <> 8 Then Return False
+        Dim library As LongPtr = LoadLibraryW(StrPtr(Environ$("SystemRoot") & ZlibFile))
+        If library = 0 Then Return False
+        Dim name As Variant
+        For Each name In Array("deflateInit2_", "deflate", "deflateEnd", "inflateInit2_", "inflate", "inflateEnd")
+            If GetProcAddress(library, CStr(name)) = 0 Then Return False
+        Next
+        mReady = True
+        Return True
+    End Function
+
+    ' The zlib version the callers are written for, as zlib's Init2_
+    ' functions want it: a C string. zlib checks only its first digit.
+    Public Function ZlibVersionText() As LongPtr
+        If Not mVersionReady Then
+            mVersion = StrConv("1.2.11" & vbNullChar, vbFromUnicode)
+            mVersionReady = True
+        End If
+        Return VarPtr(mVersion(0))
+    End Function
+End Module
