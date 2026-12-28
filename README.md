@@ -15,7 +15,8 @@ It is written in [twinBASIC](https://twinbasic.com) and inspired by the Script E
 - **Safe test runs**: simulate a whole installation in a sandbox, or step through a script line by line and watch its variables.
 - **One file to ship**: an installer with your product's name, version and icon, which also installs silently. If you like, zip programs can open it too.
 - **Light or dark**: Studio and your installers follow Windows, or the look you choose.
-- **twinBASIC projects**: import one, and Studio writes the files its program needs into a script. An add-in does the same from the twinBASIC IDE.
+- **twinBASIC projects**: import one, and Studio writes the files its program needs into a script.
+- **An add-in for the twinBASIC IDE**: open your project in Studio straight from the Add-Ins menu. It is in the `addins` folder of the download; copy its `win32` and `win64` folders into the `addins` folder of your twinBASIC installation, and start Studio once before you use it.
 - **A manual** that works offline, with a guide and a page for every action. Press F1 in Studio.
 
 ## Try it

@@ -10,6 +10,8 @@ These are builds of Ube InstallMaster for 64-bit Windows 10 and 11. Keep the thr
 
 The `templates` folder holds the scripts that New in Studio offers. Keep it beside `UbeStudio.exe`.
 
+The `addins` folder holds an add-in for the twinBASIC IDE. Copy its `win32` and `win64` folders into the `addins` folder of your twinBASIC installation, start Studio once so that the add-in can find it, and start twinBASIC again. The IDE's Add-Ins menu then has "Make an Installer Script with Ube InstallMaster", which saves the project and opens it in Studio.
+
 A build is copied here only after it compiles without errors and passes the project's tests.
 
 The programs are free to use and share under the MIT License; see the LICENSE file in the repository.
