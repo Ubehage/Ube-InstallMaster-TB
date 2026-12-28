@@ -33,7 +33,7 @@ Version 1.3. The program is complete, and everything a typical installer needs i
 
 ## Building from source
 
-You need Windows 10 or 11 and the twinBASIC IDE (the project is developed with Beta 1046). Open `src/Studio.twinproj` and `src/Setup.twinproj`, choose the win64 target, and build each. Studio expects the Setup program beside it under the name `UbeSetup.exe`, and the `templates`, `lang-packs` and `help` folders, which you can copy from `dist`.
+You need Windows 10 or 11 and the twinBASIC IDE (the project is developed with Beta 1046). Open `src/Studio.twinproj` and `src/Setup.twinproj`, choose the win64 target, and build each. Studio expects the Setup program beside it under the name `UbeSetup.exe`, and the `templates`, `lang-packs` and `help` folders, which you can copy from `dist`. The source zip of a release has no `dist` folder; take them from the program zip instead.
 
 The `.twin` and `.tbform` files in the folders under `src` are the same source as readable text. [docs/design.md](docs/design.md) explains the design, and [docs/script-format.md](docs/script-format.md) specifies the script file and every action.
 

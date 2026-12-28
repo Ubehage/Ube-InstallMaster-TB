@@ -726,3 +726,5 @@ Not verified: 7-Zip (not installed here; the user-facing texts do not name it), 
 - `tools\release.ps1`: five builds with 0 errors and 0 warnings; 689 checks passed, none failed (`test-package` 56).
 
 Released again as 1.3.0 at the owner's word ("Please commit and release the new 1.3.0."), on top of the withdrawn 1.3.0 commit.
+
+**2026-12-28 · Readmes brought up to date; no new version.** A user asked when the twinBASIC add-in would be published; it has been in the program zip since 1.2.0, but the readmes hardly said so. `README.md` and `dist\README.md` now say where it is and how to install it, the beta and twinBASIC notice remarks are gone from `dist\README.md`, and both name the folders Studio needs beside it. `media\screenshot.png` is Studio 1.3.0 in dark mode with the Standard installer template, 1104 by 892, with Import in the toolbar, taken in the VM "ube test" from `dist` (snapshot restored and deleted afterwards). The programs were not changed.
